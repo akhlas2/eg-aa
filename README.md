@@ -39,10 +39,12 @@ Needs Node 26, pnpm 11 and Docker.
 ```sh
 pnpm install
 cp apps/api/.env.example apps/api/.env   # local settings, git-ignored
-pnpm db:up                               # PostgreSQL in Docker
-pnpm db:migrate                          # apply migrations
-pnpm dev                                 # API on :3000, dashboard on :5173
+pnpm dev                                 # PostgreSQL + migrations, then API :3000 and dashboard :5173
 ```
+
+`pnpm dev` starts PostgreSQL in Docker and waits until it is ready (`pnpm db:up`), applies the
+migrations (`pnpm db:migrate`) and then runs the API and the dashboard in watch mode
+(`pnpm dev:apps`). Stop it with Ctrl+C; the database keeps running until `pnpm db:down`.
 
 | URL                                  | What                                        |
 | ------------------------------------ | ------------------------------------------- |

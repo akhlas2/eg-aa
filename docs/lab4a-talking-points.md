@@ -85,7 +85,7 @@ Notes for presenting `lab4a-presentation.pdf` (27.11.2026). One section per slid
 
 **10–11. Dashboard.**
 
-- If possible, demo it live: `pnpm dev` in `eg-aa-v2` (the database needs Docker running).
+- If possible, demo it live: `pnpm dev` in `eg-aa-v2` (starts the database too; Docker Desktop must be running).
 - Overview: status, last import, last 30 days.
 - Daily balance: pick a time range, net per day.
 - Energy profiles: monthly charts, key figures against the preset's ranges, 15-minute profile of

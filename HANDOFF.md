@@ -37,14 +37,16 @@ OctoMesh client ID and secret (from the course, through a safe channel; never co
 
 ```sh
 pnpm install
-pnpm db:up && pnpm db:migrate                        # PostgreSQL in Docker
+pnpm db:up && pnpm db:migrate                        # PostgreSQL in Docker (pnpm dev does this too)
 pnpm --filter @eg-aa/api build
 pnpm --filter @eg-aa/api job octomesh-check          # login works? 16 points, 36 registers
 pnpm --filter @eg-aa/api job backfill-readings 2024-11-10   # whole history, a few minutes
 pnpm --filter @eg-aa/api job import-readings         # one day (default: yesterday)
 pnpm --filter @eg-aa/api job aggregate-days 2024-11-10 2026-11-25  # rebuild daily totals if needed
-pnpm dev                                             # API :3000, dashboard :5173
+pnpm dev                                             # database + migrations, API :3000, dashboard :5173
 ```
+
+Day to day, `pnpm dev` alone is enough once `.env` exists and the history is imported.
 
 Checks: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test` (62 tests),
 `pnpm build`. Documents: `cd docs && latexmk -pdf <name>.tex && latexmk -c`; refresh the report
