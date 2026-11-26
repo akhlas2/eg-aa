@@ -1,0 +1,280 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,shapes.multipart,fit,backgrounds,calc}
+\usepackage[hidelinks]{hyperref}
+
+\input{figures/tikz-styles}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+
+\newcommand{\stdone}{\fcolorbox{donedraw}{donefill}{\scriptsize done}}
+\newcommand{\stpartial}{\fcolorbox{partialdraw}{partialfill}{\scriptsize partly}}
+\newcommand{\stmissing}{\fcolorbox{missingdraw}{missingfill}{\scriptsize planned}}
+\newcommand{\yes}{yes}
+\newcommand{\own}{own}
+\newcommand{\no}{--}
+
+\title{eg-aa: Security Concept v1\\[0.3em]\large Role concept and threat model, for review by the Security Board}
+\author{Team eg-aa\\Verteilte Systeme und Cloud-Technologien, WS 2026/27}
+\date{26 November 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Purpose and scope}
+
+This document covers two course deliverables of the energy community teams: the \emph{role concept}
+for persons, services and clients (milestone M1, to be agreed with the Security Board) and the
+\emph{threat model v1} with data classification (labs 1 and 2). It belongs to the architecture
+document (architecture.pdf) and uses its terms.
+
+\textbf{Scope:} the eg-aa application (API, dashboard, scheduled jobs, PostgreSQL) in namespace
+\texttt{grp-eg-aa}, and its interfaces to OctoMesh (tenant eg-aa), the AIT forecast service, the IMC
+trading platforms and dash0. \textbf{Out of scope:} the OctoMesh platform itself, the Kubernetes
+cluster and the partner services; they are operated by the lecturers, the Infra team and the other
+teams, but their interfaces to eg-aa are in scope.
+
+Status columns refer to the code base eg-aa-v2 on 26 November 2026: \stdone, \stpartial, \stmissing.
+
+\section{System and trust boundaries}
+
+Figure~\ref{fig:dfd} shows how data flows between eg-aa and its neighbours. Dashed red frames are
+trust boundaries: every flow that crosses one must be authenticated, encrypted and validated.
+
+\begin{figure}[H]
+  \centering
+  \input{figures/dfd}
+  \caption{Data flows (F1 to F11) and trust boundaries (TB1 to TB5).}
+  \label{fig:dfd}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Data flows.}
+  \label{tab:flows}
+  \begin{tabularx}{\textwidth}{@{}P{0.8cm}P{3.6cm}LP{3.4cm}@{}}
+    \toprule
+    Flow & From $\rightarrow$ to & Content & Protection \\
+    \midrule
+    F1 & Browser $\rightarrow$ Ingress & Dashboard, API calls, login & HTTPS (wildcard certificate), session cookie \\
+    F2 & Ingress $\rightarrow$ API & Same, inside the cluster & Cluster network; guard on every route \\
+    F3, F4 & API, jobs $\leftrightarrow$ PostgreSQL & Readings, balances, positions, statements, audit & Password from Secret; same namespace \\
+    F5 & Jobs $\rightarrow$ OctoMesh & GraphQL reads; own meter readings (adapter routes) & HTTPS, OAuth2 client credentials bound to tenant eg-aa \\
+    F6 & Jobs $\rightarrow$ AIT & Forecast request (community ID, day) & HTTPS, API key (Bearer) \\
+    F7 & Jobs $\rightarrow$ IMC & Daily position, allocations, trades & HTTPS, API key, idempotency key \\
+    F8 & AIT $\rightarrow$ Ingress $\rightarrow$ API & Data product: community daily totals & HTTPS, AIT client credentials \\
+    F9 & API, jobs $\rightarrow$ dash0 & Logs, metrics, traces & HTTPS (OTLP), token from Infra team \\
+    F10 & Secrets $\rightarrow$ API, jobs & Credentials as environment variables & Kubernetes Secrets, namespace RBAC \\
+    F11 & Admin $\rightarrow$ OctoMesh & Master data changes (App, Studio, import script) & Personal OctoMesh login \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Assets and data classification}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Assets, data class and protection goals (C confidentiality, I integrity, A availability).}
+  \label{tab:assets}
+  \begin{tabularx}{\textwidth}{@{}P{3.4cm}P{1.6cm}C{0.75cm}C{0.75cm}C{0.75cm}L@{}}
+    \toprule
+    Asset & Class & C & I & A & Why \\
+    \midrule
+    15-minute readings per metering point & personal & high & high & med & Reveal daily routines of members (course rule); basis of billing \\
+    Member master data (name, address, bank account) & personal & high & high & low & Stays in OctoMesh; eg-aa mirrors only what billing needs \\
+    Member statements & personal & high & high & med & Financial data of a member \\
+    Community totals, key figures & internal & med & high & med & Shared with AIT only as agreed \\
+    Daily position, trade results & internal & med & high & high & Must be submitted before market close; one per day \\
+    Audit log & internal & med & high & med & Proof of who did what; must not be altered \\
+    Credentials (client secrets, API keys, kubeconfigs, DB password) & secret & high & high & med & Give access to OctoMesh, partners, cluster \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Handling rules.} Personal data never leaves OctoMesh and eg-aa; members see only their own
+data; it never appears in logs, telemetry or partner interfaces. Partners receive only what their
+contract requires: AIT community totals, IMC one position per day. Secrets live only in Kubernetes
+Secrets or a local, git-ignored \texttt{.env}; never in Git, chats, tickets or AI conversations, and
+they are never passed on, not even within the team.
+
+\section{Role concept}
+
+\subsection{Principals}
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{@{}P{2.8cm}P{2.7cm}P{4.6cm}P{3.8cm}@{}}
+  \caption{Persons, services and clients.}
+  \label{tab:principals}\\
+  \toprule
+  Principal & Kind and identity & Rights & Issued by, stored in \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Principal & Kind and identity & Rights & Issued by, stored in \\
+  \midrule
+  \endhead
+  EG admin & Person, personal OctoMesh user (FH short name) & Master data in OctoMesh; role \texttt{admin} in eg-aa & Lecturers; own password, login via OpenID Connect \\
+  EG member & Person, user in eg-aa & Role \texttt{member}: own metering points, readings, statements & To be decided (OctoMesh user or eg-aa account) \\
+  Operator & Person, personal kubeconfig & Deploy and inspect namespace \texttt{grp-eg-aa} & Infra team; personal file, mode 600 \\
+  eg-aa API & Service (pod) & Serves dashboard and API; enforces roles & Kubernetes; no service-account token mounted \\
+  eg-aa jobs & Service (CronJob pods) & Import, position, trading, billing & Kubernetes; no service-account token mounted \\
+  Importer client & OctoMesh client, role \texttt{StreamDataReader}, tenant eg-aa & Read master data and readings & Lecturers; Secret \texttt{eg-aa-secrets} \\
+  Reporter client & OctoMesh client, role \texttt{MeterReporter}, tenant eg-aa & Register own meters, report readings, read preliminary balance & Lecturers (Labor 4b); Secret \\
+  AIT client & Client of eg-aa, role \texttt{ait-reader} & Read daily totals of eg-aa (data product) & eg-aa; credentials handed over via a secure channel \\
+  Key at AIT & API key, one per community & Forecasts for eg-aa & AIT team; Secret \\
+  Key at IMC & API key and password per platform & Own positions, allocations, trades & IMC admin after registration; Secret \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Access matrix}
+
+The API enforces this matrix on every request; the dashboard only hides what a role cannot use.
+``own'' means only data of the member's own metering points. Requests without login get HTTP 401;
+logged-in requests without the right get HTTP 403 and an audit entry.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Access matrix of the eg-aa API.}
+  \label{tab:matrix}
+  \begin{tabularx}{\textwidth}{@{}LC{1.4cm}C{1.3cm}C{1.3cm}C{1.4cm}C{1.3cm}@{}}
+    \toprule
+    Resource or action & anonymous & member & admin & AIT client & jobs \\
+    \midrule
+    Health and readiness checks & \yes & \yes & \yes & \yes & \yes \\
+    Dashboard files (no data inside) & \yes & \yes & \yes & \no & \no \\
+    Community key figures and daily balance & \no & \yes & \yes & \no & \yes \\
+    Metering points & \no & \own & \yes & \no & \yes \\
+    15-minute readings & \no & \own & \yes & \no & \yes \\
+    Data quality and import runs & \no & \no & \yes & \no & \yes \\
+    Forecasts, positions, trade results & \no & \no & \yes & \no & \yes \\
+    Submit or change a position & \no & \no & \no & \no & \yes \\
+    Member statements & \no & \own & \yes & \no & \yes \\
+    Data product: daily totals & \no & \no & \yes & \yes & \no \\
+    Audit log (read; nobody may change it) & \no & \no & \yes & \no & \no \\
+    Master data changes & \multicolumn{5}{c}{only in OctoMesh, by admins (F11)} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Rules}
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textbf{Least privilege.} One client per purpose: the importer cannot write, the reporter
+    can only use the three adapter routes. The jobs have no rights in the cluster API.
+  \item \textbf{Identity from credentials only.} Who calls is derived from the session or token,
+    never from a path, query or body parameter (as in the IMC contract).
+  \item \textbf{Tenant binding.} OctoMesh tokens are requested for tenant eg-aa
+    (\texttt{acr\_values}); tokens of another tenant are rejected.
+  \item \textbf{Lifecycle.} Credentials are issued per person or service, stored only in Secrets,
+    rotated when someone leaves, and revoked immediately after a leak (report to the supervisors).
+    The prototype phase had one leaked client secret, which the lecturers replaced.
+  \item \textbf{Teams cannot create users or roles in OctoMesh} (course repository, page 2). Users
+    and clients are requested from the lecturers.
+\end{itemize}
+
+\section{Threat model v1}
+
+Method: STRIDE per data flow and element of Figure~\ref{fig:dfd}. Risk is a first estimate of
+likelihood and impact (low, medium, high).
+
+{\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{@{}P{0.6cm}P{1.5cm}P{4.1cm}P{5.6cm}P{0.8cm}c@{}}
+  \caption{Threats, mitigations and status.}
+  \label{tab:threats}\\
+  \toprule
+  ID & STRIDE, where & Threat & Mitigation & Risk & Status \\
+  \midrule
+  \endfirsthead
+  \toprule
+  ID & STRIDE, where & Threat & Mitigation & Risk & Status \\
+  \midrule
+  \endhead
+  T1 & Spoofing, F1 & Anonymous access to community or member data through the public ingress & Every route requires login unless marked public; fails closed until login exists & high & \stdone \\
+  T2 & Spoofing, F1 & Stolen session used from elsewhere & Login via OpenID Connect; session cookie HttpOnly, Secure, SameSite; short lifetime & med & \stmissing \\
+  T3 & Spoofing, F1 & Token of another community accepted (tenant boundary) & Check issuer, tenant and role of every token; reject and audit; mandatory course test & high & \stmissing \\
+  T4 & Spoofing, F8 & Someone poses as AIT and reads the data product & Separate client for AIT, role \texttt{ait-reader}; rotate on suspicion & med & \stmissing \\
+  T5 & Tampering, F5 & Wrong or manipulated readings & HTTPS; validation: known register, interval, unit kWh, quality level; rejected rows counted & med & \stdone \\
+  T6 & Tampering, F7 & Repeated or replayed submission creates a second trade & Idempotency key per position; at most one position per delivery day (unique constraint) & high & \stpartial \\
+  T7 & Tampering, F3/F4 & Pod in another namespace reaches PostgreSQL (no network boundary between namespaces) & Database password; network policy for \texttt{grp-eg-aa} requested from the Infra team & med & \stpartial \\
+  T8 & Tampering, F11 & Master data changed by mistake (e.g.\ participation factor) & OctoMesh roles; eg-aa keeps the history of the mirrored master data & low & \stpartial \\
+  T9 & Repudiation & Nobody can prove who changed a position or saw data & Audit log with actor, request ID and time; app user gets no update or delete right on it & med & \stpartial \\
+  T10 & Disclosure, API & Member reads another member's data by changing an ID & Server-side filtering by the member's own metering points; tests for foreign IDs & high & \stmissing \\
+  T11 & Disclosure, F9 & Personal data or credentials in logs and telemetry & Logger redacts authorization, cookie and API-key headers; no metering-point numbers in telemetry; collector redaction as second layer & med & \stpartial \\
+  T12 & Disclosure, F10 & Secrets in Git, images, chats or AI tools & \texttt{.gitignore} for \texttt{.env} and secret files; Secrets only in Kubernetes; secret scanning in CI & high & \stpartial \\
+  T13 & Disclosure, F8 & Data product exposes member-level values & Only community totals; contract review; test that no per-meter fields are returned & med & \stmissing \\
+  T14 & Disclosure, F1 & API documentation and internals exposed publicly & Swagger off in the cluster; error responses without stack traces & low & \stdone \\
+  T15 & DoS, F1 & Flooding of the public ingress & Resource limits, two replicas; rate limit at ingress or in the app & med & \stmissing \\
+  T16 & DoS, F5/F6 & OctoMesh or AIT down before market close & Retries with backoff; fallback forecast; jobs safe to rerun; alerts in dash0 & high & \stpartial \\
+  T17 & DoS, cluster & Quota exhausted (rolling update, overlapping jobs) & Limits on every container; CronJobs never overlap; headroom for one extra pod & med & \stdone \\
+  T18 & Elevation & Container escape or privileged access & Non-root user, read-only root filesystem, all capabilities dropped, seccomp RuntimeDefault, no service-account token & med & \stdone \\
+  T19 & Elevation & Development login active in production & App refuses to start with \texttt{AUTH\_MODE=dev} and \texttt{NODE\_ENV=production} & high & \stdone \\
+  T20 & Elevation, supply chain & Malicious dependency or code & Lockfile; install scripts only for allowed packages; weekly dependency updates; image scan in CI; external code reviewed before use & med & \stpartial \\
+  \bottomrule
+\end{longtable}
+}
+
+\section{Security tests}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Security tests; automated tests run in CI.}
+  \label{tab:tests}
+  \begin{tabularx}{\textwidth}{@{}LP{4.6cm}c@{}}
+    \toprule
+    Test & Expected result & Status \\
+    \midrule
+    Request without login & HTTP 401, no data & \stdone \\
+    Logged-in request without the required role & HTTP 403, audit entry & \stdone \\
+    Development login with production setting & Application does not start & \stdone \\
+    Rejected credentials at OctoMesh & Error message without secret & \stdone \\
+    Container user and filesystem & Runs as user 1000, root filesystem read-only & \stdone \\
+    Token of another community (course test, M3) & HTTP 401 or 403, audit entry & \stmissing \\
+    Member requests another member's readings & HTTP 403, audit entry & \stmissing \\
+    Data product response & Community totals only, no per-meter fields & \stmissing \\
+    Secret scanning of the repository & No secrets found & \stmissing \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Questions for the Security Board}
+
+\begin{enumerate}
+  \item Is the access matrix (Table~\ref{tab:matrix}) appropriate, in particular that members see
+    community key figures but not positions and trades?
+  \item Should members log in with OctoMesh users (requested from the lecturers) or with accounts in
+    eg-aa?
+  \item Can the Infra team provide a default-deny network policy for \texttt{grp-eg-aa} that only
+    allows the ingress controller and the dash0 collector?
+  \item Which secure channel should be used to hand over the AIT client credentials?
+\end{enumerate}
+
+\end{document}

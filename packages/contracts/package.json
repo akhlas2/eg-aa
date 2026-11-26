@@ -1,0 +1,27 @@
+{
+  "name": "@eg-aa/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Type-only contracts: own API types plus types generated from the AIT and IMC OpenAPI specs",
+  "exports": {
+    ".": {
+      "types": "./src/api.d.ts"
+    },
+    "./ait": {
+      "types": "./src/generated/ait.d.ts"
+    },
+    "./imc": {
+      "types": "./src/generated/imc.d.ts"
+    }
+  },
+  "scripts": {
+    "generate": "openapi-typescript specs/ait-openapi-v0.9.yaml -o src/generated/ait.d.ts && openapi-typescript specs/imc-openapi-v0.3.1.yaml -o src/generated/imc.d.ts",
+    "test": "echo \"contracts: types only, nothing to test\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Install scripts of dependencies run only when allowed here (pnpm 11 default).
+allowBuilds:
+  # Prisma downloads its schema/migration engine at install time
+  '@prisma/engines': true
+  prisma: true
+  # SWC (used by Vitest for decorator metadata) checks its native binary
+  '@swc/core': true
+  # install-time analytics pulled in by swagger-ui-dist: not needed, denied
+  '@scarf/scarf': false

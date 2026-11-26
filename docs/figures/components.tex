@@ -1,0 +1,76 @@
+% Inside eg-aa: components, coloured by build status in eg-aa-v2.
+\begin{tikzpicture}
+  % column (c) and row (r) positions
+  \def\cA{1.3}\def\cB{4.5}\def\cC{7.7}\def\cD{10.9}\def\cE{14.1}
+  \def\rA{-3.5}\def\rB{-5.4}\def\rC{-7.3}\def\rD{-9.2}
+
+  \node[person] (users) at (\cA, 0) {Admins, members\\(browser)};
+  \node[partial] (ing) at (\cA,-1.75) {Ingress (HTTPS)\\{\scriptsize eg-aa-app.\\machasing.com}};
+
+  % eg-aa backend
+  \node[partial] (ui)  at (\cA,\rA) {Web dashboard\\{\scriptsize React, Vite}};
+  \node[partial] (api) at (\cA,\rB) {EG REST API\\{\scriptsize login, roles}};
+  \node[done]    (aud) at (\cA,\rC) {Audit log\\{\scriptsize who did what}};
+
+  \node[partial] (md)  at (\cB,\rA) {Master data\\{\scriptsize members, meters, prices}};
+  \node[done]    (imp) at (\cB,\rB) {Import and validation\\{\scriptsize readings, quality}};
+  \node[partial] (dq)  at (\cB,\rC) {Data-quality checks\\{\scriptsize gaps, consistency}};
+
+  \node[done] (bal) at (\cC,\rA) {Daily balance\\{\scriptsize key figures (4a)}};
+  \node[partial] (pos) at (\cC,\rB) {Day-ahead position\\{\scriptsize vs.\ actual (M4)}};
+  \node[missing] (bil) at (\cC,\rC) {Member billing\\{\scriptsize L1/L2 only (M3, M4)}};
+
+  \node[missing] (dp)  at (\cD,\rA) {Data product for AIT\\{\scriptsize daily totals (M2)}};
+  \node[missing] (fc)  at (\cD,\rB) {Forecast client\\{\scriptsize with fallback}};
+  \node[missing] (tc)  at (\cD,\rC) {Trading client};
+  \node[missing] (own) at (\cD,\rD) {Own meters\\{\scriptsize battery, 2 meters (4b)}};
+
+  % rest of the namespace
+  \node[donedb]  (db)   at (\cA,-11.5) {PostgreSQL\\{\scriptsize persistent volume}};
+  \node[partial] (jobs) at (\cC,-11.3) {Scheduled jobs\\{\scriptsize import, position, billing}};
+
+  % external systems
+  \node[ext=1.9cm]   (ait) at (\cE,-4.45) {AIT forecast\\{\scriptsize REST}};
+  \node[ext=1.9cm]   (imc) at (\cE,\rC)   {IMC trading\\{\scriptsize REST}};
+  \node[extdb=1.9cm] (om)  at (\cE,-13.2) {OctoMesh\\{\scriptsize tenant eg-aa}};
+
+  % frames: namespace first, then the backend on top of it
+  \begin{scope}[on background layer]
+    \node[fit=(ui)(api)(aud)(md)(imp)(dq)(bal)(pos)(bil)(dp)(fc)(tc)(own), inner sep=3.5mm] (app) {};
+    \node[nsframe, fit=(ing)(app)(jobs)(db),
+      label={[framelbl, anchor=south east]north east:FH cluster cloud-lab, namespace grp-eg-aa}] (ns) {};
+    \node[appframe, fit=(app), inner sep=0pt,
+      label={[framelbl, anchor=south east]north east:eg-aa backend (NestJS), one container image}] {};
+  \end{scope}
+
+  % request path
+  \draw[->] (users) -- (ing);
+  \draw[->] (ing) -- (ui);
+  \draw[->] (ui) -- (api);
+  \draw[->] (api) -- (aud);
+  \draw[<->] (db.north) -- node[lbl, right] {read / write} (db.north |- app.south);
+
+  % data flow between components
+  \draw[->] (imp) -- node[lbl, right] {sync} (md);
+  \draw[->] (imp) -- (dq);
+  \draw[->] (imp.east) -- ++(0.3,0) |- (bal.west);
+  \draw[->] (bal) -- (dp);
+  \draw[->, dashed] (bal) -- node[lbl, right] {actual} (pos);
+  \draw[->] ([yshift=2mm]fc.west) -- ([yshift=2mm]pos.east);
+  \draw[->] ([yshift=-2mm]pos.east) -- ++(0.3,0) |- ([yshift=2mm]tc.west);
+  \draw[->, dashed] ([yshift=-2mm]tc.west) -- node[lbl, below] {trades} ([yshift=-2mm]bil.east);
+
+  % calls across the boundary
+  \draw[->] (ait.west) -- (dp.east);
+  \draw[->] (fc.east) -- (ait.west);
+  \draw[->] (tc) -- (imc);
+  \draw[->] (imp.west) -- ++(-0.3,0) |- node[lbl, pos=0.75, above] {GraphQL (StreamDataReader)} (om.west);
+  \draw[->] (own.east) -| node[lbl, pos=0.25, above] {adapter routes\\(MeterReporter)} (om.north);
+
+  % legend
+  \node[font=\scriptsize, anchor=east] at (0.4,-14.7) {Legend:};
+  \node[done=2.2cm,    minimum height=6mm, font=\scriptsize] at (1.8,-14.7) {implemented};
+  \node[partial=2.2cm, minimum height=6mm, font=\scriptsize] at (4.5,-14.7) {partly implemented};
+  \node[missing=2.2cm, minimum height=6mm, font=\scriptsize] at (7.2,-14.7) {still to build};
+  \node[ext=2.2cm,     minimum height=6mm, font=\scriptsize] at (9.9,-14.7) {external system};
+\end{tikzpicture}

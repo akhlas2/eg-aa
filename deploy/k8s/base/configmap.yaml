@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eg-aa-config
+data:
+  # Non-secret settings only. Secrets live in the Secret "eg-aa-secrets".
+  LOG_LEVEL: info
+  LOG_FORMAT: json
+  AUTH_MODE: oidc # fails closed (401) until login via OctoMesh is implemented
+  SWAGGER_ENABLED: 'false'
+  OCTO_TENANT: eg-aa
+  OCTO_TOKEN_URL: https://connect.machasing.com/connect/token
+  OCTO_ASSETS_URL: https://assets.machasing.com
+  AIT_BASE_URL: ''
+  IMC_BASE_URL: ''

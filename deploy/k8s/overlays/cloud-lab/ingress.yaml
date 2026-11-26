@@ -1,0 +1,18 @@
+# HTTPS comes from the cluster's wildcard certificate for *.machasing.com; no tls block needed.
+# DNS is created automatically. Note: this host is reachable from the public internet.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eg-aa-api
+spec:
+  rules:
+    - host: eg-aa-app.machasing.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: eg-aa-api
+                port:
+                  name: http

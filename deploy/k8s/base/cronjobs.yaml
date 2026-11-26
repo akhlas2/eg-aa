@@ -1,0 +1,155 @@
+# Scheduled jobs: same image as the app, different command. All are suspended until the
+# job is implemented (`kubectl patch cronjob <name> -p '{"spec":{"suspend":false}}'`).
+# concurrencyPolicy Forbid: a run never starts while the previous one is still going.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: eg-aa-import-readings
+  labels:
+    app.kubernetes.io/name: eg-aa-import-readings
+    app.kubernetes.io/component: job
+spec:
+  schedule: '30 20 * * *' # after OctoMesh's daily distribution run at 20:00 UTC
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: eg-aa-api
+              command: [node, dist/job.js, import-readings]
+              envFrom:
+                - configMapRef:
+                    name: eg-aa-config
+                - secretRef:
+                    name: eg-aa-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 192Mi
+                limits:
+                  cpu: 500m
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: eg-aa-forecast-and-position
+  labels:
+    app.kubernetes.io/name: eg-aa-forecast-and-position
+    app.kubernetes.io/component: job
+spec:
+  schedule: '15 11 * * *' # day before delivery, after AIT's forecast time (12:00 Vienna)
+  timeZone: Europe/Vienna
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: eg-aa-api
+              command: [node, dist/job.js, forecast-and-position]
+              envFrom:
+                - configMapRef:
+                    name: eg-aa-config
+                - secretRef:
+                    name: eg-aa-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 192Mi
+                limits:
+                  cpu: 500m
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: eg-aa-fetch-trade-results
+  labels:
+    app.kubernetes.io/name: eg-aa-fetch-trade-results
+    app.kubernetes.io/component: job
+spec:
+  schedule: '0 * * * *' # hourly; results appear after market close and settlement
+  timeZone: Etc/UTC
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: eg-aa-api
+              command: [node, dist/job.js, fetch-trade-results]
+              envFrom:
+                - configMapRef:
+                    name: eg-aa-config
+                - secretRef:
+                    name: eg-aa-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 192Mi
+                limits:
+                  cpu: 500m
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]

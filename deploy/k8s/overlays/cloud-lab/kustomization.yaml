@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# FH lab cluster "cloud-lab", namespace grp-eg-aa.
+# Render: kubectl kustomize deploy/k8s/overlays/cloud-lab
+# Apply:  kubectl --kubeconfig ~/.kube/cloud-lab apply -k deploy/k8s/overlays/cloud-lab
+
+namespace: grp-eg-aa
+
+resources:
+  - ../../base
+  - ingress.yaml
+
+images:
+  # TODO: replace OWNER once the GitHub repository exists (CI pushes there).
+  - name: eg-aa-api
+    newName: ghcr.io/OWNER/eg-aa-api
+    newTag: 0.1.0

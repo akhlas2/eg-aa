@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eg-aa-local
+  labels:
+    # same as the lab cluster: baseline enforced, restricted only warns
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: group-quota
+spec:
+  hard:
+    requests.cpu: '4'
+    limits.cpu: '4'
+    requests.memory: 8Gi
+    limits.memory: 8Gi
+    requests.storage: 20Gi
+    pods: '30'
+    services.loadbalancers: '1'

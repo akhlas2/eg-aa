@@ -1,0 +1,51 @@
+% Data-flow diagram with trust boundaries for the threat model (flows F1 to F11).
+\begin{tikzpicture}
+  % external entities (people) and processes
+  \node[person, text width=1.7cm] (adm) at (0, 0.4)  {EG admin};
+  \node[person, text width=1.7cm] (mem) at (0,-1.6)  {EG member};
+
+  \node[box=2.0cm, fill=white] (ing)  at (3.3,-0.6) {Ingress\\{\scriptsize HTTPS, public}};
+  \node[ours=2.0cm]            (api)  at (6.6,-0.6) {eg-aa API\\{\scriptsize + dashboard}};
+  \node[ours=2.0cm]            (jobs) at (6.6,-3.2) {eg-aa jobs\\{\scriptsize CronJobs}};
+  \node[cyl=1.8cm, fill=white] (db)   at (9.3,-1.9) {PostgreSQL};
+  \node[cyl=1.8cm, fill=white] (sec)  at (9.3, 0.9) {K8s Secrets};
+
+  \node[ext=1.8cm]   (ait) at (13.6, 2.6)  {AIT forecast};
+  \node[ext=1.8cm]   (imc) at (13.6, 0.6)  {IMC trading};
+  \node[extdb=1.8cm] (om)  at (13.6,-2.0)  {OctoMesh\\{\scriptsize tenant eg-aa}};
+  \node[ext=1.8cm]   (obs) at (13.6,-4.4)  {dash0};
+
+  % trust boundaries
+  \begin{scope}[on background layer]
+    \node[draw=missingdraw, dashed, thick, rounded corners=3pt, inner sep=2.5mm, fit=(adm)(mem),
+      label={[framelbl, text=missingdraw, anchor=north west]south west:TB1 Internet}] {};
+    \node[draw=missingdraw, dashed, thick, rounded corners=3pt, inner sep=3mm, fit=(api)(jobs)(db)(sec),
+      label={[framelbl, text=missingdraw, anchor=north west]south west:TB2 namespace grp-eg-aa}] {};
+    \node[draw=missingdraw, dashed, thick, rounded corners=3pt, inner sep=2.5mm, fit=(ait)(imc),
+      label={[framelbl, text=missingdraw, anchor=north east]south east:TB3 other teams}] {};
+    \node[draw=missingdraw, dashed, thick, rounded corners=3pt, inner sep=2.5mm, fit=(om),
+      label={[framelbl, text=missingdraw, anchor=north east]south east:TB4 OctoMesh}] {};
+    \node[draw=missingdraw, dashed, thick, rounded corners=3pt, inner sep=2.5mm, fit=(obs),
+      label={[framelbl, text=missingdraw, anchor=north east]south east:TB5 SaaS}] {};
+  \end{scope}
+
+  % flows inside and into eg-aa
+  \draw[->] (adm.east) -- node[lbl, above, sloped] {F1} (ing.west);
+  \draw[->] (mem.east) -- node[lbl, below, sloped] {F1} (ing.west);
+  \draw[->] (ing) -- node[lbl, above] {F2} (api);
+  \draw[<->] (api.south east) -- node[lbl, above, sloped] {F3} (db.west);
+  \draw[<->] (jobs.north east) -- node[lbl, below, sloped] {F4} (db.south west);
+  \draw[->, dashed] (sec.west) -- node[lbl, above, sloped] {F10} (api.north east);
+
+  % calls from the jobs: each leaves at its own height and turns at its own x
+  \draw[->] ([yshift=2mm]jobs.east) -- (10.8,-3.0) |- node[lbl, pos=0.75, above] {F6} (ait.west);
+  \draw[->] (jobs.east) -- (11.2,-3.2) |- node[lbl, pos=0.75, above] {F7} (imc.west);
+  \draw[->] ([yshift=-2mm]jobs.east) -- (11.6,-3.4) |- node[lbl, pos=0.75, above] {F5} (om.west);
+  \draw[->, dashed] (jobs.south) |- node[lbl, pos=0.75, above] {F9} (obs.west);
+
+  % AIT reads the data product through the public ingress
+  \draw[->] ([yshift=2mm]ait.west) -| node[lbl, pos=0.25, above] {F8} (2.2,-0.4) -- ([yshift=2mm]ing.west);
+
+  % admins maintain master data directly in OctoMesh
+  \draw[->, dashed] (adm.north) |- node[lbl, pos=0.75, above] {F11} (15.0, 3.8) |- ([yshift=3mm]om.east);
+\end{tikzpicture}

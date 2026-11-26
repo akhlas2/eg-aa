@@ -1,0 +1,51 @@
+# Applies pending database migrations. Runs once per rollout, before the new app version,
+# so two app replicas never race to migrate. A Job's template cannot change, so delete
+# the old Job before applying a new version (see deploy/README.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: eg-aa-migrate
+  labels:
+    app.kubernetes.io/name: eg-aa-migrate
+    app.kubernetes.io/component: migration
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eg-aa-migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: eg-aa-api # same image as the app
+          command: [node_modules/.bin/prisma, migrate, deploy]
+          envFrom:
+            - secretRef:
+                name: eg-aa-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

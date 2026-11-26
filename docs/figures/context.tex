@@ -1,0 +1,35 @@
+% System context: eg-aa as one box with its neighbours.
+\begin{tikzpicture}
+  \def\xR{11.6}
+
+  \node[person] (adm) at (-0.3, 1.0)  {EG admin\\(community management)};
+  \node[person] (mem) at (-0.3,-1.0)  {EG member};
+  \node[ours=3.2cm] (eg) at (3.9,0) {\textbf{eg-aa application}\\our system};
+
+  \node[ext=3.6cm]   (ait) at (\xR, 2.85) {\textbf{AIT forecast service}\\3 groups, same contract};
+  \node[ext=3.6cm]   (imc) at (\xR, 0.95) {\textbf{IMC trading platform}\\3 platforms, same contract};
+  \node[ext=3.6cm]   (obs) at (\xR,-0.95) {\textbf{dash0 observability}\\set up by the Infra team};
+  \node[extdb=3.6cm] (om)  at (\xR,-3.3) {\textbf{OctoMesh}, tenant eg-aa\\master data, simulation, D+1};
+
+  \draw[->] (adm.east) -- node[lbl, above, sloped] {HTTPS} (eg.west);
+  \draw[->] (mem.east) -- node[lbl, below, sloped] {HTTPS} (eg.west);
+
+  % each edge leaves eg-aa at its own height and turns at its own x, so no lines cross
+  \draw[<-, dashed] ([yshift=4.5mm]eg.east) -- ++(0.3,0)
+    |- node[lbl, pos=0.75, above] {daily totals (M2, to clarify)} ([yshift=2mm]ait.west);
+  \draw[->] ([yshift=2.5mm]eg.east) -- ++(0.6,0)
+    |- node[lbl, pos=0.75, below] {REST: forecast for day D} ([yshift=-2mm]ait.west);
+  \draw[->] ([yshift=0.5mm]eg.east) -- ++(0.9,0)
+    |- node[lbl, pos=0.75, above] {REST: offer or demand} (imc.west);
+  \draw[->, dashed] ([yshift=-1.5mm]eg.east) -- ++(0.9,0)
+    |- node[lbl, pos=0.75, below] {logs, metrics, traces} (obs.west);
+  \draw[->] ([yshift=-3.5mm]eg.east) -- ++(0.6,0)
+    |- node[lbl, pos=0.75, above, align=center] {GraphQL: master data, readings\\adapter routes: own meters} (om.west);
+
+  \draw[->, dashed] (om.east) -- ++(0.6,0)
+    |- node[lbl, pos=0.25, sloped] {meter events via instructor adapter} (ait.east);
+
+  % admins maintain master data directly in OctoMesh (system of record)
+  \draw[->, dashed] (adm.west) -- ++(-0.4,0) |- (0, -4.9) -| node[lbl, pos=0.25, below]
+    {maintains master data in OctoMesh (App, Studio, import script)} (om.south);
+\end{tikzpicture}

@@ -1,0 +1,28 @@
+% Daily data cycle: own meters, import of the distribution D+1, checks, daily balance.
+\begin{tikzpicture}
+  \def\xOM{0}\def\xJOB{4.8}\def\xDB{8.0}\def\xAPI{10.9}\def\xAIT{13.8}
+  \def\yBot{-13.15}
+
+  \foreach \x/\name in {\xOM/OctoMesh, \xJOB/eg-aa jobs, \xDB/Database,
+                        \xAPI/eg-aa API, \xAIT/AIT} {
+    \draw[lifeline] (\x,-0.4) -- (\x,\yBot+0.4);
+    \node[actor] at (\x,0) {\name};
+    \node[actor] at (\x,\yBot) {\name};
+  }
+
+  \seqnote{\xOM}{-1.35}{2.1cm}{simulation\\04:30 UTC\\distribution D+1\\20:00 UTC}
+  \seqmsg{\xJOB}{\xOM}{-3.2}{\textbf{1}\enspace own meters (Labor 4b):\\POST /meterReadings\\until D+1 06:00 Vienna}
+  \seqmsg{\xJOB}{\xOM}{-4.3}{\textbf{2}\enspace GraphQL: yesterday's readings\\with quality, after 20:00 UTC}
+  \seqmsg{\xJOB}{\xDB}{-5.2}{\textbf{3}\enspace store; corrections\\as new revision}
+  \seqmsg{\xJOB}{\xDB}{-6.1}{\textbf{4}\enspace check gaps and\\consistency rule}
+
+  \seqframe{3.7}{9.1}{-6.5}{-7.9}{opt}{problem found}
+  \seqmsg{\xJOB}{\xDB}{-7.6}{\textbf{5}\enspace flag in dashboard,\\report to supervisors}
+
+  \seqmsg{\xJOB}{\xDB}{-8.8}{\textbf{6}\enspace daily balance,\\D, U, net}
+
+  \seqnote{12.35}{-9.5}{4.0cm}{M2 data product (if still required)}
+  \seqmsg{\xAIT}{\xAPI}{-10.75}{\textbf{7}\enspace GET daily totals\\(AIT client)}
+  \seqmsg{\xAPI}{\xDB}{-11.65}{\textbf{8}\enspace totals only,\\no member data}
+  \seqmsg[reply]{\xAPI}{\xAIT}{-12.35}{\textbf{9}\enspace 200 daily totals}
+\end{tikzpicture}

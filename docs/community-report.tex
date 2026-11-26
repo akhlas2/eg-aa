@@ -1,0 +1,465 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18, table/col sep=comma,
+  % plain filled squares as legend images for bar charts
+  bar legend/.style={legend image code/.code={\fill[##1] (0cm,-0.09cm) rectangle (0.2cm,0.09cm);},
+    legend style={/tikz/every even column/.append style={column sep=0.8em}}}}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\definecolor{consumption}{HTML}{4A6FA5}
+\definecolor{production}{HTML}{E0A100}
+\definecolor{covered}{HTML}{2E7D4F}
+\definecolor{surplus}{HTML}{B02A37}
+
+\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true,
+  frame=single, rulecolor=\color{black!30}, xleftmargin=2pt, xrightmargin=2pt,
+  breaklines=true, showstringspaces=false}
+
+% numbers generated from the local database by data/export.sh
+\input{data/summary}
+
+\title{eg-aa: Simulated Community, Data Analysis\\and OctoMesh Interface\\[0.3em]\large Lab 4a, 27 November 2026}
+\author{Team eg-aa\\Verteilte Systeme und Cloud-Technologien, WS 2026/27}
+\date{\DataAsOf}
+
+\begin{document}
+
+\maketitle
+
+\section{Purpose}
+
+This report covers three goals of the lab on 27 November 2026: the simulated energy community
+(Section~\ref{sec:community}), the analysis and visualisation of its data (Section~\ref{sec:analysis})
+and the interface eg-aa uses to read it, OctoMesh GraphQL (Section~\ref{sec:interface}). The fourth
+goal, the application diagram, is part of the architecture document (architecture.pdf).
+
+All numbers come from the local eg-aa database, which mirrors the OctoMesh tenant eg-aa
+(\DaysImported{} days, \ReadingsImported{} values). They are regenerated with \texttt{data/export.sh}.
+
+\section{The simulated community eg-aa}
+\label{sec:community}
+
+\subsection{Who sets up what}
+
+The lecturers created the tenant eg-aa on OctoMesh with a simulation preset and two years of history.
+Since then the lab platform runs two jobs every day:
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textbf{Simulation, 04:30 UTC:} computes the 15-minute values of the previous day for every
+    simulated metering point (consumption after load profiles H0 and G0, production after a PV curve).
+  \item \textbf{Distribution D+1, 20:00 UTC:} freezes the previous day after its reporting deadline
+    (06:00 Vienna) and distributes the community's production to its consumers, as the grid operator
+    would for a real community. This writes the registers G.03, G.01T and P.01T.
+\end{itemize}
+
+The team may change the simulation settings (a new revision, never retroactively), request a reset
+(\texttt{Values} or \texttt{Full}, the latter only until the day before Labor 4), add simulated
+metering points, and from Labor 4b report values of its own meters. It does not run the distribution.
+
+\subsection{Configuration}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Simulation settings of tenant eg-aa (one revision).}
+  \label{tab:settings}
+  \begin{tabularx}{\textwidth}{@{}P{4.2cm}P{3.2cm}L@{}}
+    \toprule
+    Setting & Value & Meaning \\
+    \midrule
+    Preset & \texttt{GEWERBEPARK} & business park: 8 businesses, 4 households, 4 PV systems of 100 kWp \\
+    Effective from & 10.11.2024 & first day of the simulated history \\
+    History & 730 days & two years were computed at set-up \\
+    Daily run & on & a new day is simulated every morning \\
+    Seed & 104 & same settings give bit-identical data \\
+    Consumption factor & 1.0 & no scaling of consumption \\
+    PV capacity factor & 1.0 & no scaling of PV power \\
+    PV specific yield & 1,050 kWh/kWp & standard yield per year \\
+    Member spread & 0.25 & variation between members \\
+    Noise, weather & \texttt{OFF}, \texttt{CLEAR\_SKY} & no randomness and no clouds yet; days can repeat exactly \\
+    Resets requested & none & \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Members and metering points.}
+  \label{tab:members}
+  \begin{tabularx}{\textwidth}{@{}P{3.2cm}P{2.2cm}L@{}}
+    \toprule
+    What & Count & Details \\
+    \midrule
+    Members (customers) & 17 & with 17 facilities: 12 businesses, 5 households; one member has no metering point \\
+    Consumers & 12 & 8 businesses (load profile G0), 4 households (H0); registers \texttt{1-1:1.9.0 G.01} and \texttt{1-1:2.9.0 G.03} \\
+    Producers & 4 & PV, 100 kWp each; registers \texttt{1-1:2.9.0 G.01}, \texttt{G.01T}, \texttt{P.01T} \\
+    Registers (anchors) & 36 & $12 \times 2 + 4 \times 3$ time series \\
+    All metering points & & simulated, active, participation factor 100\,\%, one participation period each \\
+    Prices & 2 & consumption 0.18 EUR/kWh (paid by consumers for energy from the community), feed-in 0.10 EUR/kWh (credited to producers) \\
+    Allocation key & & no community settings, so the lab default applies: dynamic (in proportion to consumption) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Local mirror in eg-aa}
+
+eg-aa does not query OctoMesh for every chart. An import job copies metering points and 15-minute
+values into PostgreSQL, checks them and stores corrections as new revisions. Locally the whole set-up
+runs with Docker; nothing needs the shared cluster:
+
+\begin{lstlisting}
+pnpm db:up && pnpm db:migrate                                  # PostgreSQL in Docker
+pnpm --filter @eg-aa/api build
+pnpm --filter @eg-aa/api job octomesh-check                    # login works? 16 points, 36 registers
+pnpm --filter @eg-aa/api job backfill-readings 2024-11-10      # history up to yesterday
+pnpm --filter @eg-aa/api job import-readings                   # daily: yesterday
+\end{lstlisting}
+
+\section{Data analysis}
+\label{sec:analysis}
+
+\subsection{Data quality}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Checks on the imported data (\DataFrom{} to \DataTo).}
+  \label{tab:quality}
+  \begin{tabularx}{\textwidth}{@{}P{6.2cm}L@{}}
+    \toprule
+    Check & Result \\
+    \midrule
+    Days and values & \DaysImported{} days, \ReadingsImported{} values \\
+    Quality levels & \QualityLevels \\
+    Days with missing quarter-hours & \DaysWithGaps{} (\GapDetails). The simulated history starts at
+      00:00 UTC, one hour into the Vienna day, and the distribution starts with the next day. \\
+    Duplicates, unknown registers, wrong units & none \\
+    Days with summer-time change (92 slots) & \DaysShort{} days, all complete \\
+    Days with winter-time change (100 slots) & \DaysLong{} days, all complete \\
+    $\Sigma$ G.03 $= \Sigma$ (G.01T $-$ P.01T) per day & violated on \ConsistencyViolations{} days (largest difference \ConsistencyMaxDiff{} kWh) \\
+    G.01T compared with G.01 (producers) & G.01T is \FeedInGap{}\,\% lower; the distribution rounds each quarter-hour down to 0.001 kWh (intended) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Energy per month}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=\textwidth, height=6.2cm, ybar, bar width=2.4pt, bar legend,
+      ylabel={MWh per month}, ymin=0,
+      xtick=data, xticklabels from table={data/monthly.csv}{label},
+      x tick label style={rotate=90, font=\scriptsize},
+      legend style={at={(0.5,1.02)}, anchor=south, legend columns=3, font=\scriptsize, draw=none},
+      ymajorgrids, grid style={black!10},
+      enlarge x limits=0.02, tick label style={font=\scriptsize}, label style={font=\small}]
+      \addplot[fill=consumption, draw=none] table[x expr=\coordindex, y=consumption_mwh, col sep=comma] {data/monthly.csv};
+      \addplot[fill=production, draw=none] table[x expr=\coordindex, y=production_mwh, col sep=comma] {data/monthly.csv};
+      \addplot[fill=covered, draw=none] table[x expr=\coordindex, y=covered_mwh, col sep=comma] {data/monthly.csv};
+      \legend{consumption (G.01), production (G.01), covered by community (G.03)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Consumption, production and community-covered consumption per month. The first and the
+    last month are partial (from \DataFrom, until \DataTo).}
+  \label{fig:monthly}
+\end{figure}
+
+The business park consumes about the same amount every month (around \AvgConsumptionMWh{} MWh),
+while PV production follows the seasons from \MinProductionMWh{} MWh in the darkest month to
+\MaxProductionMWh{} MWh in the brightest. Only energy produced in the same quarter-hour can be
+shared, so the covered part (green) stays below both.
+
+Consumption is in fact the same on every day: over all complete days with 96 quarter-hours the
+smallest daily value is \DayConsumptionMin{} kWh and the largest \DayConsumptionMax{} kWh, with no
+difference between weekdays, weekends and seasons. Production repeats yearly: on \RepeatEqual{} of \RepeatPairs{} days it equals
+the same date one year earlier, otherwise it differs by at most \RepeatMaxDiff{} kWh. The months of
+2025 and 2026 in Figure~\ref{fig:monthly} are therefore practically identical.
+
+\subsection{Key figures against the preset}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=\textwidth, height=5.6cm,
+      ylabel={percent}, ymin=0, ymax=100,
+      xtick=data, xticklabels from table={data/monthly.csv}{label},
+      x tick label style={rotate=90, font=\scriptsize},
+      legend style={at={(0.5,1.02)}, anchor=south, legend columns=2, font=\scriptsize, draw=none},
+      ymajorgrids, grid style={black!10},
+      enlarge x limits=0.02, tick label style={font=\scriptsize}, label style={font=\small}]
+      \addplot[covered, thick, mark=*, mark size=1.2pt] table[x expr=\coordindex, y=d_pct, col sep=comma] {data/monthly.csv};
+      \addplot[surplus, thick, mark=square*, mark size=1.2pt] table[x expr=\coordindex, y=u_pct, col sep=comma] {data/monthly.csv};
+      \addplot[covered, dashed, forget plot, domain=-1:\NumMonths, samples=2] {55};
+      \addplot[covered, dashed, forget plot, domain=-1:\NumMonths, samples=2] {75};
+      \addplot[surplus, dashed, forget plot, domain=-1:\NumMonths, samples=2] {12};
+      \addplot[surplus, dashed, forget plot, domain=-1:\NumMonths, samples=2] {35};
+      \legend{coverage $D = \Sigma\,$G.03 / $\Sigma\,$consumption, surplus ratio $U = \Sigma\,$P.01T / $\Sigma\,$G.01T}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Coverage $D$ and surplus ratio $U$ per month; dashed lines mark the preset's yearly ranges
+    (D 55--75\,\%, U 12--35\,\%).}
+  \label{fig:keyfigures}
+\end{figure}
+
+Over the whole period, coverage is \TotalD\,\% and the surplus ratio \TotalU\,\%, both inside the
+ranges the course gives for the preset \texttt{gewerbepark}. Per month both move with the seasons:
+in summer more consumption is covered, but more production also finds no consumer.
+
+\subsection{Daily balance: offer or demand}
+
+The daily balance follows the course definition: surplus $= \Sigma\,$P.01T, shortfall
+$= \Sigma\,($consumption $-$ G.03$)$, net $=$ surplus $-$ shortfall. A positive net value means the
+community would offer energy on that day, a negative one that it would need to buy. Because the
+distribution keeps $\Sigma\,$G.03 $= \Sigma\,($G.01T $-$ P.01T$)$, net equals
+$\Sigma\,$G.01T $-$ $\Sigma\,$consumption. In eg-aa every producer takes part with 100\,\%, so this is
+production minus consumption up to the distribution's rounding; a producer with a smaller
+participation factor would make it smaller. Coverage and surplus ratio count only distributed
+days.
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=\textwidth, height=5.4cm, ybar stacked, bar width=5pt, bar legend,
+      ylabel={days}, ymin=0,
+      xtick=data, xticklabels from table={data/monthly.csv}{label},
+      x tick label style={rotate=90, font=\scriptsize},
+      legend style={at={(0.5,1.02)}, anchor=south, legend columns=2, font=\scriptsize, draw=none},
+      ymajorgrids, grid style={black!10},
+      enlarge x limits=0.02, tick label style={font=\scriptsize}, label style={font=\small}]
+      \addplot[fill=covered, draw=none] table[x expr=\coordindex, y=offer_days, col sep=comma] {data/monthly.csv};
+      \addplot[fill=consumption, draw=none] table[x expr=\coordindex, y=demand_days, col sep=comma] {data/monthly.csv};
+      \legend{offer days (net $> 0$), demand days (net $< 0$)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Days with an offer or a demand per month.}
+  \label{fig:balance}
+\end{figure}
+
+Of \DaysImported{} days, \OfferDays{} would have been offer days and \DemandDays{} demand days:
+the community is mostly a buyer, as the course describes the preset. Offers only occur from May to
+August; in all other months every day is a demand day. Days without distribution values count as
+neither: \NoDistributionDays.
+
+\subsection{Typical days}
+
+\begin{figure}[H]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      name=summer, width=0.53\textwidth, height=5.4cm,
+      title={\small \SummerDay{} (summer)}, xlabel={hour (Vienna)}, ylabel={kWh per 15 min},
+      xmin=0, xmax=24, xtick={0,6,12,18,24}, ymin=0,
+      ymajorgrids, grid style={black!10}, tick label style={font=\scriptsize}, label style={font=\small},
+      legend style={font=\scriptsize, at={(0.02,0.98)}, anchor=north west, draw=none, fill=white, fill opacity=0.8}]
+      \addplot[consumption, thick] table[x=hour, y=consumption, col sep=comma] {data/day-summer.csv};
+      \addplot[production, thick] table[x=hour, y=production, col sep=comma] {data/day-summer.csv};
+      \addplot[covered, thick, dashed] table[x=hour, y=covered, col sep=comma] {data/day-summer.csv};
+      \legend{consumption, production, covered}
+    \end{axis}
+    \begin{axis}[
+      at={(summer.east)}, anchor=west, xshift=0.8cm, width=0.53\textwidth, height=5.4cm,
+      title={\small \WinterDay{} (winter)}, xlabel={hour (Vienna)},
+      xmin=0, xmax=24, xtick={0,6,12,18,24}, ymin=0,
+      ymajorgrids, grid style={black!10}, tick label style={font=\scriptsize}, label style={font=\small}]
+      \addplot[consumption, thick] table[x=hour, y=consumption, col sep=comma] {data/day-winter.csv};
+      \addplot[production, thick] table[x=hour, y=production, col sep=comma] {data/day-winter.csv};
+      \addplot[covered, thick, dashed] table[x=hour, y=covered, col sep=comma] {data/day-winter.csv};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Community consumption, production and covered consumption per quarter-hour on two days.}
+  \label{fig:days}
+\end{figure}
+
+On the summer day, PV production exceeds consumption around noon: that energy is the surplus (P.01T)
+the community could sell. In the evening it needs energy from the grid. On the winter day,
+production covers only a small part of consumption around midday.
+
+\subsection{Findings}
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item The data is complete and consistent: no gaps apart from those listed in
+    Table~\ref{tab:quality}, all values L1, and the distribution rule holds on every day.
+  \item Key figures match the preset; the community is a buyer on most days, so most positions
+    on the market will be demands. Summer days are the candidates for offers.
+  \item Without weather and noise the data is fully deterministic: consumption is the same every
+    day and production repeats yearly. A forecast is trivial now and will only become a real task
+    once the simulation settings add noise or weather (a new revision, Section~\ref{sec:community}).
+  \item One member has no metering point; it does not affect the data but should be checked before
+    the member billing.
+\end{itemize}
+
+\section{The OctoMesh GraphQL interface}
+\label{sec:interface}
+
+\subsection{Endpoints and login}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Addresses (tenant eg-aa).}
+  \label{tab:endpoints}
+  \begin{tabularx}{\textwidth}{@{}P{3.6cm}L@{}}
+    \toprule
+    What & Address \\
+    \midrule
+    Token (identity service) & \nolinkurl{https://connect.machasing.com/connect/token} \\
+    GraphQL API & \nolinkurl{https://assets.machasing.com/tenants/eg-aa/GraphQL} \\
+    GraphQL Playground & \nolinkurl{https://assets.machasing.com/tenants/eg-aa/graphql/playground} (personal login) \\
+    Adapter routes (Labor 4b) & \nolinkurl{https://adapter-eg-aa.machasing.com/eg-aa/<route>} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+eg-aa logs in as a service with the OAuth2 \emph{client credentials} flow. Both \texttt{scope} and
+\texttt{acr\_values} are required; without them the token endpoint answers 401 even with a valid
+client. The token is valid for an hour; eg-aa keeps it in memory and renews it a minute before it
+expires. The client secret and the token never appear in logs or error messages.
+
+\begin{lstlisting}
+POST https://connect.machasing.com/connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&client_id=<client id>&client_secret=<secret>
+  &scope=octo_api&acr_values=tenant:eg-aa
+
+-> { "access_token": "...", "expires_in": 3600, ... }
+\end{lstlisting}
+
+Every GraphQL request is a \texttt{POST} with the header \texttt{Authorization: Bearer <token>}.
+\textbf{Errors arrive with HTTP 200} in the field \texttt{errors}, e.g.\ \texttt{Invalid column
+paths: timestamp} (code \texttt{ASSET1004}); eg-aa treats them as failures. Network errors and HTTP
+429 or 5xx are retried with backoff; other HTTP errors fail immediately.
+
+\subsection{Data model}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Where the data lives in OctoMesh.}
+  \label{tab:model}
+  \begin{tabularx}{\textwidth}{@{}P{7.9cm}L@{}}
+    \toprule
+    GraphQL entry point & Content \\
+    \midrule
+    \texttt{runtime.energyCommunityCustomer} & members (customer number, contact, billing cycle) \\
+    \texttt{runtime.basicEnergyOperatingFacility} & facilities of members \\
+    \texttt{runtime.energyCommunityConsumer}, \texttt{...Producer} & metering points (number, participation factor, data source, state) \\
+    \texttt{runtime.basicEnergyEnergyMeasurement} & one anchor per metering point and register (\texttt{obisCode}) \\
+    \texttt{runtime.energyCommunityEnergyPrice} & prices (consumption 0.18, feed-in 0.10 EUR/kWh) \\
+    \texttt{runtime.energyCommunitySimulationSettings} & simulation revisions (Table~\ref{tab:settings}) \\
+    \texttt{streamData.transientStreamDataQuery} & time series: \texttt{simple}, \texttt{aggregation}, \texttt{groupingAggregation}, \texttt{downsampling} \\
+    Archive \texttt{ec0000000000000000000a01} & 15-minute values \\
+    Archives \texttt{...a02} to \texttt{...a06} & rollups per hour, day, week, month and year \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Columns of a row in archive \texttt{a01} (checked against the live schema).}
+  \label{tab:columns}
+  \begin{tabularx}{\textwidth}{@{}P{3.4cm}P{3.0cm}L@{}}
+    \toprule
+    Column & Example & Meaning \\
+    \midrule
+    \texttt{rtId} (row field) & \texttt{6af4ca4d...} & anchor, i.e.\ metering point and register \\
+    \texttt{timestamp} (row field) & 22:15:00Z & \textbf{end} of the quarter-hour \\
+    \texttt{window\_start} & 22:00:00Z & start of the quarter-hour (UTC) \\
+    \texttt{window\_end} & 22:15:00Z & end of the quarter-hour (UTC) \\
+    \texttt{Amount.Value} & 0.084443 & energy of the quarter-hour \\
+    \texttt{Amount.Unit} & \texttt{KWh} & unit; eg-aa rejects anything else \\
+    \texttt{DataQuality} & \texttt{L1} & L1 measured, L2 interpolated, L3 estimated, Manual \\
+    \texttt{ObisCode} & \texttt{1-1:1.9.0 G.01} & register \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Queries used by eg-aa}
+
+\paragraph{Metering points and registers.} One query lists all anchors with their metering point.
+eg-aa checks that the list is complete (\texttt{totalCount}, no next page) and that every anchor has
+exactly one metering point, then mirrors them.
+
+\begin{lstlisting}
+query MeterSeries { runtime { basicEnergyEnergyMeasurement(first: 100) {
+  totalCount  pageInfo { hasNextPage endCursor }
+  items { rtId obisCode
+    parent(ckTypeIds: ["EnergyCommunity/Consumer", "EnergyCommunity/Producer"]) {
+      items { __typename
+        ... on EnergyCommunityConsumer { rtId meteringPointNumber name }
+        ... on EnergyCommunityProducer { rtId meteringPointNumber name } } } } } } }
+\end{lstlisting}
+
+\paragraph{15-minute values of one day.} One query per Vienna day returns all 36 registers,
+\(36 \times 96 = 3{,}456\) rows on a normal day, read in pages of 1,000 rows.
+
+\begin{lstlisting}
+query DayRows($archive: OctoObjectId!, $anchors: [OctoObjectId], $from: DateTime,
+              $to: DateTime, $first: Int, $after: String) {
+  streamData { transientStreamDataQuery {
+    simple(archiveRtId: $archive, rtIds: $anchors,
+           columnPaths: ["Amount.Value", "Amount.Unit", "DataQuality", "window_start"],
+           arg: { from: $from, to: $to, queryMode: DEFAULT },
+           sortOrder: [{ attributePath: "window_start", sortOrder: ASCENDING },
+                       { attributePath: "rtId", sortOrder: ASCENDING }], first: 1) {
+      items { rows(first: $first, after: $after) {
+        totalCount  pageInfo { hasNextPage endCursor }
+        items { rtId timestamp cells { items { attributePath value } } } } } } } } }
+
+variables: { "archive": "ec0000000000000000000a01", "anchors": [ ...36 rtIds... ],
+             "from": "2026-10-22T22:00:00Z", "to": "2026-10-23T22:00:00Z", "first": 1000 }
+\end{lstlisting}
+
+\subsection{Rules for reliable reading}
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textbf{Days are Vienna days.} \texttt{from} and \texttt{to} are the UTC bounds of the
+    local day: 23:00Z in winter, 22:00Z in summer. The day of the switch to summer time has 92
+    quarter-hours, the day of the switch back 100.
+  \item \textbf{Sort when paging.} Before OctoMesh 3.5.77 (in the lab since 17.11.) pages without a
+    sort order overlapped and skipped rows. The order is now fixed, but eg-aa still sends
+    \texttt{sortOrder}, which costs nothing.
+  \item \textbf{Request columns explicitly.} Only the listed \texttt{columnPaths} are returned;
+    \texttt{timestamp} is a row field, not a sortable column.
+  \item \textbf{Check completeness.} Compare \texttt{totalCount} with the rows received; count
+    gaps, duplicates and values outside the day per register.
+  \item \textbf{Re-import safely.} Values are stored per register, quarter-hour and revision;
+    repeating an import changes nothing, a changed value or quality becomes a new revision.
+  \item \textbf{Know the schedule.} The current day has no distribution yet; G.03, G.01T and P.01T of
+    a day appear the following evening after 20:00 UTC.
+\end{itemize}
+
+\paragraph{Performance.} A day takes about one second (one token request per run, four pages);
+\DaysImported{} days were imported in a few minutes. For views over months the rollup archives
+\texttt{a02} to \texttt{a06} or the \texttt{downsampling} query (with a time-zone argument) avoid
+reading every quarter-hour; eg-aa keeps its own daily totals instead (Section~\ref{sec:analysis}).
+
+\end{document}

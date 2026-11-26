@@ -1,0 +1,139 @@
+// Data model of eg-aa. Table and column names are snake_case in PostgreSQL.
+// The database URL is configured in prisma.config.ts.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MeterPointType {
+  CONSUMER
+  PRODUCER
+  PROSUMER
+}
+
+enum MeterPointStatus {
+  ACTIVE
+  INACTIVE
+}
+
+/// Data quality as delivered by OctoMesh (column DataQuality, EDA convention):
+/// L1 measured, L2 interpolated, L3 estimated, MANUAL corrected by hand.
+/// Only L1 and L2 may be billed (course repo, page 3).
+enum ReadingQuality {
+  L1
+  L2
+  L3
+  MANUAL
+}
+
+enum ImportStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// A metering point (Zählpunkt) of the community, mirrored from OctoMesh.
+model MeterPoint {
+  id                  String           @id @default(uuid()) @db.Uuid
+  octoRtId            String           @unique @map("octo_rt_id")
+  meteringPointNumber String           @unique @map("metering_point_number")
+  name                String
+  type                MeterPointType
+  status              MeterPointStatus @default(ACTIVE)
+  activeFrom          DateTime?        @map("active_from") @db.Date
+  activeUntil         DateTime?        @map("active_until") @db.Date
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  series              MeterSeries[]
+
+  @@map("meter_point")
+}
+
+/// One register (OBIS code) of a metering point: one OctoMesh "EnergyMeasurement" anchor.
+model MeterSeries {
+  id           String     @id @default(uuid()) @db.Uuid
+  meterPointId String     @map("meter_point_id") @db.Uuid
+  meterPoint   MeterPoint @relation(fields: [meterPointId], references: [id])
+  obisCode     String     @map("obis_code")
+  octoRtId     String     @unique @map("octo_rt_id")
+  readings     Reading[]
+
+  @@unique([meterPointId, obisCode])
+  @@map("meter_series")
+}
+
+/// A 15-minute value. Corrections are stored as new rows with a higher revision,
+/// so imports are idempotent (insert, skip duplicates) and history stays traceable.
+model Reading {
+  id            BigInt         @id @default(autoincrement())
+  seriesId      String         @map("series_id") @db.Uuid
+  series        MeterSeries    @relation(fields: [seriesId], references: [id])
+  intervalStart DateTime       @map("interval_start") @db.Timestamptz(3)
+  intervalEnd   DateTime       @map("interval_end") @db.Timestamptz(3)
+  kwh           Decimal        @db.Decimal(14, 6)
+  quality       ReadingQuality
+  revision      Int            @default(0)
+  importRunId   String?        @map("import_run_id") @db.Uuid
+  importRun     ImportRun?     @relation(fields: [importRunId], references: [id])
+  importedAt    DateTime       @default(now()) @map("imported_at") @db.Timestamptz(3)
+
+  @@unique([seriesId, intervalStart, revision])
+  @@index([intervalStart])
+  @@map("reading")
+}
+
+/// Community totals per Vienna day and register (latest revision of every quarter-hour).
+/// Recomputed after every import of the day; basis of the daily balance and the dashboard.
+model DailyTotal {
+  day           DateTime @db.Date
+  obisCode      String   @map("obis_code")
+  kwh           Decimal  @db.Decimal(16, 6)
+  valueCount    Int      @map("value_count")
+  /// quarter-hours with quality L1 or L2 (billable)
+  billableCount Int      @map("billable_count")
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@id([day, obisCode])
+  @@map("daily_total")
+}
+
+/// One run of an import job, for the "last import" status in the dashboard.
+model ImportRun {
+  id          String       @id @default(uuid()) @db.Uuid
+  job         String
+  deliveryDay DateTime     @map("delivery_day") @db.Date
+  status      ImportStatus
+  startedAt   DateTime     @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime?    @map("finished_at") @db.Timestamptz(3)
+  stats       Json?
+  error       String?
+  readings    Reading[]
+
+  @@index([deliveryDay])
+  @@map("import_run")
+}
+
+/// Who did what: authorization decisions, position changes, trading actions.
+/// Separate from technical logs (dash0), which are not a durable record.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  requestId  String?  @map("request_id")
+  actor      String?
+  action     String
+  target     String?
+  outcome    String
+  details    Json?
+
+  @@index([occurredAt])
+  @@index([action])
+  @@map("audit_log")
+}

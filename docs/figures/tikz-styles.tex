@@ -1,0 +1,93 @@
+% Shared colours, TikZ styles and helper macros for all diagrams.
+% Colour meaning (same in every figure):
+%   done = implemented in eg-aa-v2, partial = partly implemented, missing = still to build,
+%   ext = external system, ours = the eg-aa system as a whole.
+
+\definecolor{donefill}{HTML}{D4EDDA}
+\definecolor{donedraw}{HTML}{2E7D4F}
+\definecolor{partialfill}{HTML}{FFF3CD}
+\definecolor{partialdraw}{HTML}{B8860B}
+\definecolor{missingfill}{HTML}{F8D7DA}
+\definecolor{missingdraw}{HTML}{B02A37}
+\definecolor{extfill}{HTML}{E3ECF7}
+\definecolor{extdraw}{HTML}{4A6FA5}
+\definecolor{oursfill}{HTML}{D9F0E3}
+\definecolor{oursdraw}{HTML}{2E7D4F}
+
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  % no hyphenation inside diagram labels
+  every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  % boxes
+  box/.style={draw, rounded corners=2pt, align=center, font=\small,
+    minimum height=10mm, inner sep=3pt, text width=#1},
+  box/.default=2.4cm,
+  partial/.style={box=#1, fill=partialfill, draw=partialdraw},
+  partial/.default=2.4cm,
+  missing/.style={box=#1, fill=missingfill, draw=missingdraw},
+  missing/.default=2.4cm,
+  ext/.style={box=#1, fill=extfill, draw=extdraw},
+  ext/.default=2.4cm,
+  ours/.style={box=#1, fill=oursfill, draw=oursdraw, thick},
+  ours/.default=2.4cm,
+  done/.style={box=#1, fill=donefill, draw=donedraw},
+  done/.default=2.4cm,
+  donedb/.style={cyl=#1, fill=donefill, draw=donedraw},
+  donedb/.default=2.4cm,
+  % domain model: entity with a title part and an attribute part
+  entity/.style={rectangle split, rectangle split parts=2, draw, rounded corners=1pt,
+    rectangle split part align={center, left}, text width=#1, font=\scriptsize,
+    inner sep=2.5pt, fill=white},
+  entity/.default=2.8cm,
+  octoentity/.style={entity=#1, fill=extfill, draw=extdraw},
+  octoentity/.default=2.8cm,
+  egentity/.style={entity=#1, fill=oursfill, draw=oursdraw},
+  egentity/.default=2.8cm,
+  rel/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+  person/.style={draw=black!70, fill=white, rounded corners=4.5mm, align=center,
+    font=\small, minimum height=9mm, inner sep=3pt, text width=2.3cm},
+  % databases
+  cyl/.style={cylinder, shape border rotate=90, aspect=0.15, draw, align=center,
+    font=\small, minimum height=13mm, inner sep=2pt, text width=#1},
+  cyl/.default=2.2cm,
+  missingdb/.style={cyl=#1, fill=missingfill, draw=missingdraw},
+  missingdb/.default=2.2cm,
+  extdb/.style={cyl=#1, fill=extfill, draw=extdraw},
+  extdb/.default=2.2cm,
+  % frames around groups of components
+  nsframe/.style={draw=black!45, fill=black!3, rounded corners=3pt, inner sep=3mm},
+  appframe/.style={draw=black!60, fill=white, rounded corners=3pt},
+  framelbl/.style={font=\scriptsize\itshape, inner sep=1.5pt},
+  % edge labels
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+  % sequence diagrams
+  actor/.style={draw, fill=black!4, rounded corners=2pt, align=center,
+    font=\small\bfseries, text width=1.95cm, minimum height=8mm},
+  lifeline/.style={draw=black!35, dashed},
+  seqarrow/.style={->},
+  reply/.style={dashed},
+  msglbl/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt},
+  seqnote/.style={draw=black!40, fill=black!6, font=\scriptsize, align=center,
+    inner sep=3pt},
+  fragment/.style={draw=black!55},
+  fraglbl/.style={font=\scriptsize, fill=white, inner sep=2pt},
+}
+
+% \seqmsg[style]{from x}{to x}{y}{label}: message arrow with the label above it,
+% wrapped to the width of the arrow.
+\newcommand{\seqmsg}[5][]{%
+  \pgfmathsetlengthmacro{\seqw}{abs((#3)-(#2))*1cm-3mm}%
+  \draw[seqarrow,#1] (#2,#4) -- node[msglbl, above, text width=\seqw] {#5} (#3,#4);%
+}
+% \seqnote{x}{y}{width}{text}
+\newcommand{\seqnote}[4]{\node[seqnote, text width=#3] at (#1,#2) {#4};}
+% \seqframe{x left}{x right}{y top}{y bottom}{kind}{condition}
+\newcommand{\seqframe}[6]{%
+  \draw[fragment] (#1,#3) rectangle (#2,#4);%
+  \node[fraglbl, anchor=north west] at (#1,#3) {\textbf{#5}\enspace[#6]};%
+}
+% \seqelse{x left}{x right}{y}{condition}
+\newcommand{\seqelse}[4]{%
+  \draw[fragment, dashed] (#1,#3) -- (#2,#3);%
+  \node[fraglbl, anchor=north west] at (#1,#3) {[#4]};%
+}

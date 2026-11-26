@@ -1,0 +1,379 @@
+/* Design tokens. Chart colours: consumption/demand blue, production/offer orange,
+   covered aqua; light and dark steps are checked separately for colour-vision deficiencies. */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.1);
+  --hover: rgba(11, 11, 11, 0.05);
+  --header: #1f3a5f;
+  --header-ink: #fff;
+  --header-ink-2: #c9d6e8;
+  --accent: #1f3a5f;
+  --good: #006300;
+  --critical: #d03b3b;
+  --serious: #ec835a;
+  --series-consumption: #2a78d6;
+  --series-production: #eb6834;
+  --series-covered: #1baf7a;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, 0.1);
+    --hover: rgba(255, 255, 255, 0.06);
+    --header: #1a1a19;
+    --header-ink-2: #c3c2b7;
+    --accent: #86b6ef;
+    --good: #0ca30c;
+    --critical: #e66767;
+    --series-consumption: #3987e5;
+    --series-production: #d95926;
+    --series-covered: #199e70;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  min-height: 100vh;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 1rem 2rem;
+  background: var(--header);
+  color: var(--header-ink);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.subtitle {
+  color: var(--header-ink-2);
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  padding: 0.75rem 2rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.nav a.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 2rem 3rem;
+}
+
+h1 {
+  margin: 0 0 0.5rem;
+}
+
+.lead {
+  max-width: 70ch;
+  margin: 0 0 1rem;
+  color: var(--ink-2);
+}
+
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin: 2rem 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.section-title a,
+.main a {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+/* Stat tiles */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.card,
+.chart-card {
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.card h2,
+.chart-card h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.value {
+  margin: 0.5rem 0 0.25rem;
+  font-size: 2rem;
+  font-weight: 600;
+}
+
+.value.ok {
+  color: var(--good);
+}
+
+.value.bad {
+  color: var(--critical);
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.error {
+  color: var(--critical);
+}
+
+/* Charts */
+.chart-card {
+  margin-bottom: 1rem;
+}
+
+.chart-card > .hint {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.chart-card.fading,
+.fading {
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.legend-text {
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.chart-tooltip {
+  min-width: 12rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 0.85rem;
+}
+
+.chart-tooltip-title {
+  margin-bottom: 0.35rem;
+  color: var(--ink-2);
+}
+
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 1.6;
+}
+
+.chart-tooltip-row strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-tooltip-row span:last-child {
+  color: var(--ink-2);
+}
+
+.line-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.4rem;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+/* Filters */
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.range-picker {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.range-picker button {
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.range-picker button:hover {
+  background: var(--hover);
+}
+
+.range-picker button.selected {
+  color: var(--ink);
+  font-weight: 600;
+  background: var(--hover);
+}
+
+.range-picker .check {
+  margin-right: 0.3rem;
+  font-weight: 700;
+}
+
+.range-picker button:focus-visible,
+.day-input input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.day-input {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.day-input input {
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+th,
+td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+}
+
+th {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+table.numeric td,
+table.numeric th {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+table.numeric td:first-child,
+table.numeric th:first-child,
+table.numeric .text {
+  text-align: left;
+}
+
+.table-scroll {
+  max-height: 28rem;
+  overflow: auto;
+}
+
+.table-scroll thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.table-details {
+  margin: -0.5rem 0 1rem;
+}
+
+.table-details summary {
+  padding: 0.5rem 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.status-failed {
+  color: var(--critical);
+}
+
+.status-succeeded {
+  color: var(--good);
+}

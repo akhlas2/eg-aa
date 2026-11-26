@@ -1,0 +1,44 @@
+% Domain model (course deliverable "Fachmodell"): master data owned by OctoMesh,
+% mirrored into eg-aa, and the data eg-aa produces itself.
+\begin{tikzpicture}
+  \def\cA{1.6}\def\cB{5.5}\def\cC{9.6}\def\cD{13.5}
+  \def\rA{0}\def\rB{-2.9}\def\rC{-6.0}\def\rD{-9.0}
+
+  % master data (system of record: OctoMesh)
+  \node[octoentity=3.1cm] (cust) at (\cA,\rA) {\textbf{Member (Customer)}\nodepart{two}customer number\\contact, bank account\\billing cycle, state};
+  \node[octoentity=3.1cm] (fac)  at (\cA,\rB) {\textbf{Facility}\nodepart{two}name, type, address};
+  \node[octoentity=3.1cm] (mp)   at (\cA,\rC) {\textbf{Metering point}\nodepart{two}number (33 characters)\\consumer or producer\\participation factor in \%\\source: simulated or\\self-reported; state};
+  \node[octoentity=3.1cm] (reg)  at (\cA,\rD) {\textbf{Register (anchor)}\nodepart{two}OBIS code: 1.9.0 G.01,\\2.9.0 G.01, G.03, G.01T,\\P.01T};
+  \node[octoentity=3.1cm] (price) at (\cB,\rB) {\textbf{Energy price}\nodepart{two}price in EUR/kWh\\currency};
+  \node[octoentity=3.1cm] (per)  at (\cB,\rC) {\textbf{Participation period}\nodepart{two}from, to\\(needed for distribution)};
+
+  % data produced by eg-aa (PostgreSQL)
+  \node[egentity=3.1cm] (stmt) at (\cC,\rA) {\textbf{Member statement}\nodepart{two}member, billing period\\used: G.03; fed in: G.01T $-$ P.01T\\L1/L2 only; trade shares};
+  \node[egentity=3.1cm] (bal)  at (\cC,\rC) {\textbf{Daily balance}\nodepart{two}day (Vienna)\\surplus, shortfall, net\\key figures D, U};
+  \node[egentity=3.1cm] (rd)   at (\cC,\rD) {\textbf{Reading}\nodepart{two}15-minute interval, kWh\\quality L1/L2/L3/Manual\\revision (corrections)};
+  \node[egentity=3.1cm] (trade) at (\cD,\rA) {\textbf{Trade result}\nodepart{two}allocations, trades\\price, status, reason};
+  \node[egentity=3.1cm] (pos)  at (\cD,\rB) {\textbf{Day-ahead position}\nodepart{two}one per delivery day\\OFFER or DEMAND, kWh\\status, versions};
+  \node[egentity=3.1cm] (fcst) at (\cD,\rC) {\textbf{Forecast}\nodepart{two}request ID, delivery day\\net kWh, model version\\fallback flag};
+
+  % group frames
+  \begin{scope}[on background layer]
+    \node[nsframe, fit=(cust)(reg)(price)(per),
+      label={[framelbl, anchor=south west]north west:Master data, system of record OctoMesh (mirrored)}] {};
+    \node[nsframe, fit=(stmt)(rd)(trade)(fcst),
+      label={[framelbl, anchor=south west]north west:Data produced by eg-aa (PostgreSQL)}] {};
+  \end{scope}
+
+  % relations
+  \draw (cust) -- node[rel, right] {1 : n} (fac);
+  \draw (fac) -- node[rel, right] {1 : n} (mp);
+  \draw (mp) -- node[rel, right] {1 : n} (reg);
+  \draw (mp) -- node[rel, above] {1 : n} (per);
+  \draw (reg) -- node[rel, above] {1 : n} (rd);
+  \draw[->, dashed] (rd) -- node[rel, right] {summed per day} (bal);
+  \draw[->, dashed] (bal.north east) -- node[rel, sloped, above] {actual vs.\ position} (pos.south west);
+  \draw[->] (fcst) -- node[rel, right] {decides} (pos);
+  \draw[->] (pos) -- node[rel, right] {1 : n} (trade);
+  \draw[->, dashed] (trade) -- node[rel, above] {M4} (stmt);
+  \draw (stmt) -- node[rel, above] {n : 1} (cust);
+  \draw[->, dashed] (price) -- node[rel, sloped, above] {priced with} (stmt);
+\end{tikzpicture}

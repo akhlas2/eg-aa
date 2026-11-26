@@ -1,0 +1,521 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,shapes.multipart,fit,backgrounds,calc}
+\usepackage[hidelinks]{hyperref}
+
+\input{figures/tikz-styles}
+
+% left-aligned X column for tables
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% put floats on float-only pages at the top instead of centring them
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+
+% status labels
+\newcommand{\stdone}{\fcolorbox{donedraw}{donefill}{\scriptsize done}}
+\newcommand{\stpartial}{\fcolorbox{partialdraw}{partialfill}{\scriptsize partly}}
+\newcommand{\stmissing}{\fcolorbox{missingdraw}{missingfill}{\scriptsize to build}}
+\newcommand{\stoverdue}{\fcolorbox{missingdraw}{missingfill}{\scriptsize\bfseries overdue}}
+\newcommand{\stclarify}{\fcolorbox{extdraw}{extfill}{\scriptsize to clarify}}
+
+\title{eg-aa: Application Architecture\\[0.3em]\large Draft v0.4, aligned with the course requirements}
+\author{Team eg-aa\\Verteilte Systeme und Cloud-Technologien, WS 2026/27}
+\date{26 November 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Purpose and sources}
+
+This document describes the target architecture of the energy community eg-aa and checks it against
+the course requirements. Its first goal is compliance: every deliverable and mandatory test from the
+course appears in Section~\ref{sec:compliance} together with the part of the architecture that
+covers it and its current status. Status refers to the code base eg-aa-v2 as of 26 November 2026.
+
+The requirements come from the course repository \emph{vsct-lab-studierende} (pages 1 to 12, in
+particular page 8 ``Team Energiegemeinschaft''), the task slides for the energy community teams
+(VSYS\_EG\_WS26), the AIT forecast contract and the IMC trading contract. Full list at the end.
+
+\section{Course requirements and compliance}
+\label{sec:compliance}
+
+\subsection{Deliverables per milestone}
+
+Table~\ref{tab:milestones} follows the task list on page 8 of the course repository and adds the
+mandatory functions from the task slides. Deliverables before today that are not complete are marked
+overdue: they need to be caught up first.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{@{}P{1.6cm}P{5.6cm}P{5.0cm}c@{}}
+  \caption{Course deliverables, where they live in the architecture, and their status.}
+  \label{tab:milestones}\\
+  \toprule
+  When & Requirement & Covered by & Status \\
+  \midrule
+  \endfirsthead
+  \toprule
+  When & Requirement & Covered by & Status \\
+  \midrule
+  \endhead
+  Labor 1--2 & Domain model: customer, facility, metering point, participation factor, price
+    & Section~\ref{sec:domain}, Figure~\ref{fig:domain} & \stdone \\
+  Labor 1--2 & Threat model v1 and data classification (15-minute load profiles are personal data)
+    & security-concept.pdf (STRIDE, 20 threats, data flows, asset classes) & \stpartial \\
+  M1 & Role concept in the tenant (persons, services, clients), agreed with the Security Board
+    & security-concept.pdf (principals, access matrix); review with the Security Board open & \stpartial \\
+  M1 & First service deployed through the Infra team's CI/CD template, visible in dash0
+    & Section~\ref{sec:operations}; prototype service deployed by hand & \stoverdue \\
+  M2 (20.11.) & Understand the preset data (coverage D, surplus ratio U)
+    & Analysis: D 66.6\,\%, U 21.4\,\% for 2026, matching preset \texttt{gewerbepark} & \stdone \\
+  M2 & Add own master data (import script, page 6)
+    & Master data, maintained in OctoMesh & \stoverdue \\
+  M2 & Interface ``daily totals / daily profile'' for AIT: role-protected, with an AIT client, contract and release protocol
+    & Data product for AIT; prototype only with a shared API key & \stclarify \\
+  Labor 4a (27.11.) & Daily balance from the distribution D+1
+    & Daily balance component: totals per day and register, REST API, dashboard charts;
+      analysis in the community report & \stdone \\
+  Labor 4b (\textasciitilde 04.12.) & Own meters, e.g.\ a battery as two meters; effect visible in the distribution D+1
+    & Own meters component (adapter routes, client \texttt{MeterReporter}) & \stmissing \\
+  M3 (\textasciitilde 11.12.) & Basic member billing from G.03 and G.01T $-$ P.01T, quality L1/L2 only
+    & Member billing; quality is already stored per value & \stmissing \\
+  M3 & Daily position from the AIT forecast to a trading platform (test market)
+    & Forecast client, day-ahead position, trading client & \stmissing \\
+  M3 & Test the access matrix: a foreign token is rejected
+    & Auth guard and audit log; test against OctoMesh identities still missing & \stpartial \\
+  M4 (\textasciitilde 22.01.) & Market trades in the member billing (revenue to producers, costs to consumers; documented rule)
+    & Member billing, trading client & \stmissing \\
+  M4 & Evaluate the position against the actual values
+    & Day-ahead position (deviation) & \stmissing \\
+  M4 & Security audit of another community (assigned by the lecturers)
+    & Process; report & \stmissing \\
+  M4 & Edge cases: day without production, values reported late, L3 data
+    & Import (revisions, quality), billing & \stpartial \\
+  M5 (\textasciitilde 29.01.) & End-to-end demo with security, observability and reflection
+    & Whole system & \stmissing \\
+  Slides & Metering points: create, show, change, check assignment, deactivate, history
+    & Master data (OctoMesh as system of record, history in eg-aa) & \stpartial \\
+  Slides & Dashboard: metering points, consumption and production, data gaps and quality, last import, technical errors, profiles, forecast, position, trade result and price
+    & Web dashboard; forecast, position, trade result and price still missing & \stpartial \\
+  Slides & Detect gaps and inconsistencies, show them in the dashboard, report them to the supervisors
+    & Data-quality checks; shown in the dashboard, report to the supervisors missing & \stpartial \\
+  Slides & Documented API, persistence, idempotent processing, traceable corrections, automated tests, versioned contracts
+    & EG REST API, PostgreSQL, import with revisions, 62 tests, contracts package & \stpartial \\
+  Slides & Container, Kubernetes, health and readiness, structured logs and metrics, secrets outside the code, configurable endpoints
+    & Section~\ref{sec:operations}; metrics still missing & \stpartial \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Mandatory test scenarios}
+
+The task slides define eleven scenarios that must pass as automated tests.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \caption{Mandatory test scenarios of the energy community.}
+  \label{tab:scenarios}
+  \begin{tabularx}{\textwidth}{@{}P{3.4cm}LLc@{}}
+    \toprule
+    Scenario & Expected behaviour & Where & Status \\
+    \midrule
+    New metering point & Master data validated and stored once & Master data sync & \stpartial \\
+    Unknown metering point & Reading rejected with a traceable error & Import: rejected and counted & \stdone \\
+    Duplicate reading & Counted only once & Import: unique per quarter-hour & \stdone \\
+    Gap in readings & Data quality drops, dashboard shows the gap & Import detects; dashboard shows missing values per day; automated test missing & \stpartial \\
+    Forecast surplus & Exactly one offer for the delivery day & Position rule done; submission missing & \stpartial \\
+    Forecast deficit & Exactly one demand for the delivery day & Position rule done; submission missing & \stpartial \\
+    Zero position & No submission; status stays traceable & Position rule done & \stpartial \\
+    Forecast service down & Defined fallback or traceable error & Forecast client & \stmissing \\
+    Correction before market close & Position can be updated as the contract allows & Trading client (PUT) & \stmissing \\
+    Correction after market close & Actual values get a new revision; the trade stays unchanged & Import revisions done; trade side missing & \stpartial \\
+    Trade rejected & Status and reason stored and shown & Trading client, dashboard & \stmissing \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{System context}
+
+Figure~\ref{fig:context} shows eg-aa as one system together with its neighbours. OctoMesh, run by
+the lecturers, holds the master data and the measured and distributed values of the tenant eg-aa; it
+also runs the daily simulation and the distribution D+1. Admins maintain master data directly in
+OctoMesh. eg-aa reads master data and readings, reports values of its own meters through adapter
+routes, asks AIT for a forecast and submits one daily position to an IMC trading platform.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/context}
+  \caption{System context of eg-aa.}
+  \label{fig:context}
+\end{figure}
+
+\paragraph{Responsibilities (course repository, page 8).} The lab platform runs the simulation
+(04:30 UTC) and the distribution D+1 (20:00 UTC) and fills missing days. eg-aa \emph{detects} gaps
+and inconsistencies, shows them in the dashboard and reports them to the supervisors with day,
+tenant, register and anchor, never with a token. eg-aa does not start or write the distribution.
+
+\section{Domain model}
+\label{sec:domain}
+
+Figure~\ref{fig:domain} shows the domain model. The left group is the master data whose system of
+record is OctoMesh: simulation and distribution D+1 only work with what is stored there (data source,
+participation period). eg-aa mirrors it and keeps its change history. The right group is the data
+eg-aa produces itself.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/domain-model}
+  \caption{Domain model of eg-aa.}
+  \label{fig:domain}
+\end{figure}
+
+\paragraph{Registers.} \texttt{1-1:1.9.0 G.01} consumption, \texttt{1-1:2.9.0 G.01} production,
+\texttt{G.03} consumption covered by the community (billed), \texttt{G.01T} production fed into the
+community (production $\times$ participation factor), \texttt{P.01T} the part of it that found no
+consumer (surplus). For every quarter-hour: $\Sigma\,\mathrm{G.03} = \Sigma\,(\mathrm{G.01T} - \mathrm{P.01T})$.
+
+\paragraph{Key figures and daily balance.}
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item Coverage $D = \Sigma\,\mathrm{G.03} \,/\, \Sigma\,\mathrm{G.01_{consumption}}$; surplus ratio
+    $U = \Sigma\,\mathrm{P.01T} \,/\, \Sigma\,\mathrm{G.01T}$.
+  \item Daily balance: surplus $= \Sigma\,\mathrm{P.01T}$, shortfall
+    $= \Sigma\,(\mathrm{G.01_{consumption}} - \mathrm{G.03})$, net $=$ surplus $-$ shortfall.
+    Net $> 0$ is an offer, net $< 0$ a demand. This is \emph{not} production minus consumption.
+  \item The day-ahead position for day D uses the \emph{forecast} net value (data up to D$-$2); the
+    actual net value arrives with the distribution D+1 and is compared afterwards.
+\end{itemize}
+
+\paragraph{Data quality.} Every value carries a quality: L1 measured, L2 interpolated, L3 estimated,
+Manual corrected by hand. Only L1 and L2 are billed. A later value or a better quality for the same
+quarter-hour is stored as a new revision; earlier revisions are kept.
+
+\section{Components and build status}
+
+Figure~\ref{fig:components} shows the components inside eg-aa and how far each is implemented.
+All application components run in one container image (NestJS); scheduled jobs are Kubernetes
+CronJobs that start the same image with a different command. Table~\ref{tab:components} describes
+each component.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/components}
+  \caption{Components of eg-aa, coloured by build status.}
+  \label{fig:components}
+\end{figure}
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{@{}P{2.9cm}P{6.4cm}P{3.7cm}c@{}}
+  \caption{Components and their state in eg-aa-v2.}
+  \label{tab:components}\\
+  \toprule
+  Component & Responsibility & State & \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Component & Responsibility & State & \\
+  \midrule
+  \endhead
+  Import and validation & Daily import of readings with quality; rejects unknown registers, values outside the day, wrong units; duplicates once; corrections as revisions & Running; history since 10.11.2024 imported (2.58 million values; only the first day is partial) & \stdone \\
+  Master data & Mirror of members, facilities, metering points, participation periods and prices from OctoMesh, with change history & Metering points and registers synced & \stpartial \\
+  Data-quality checks & Gaps per register and day, consistency rule, late values; flagged in the dashboard and reported & Gaps detected at import and shown per day in the dashboard; consistency rule verified by query; report to the supervisors missing & \stpartial \\
+  Daily balance & Surplus, shortfall, net, D and U per day; basis for data product, deviation and dashboard & Daily totals per register, refreshed by every import; balance, months and profiles in the REST API & \stdone \\
+  Data product for AIT & Daily totals (optionally 96 slots) of the community; role-protected; no member data & Need to be clarified (Section~\ref{sec:questions}) & \stmissing \\
+  Forecast client & Forecast request to AIT (idempotent request ID, polling); defined fallback & Typed stub & \stmissing \\
+  Day-ahead position & One position per delivery day from the forecast; offer, demand or none; deviation against the actual value & Decision rule with tests & \stpartial \\
+  Trading client & Registration, positions with idempotency key, update before close, allocations and trades & Typed stub & \stmissing \\
+  Member billing & Per member and period: G.03 (consumers) and G.01T $-$ P.01T (producers), L1/L2 only, priced with the community price; from M4 also trade shares & Not started; quality data ready & \stmissing \\
+  Own meters & Battery as two meters (charging = consumer, discharging = producer); readings until D+1 06:00 Vienna; preliminary balance & Not started; client from the supervisors needed & \stmissing \\
+  EG REST API & Versioned REST API for dashboard and partners; login via OctoMesh (OpenID Connect); roles; server-side filtering per member & Guard and roles; fails closed until login exists & \stpartial \\
+  Audit log & Durable record of denied access, position changes and trading actions & Implemented; denials recorded & \stdone \\
+  Web dashboard & Metering points, data quality, profiles, balance, forecast, position, trade result & Overview, daily balance, energy profiles, data quality with import runs, metering points; forecast and trading pages missing & \stpartial \\
+  Scheduled jobs & Import, forecast and position, trade results, billing; never overlapping, safe to rerun & Job runner done; CronJobs suspended & \stpartial \\
+  PostgreSQL & Persistent store of eg-aa & Running with migrations & \stdone \\
+  \bottomrule
+\end{longtable}
+}
+
+\section{Roles, data classification and security}
+\label{sec:security}
+
+\subsection{Identities and roles}
+
+Every person and every service has its own identity. Credentials are never shared, not even within
+the team (course repository, page 2), and never stored in the repository.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{@{}P{3.0cm}P{3.0cm}P{4.6cm}P{3.0cm}@{}}
+  \caption{Identities, their rights and where their credentials live.}
+  \label{tab:identities}\\
+  \toprule
+  Identity & Kind & Rights & Credentials \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Identity & Kind & Rights & Credentials \\
+  \midrule
+  \endhead
+  EG admin & Personal OctoMesh user & Master data in OctoMesh; all community data in eg-aa & Own password; login via OpenID Connect \\
+  EG member & Personal user & Own metering points, readings and statements only & Login via OpenID Connect \\
+  eg-aa importer & OctoMesh client, role \texttt{StreamDataReader}, bound to tenant eg-aa & Read master data and readings & Kubernetes Secret \\
+  eg-aa meter reporter & OctoMesh client, role \texttt{MeterReporter} & Register own meters, report readings, read the preliminary balance & Kubernetes Secret (from Labor 4b) \\
+  AIT client & Client issued by eg-aa & Read daily totals of eg-aa only & Validated by the EG REST API \\
+  eg-aa at AIT & API key per community & Forecasts for eg-aa only & Kubernetes Secret \\
+  eg-aa at IMC & API key per platform & Own positions, allocations, trades & Kubernetes Secret \\
+  Deployment & Personal kubeconfig per person & Namespace \texttt{grp-eg-aa} only & Personal, file mode 600 \\
+  \bottomrule
+\end{longtable}
+}
+
+\subsection{Data classification}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \caption{Data classes and where they may go.}
+  \label{tab:classification}
+  \begin{tabularx}{\textwidth}{@{}P{3.4cm}LL@{}}
+    \toprule
+    Class & Examples & Rule \\
+    \midrule
+    Personal & 15-minute values per metering point, member contact and bank data, statements & Stays in OctoMesh and eg-aa; members see only their own; never in logs, telemetry or partner interfaces \\
+    Internal & Community totals per quarter-hour and day, key figures, data quality & Visible to admins; aggregates may be shared as agreed \\
+    Shared with partners & AIT: community daily totals. IMC: one position per day in kWh, community code & Only what the contract requires (data minimisation) \\
+    Secret & Client secrets, API keys, tokens, kubeconfigs & Kubernetes Secrets or local \texttt{.env}; never in Git, chats, tickets or AI conversations \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Enforcement and trust boundaries}
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item \textbf{Server-side checks only.} The API checks every request (guard, roles, filtering per
+    member). Hidden buttons in the dashboard are not a security measure.
+  \item \textbf{Tenant boundary.} OctoMesh tokens are bound to the tenant (\texttt{acr\_values}); the
+    mandatory security test shows that a foreign token is rejected and recorded in the audit log.
+  \item \textbf{Curated interfaces.} OctoMesh's generic query interface grants coarse rights within a
+    tenant. Partners therefore never get OctoMesh access; they use eg-aa's interfaces with mandatory
+    roles.
+  \item \textbf{Network.} There is no automatic network boundary between namespaces; a network policy
+    for \texttt{grp-eg-aa} is to be agreed with the Infra team.
+  \item \textbf{Fail closed.} Without a valid login, every API request is rejected. The development
+    login is refused when the application runs in production mode.
+\end{itemize}
+
+\section{Processes}
+
+\subsection{Daily data cycle}
+
+Every day, eg-aa reports the values of its own meters (from Labor 4b), imports the previous day after
+the distribution D+1, checks it, and derives the daily balance (Figure~\ref{fig:daily}).
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/daily-cycle}
+  \caption{Daily data cycle.}
+  \label{fig:daily}
+\end{figure}
+
+\subsection{Trading cycle for delivery day D}
+
+The position for day D must be submitted before market close; the latest frozen day is then D$-$2.
+The position is therefore based on the forecast. The lecturers choose the delivery days of the market
+runs; historical days are allowed (Figure~\ref{fig:trading}).
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/trading-cycle}
+  \caption{Trading cycle for delivery day D.}
+  \label{fig:trading}
+\end{figure}
+
+\subsection{Member billing}
+
+Once per billing period (the member's billing cycle in OctoMesh), the billing job computes a
+statement per member: consumers pay for the energy covered by the community (G.03), producers are
+credited for the energy fed into the community and used (G.01T $-$ P.01T), both priced with the
+community price. Only quarter-hours with quality L1 or L2 count; the statement shows how many
+quarter-hours per quality level were included, as OctoMesh's own billing model does. From M4, the
+market trades of the community are distributed to the members by a documented rule (revenue to
+producers, costs to consumers). Statements are versioned; a correction creates a new version.
+
+\section{Interfaces}
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \caption{Interfaces of eg-aa.}
+  \label{tab:interfaces}
+  \begin{tabularx}{\textwidth}{@{}P{2.1cm}P{1.8cm}LP{2.6cm}L@{}}
+    \toprule
+    Interface & Direction & Contract & Authentication & Data \\
+    \midrule
+    OctoMesh GraphQL & eg-aa reads
+      & \nolinkurl{assets.machasing.com/tenants/eg-aa/GraphQL}; archive \texttt{ec...a01}, rollups \texttt{a02}--\texttt{a06}
+      & OAuth2 client credentials, role \mbox{StreamDataReader}
+      & Master data; 15-minute values with quality and unit \\
+    OctoMesh adapter routes & eg-aa writes (Labor 4b)
+      & \nolinkurl{adapter-eg-aa.machasing.com/eg-aa/<route>}: registerMeteringPoint, meterReadings, communityBalance
+      & OAuth2, role \mbox{MeterReporter}
+      & Own meters and their readings; result in field \texttt{status} \\
+    OctoMesh master data & admins write
+      & App, Studio, import script (course page 6)
+      & Personal users
+      & Members, facilities, metering points, participation periods \\
+    Data product for AIT & AIT reads (M2, to clarify)
+      & Ours to define and version; daily totals, optionally 96 slots
+      & AIT client, role-protected
+      & Community totals only \\
+    AIT forecast & eg-aa calls
+      & REST contract v0.9; v1.0 from 27.11.2026
+      & \texttt{Authorization: Bearer} with API key
+      & Request ID, community, day $\rightarrow$ consumption, production, net, model version \\
+    IMC trading & eg-aa calls
+      & OpenAPI contract v0.3.1; v1.0 pending
+      & \texttt{X-API-Key}
+      & Day, OFFER or DEMAND, kWh $\rightarrow$ allocations, trades, prices, status \\
+    EG REST API & users call eg-aa
+      & Ours, versioned (\texttt{/api/v1}), documented with OpenAPI
+      & Login via OpenID Connect, roles
+      & Community data, restricted per role and member \\
+    dash0 & eg-aa sends
+      & OpenTelemetry, set up by the Infra team
+      & Provided by the Infra team
+      & Logs, metrics, traces; no metering-point numbers \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Deployment and operations}
+\label{sec:operations}
+
+eg-aa runs in namespace \texttt{grp-eg-aa} of the lab cluster: one Deployment (two replicas) for API
+and dashboard, PostgreSQL as a StatefulSet on a persistent volume, a migration Job before each
+rollout, and the CronJobs. All containers run as non-root with a read-only root filesystem and
+declared resource limits within the group quota (4 CPU, 8 GiB memory, 20 GiB storage, 30 pods).
+The course requires deployment through the Infra team's CI/CD template and observability in the
+team's dash0 dataset; the Kubernetes manifests in the repository are to be aligned with that template.
+
+\section{Decisions}
+\label{sec:decisions}
+
+Each decision states what was chosen, why, and which alternatives were considered.
+
+\paragraph{D1: Fresh project structure instead of extending the prototype.}
+About 22\,\% of the prototype's non-test code was reusable: the timestamp check that handles
+daylight-saving days, its tests, and the OctoMesh GraphQL queries. These parts were ported.
+
+\paragraph{D2: TypeScript end to end; NestJS backend, React dashboard built with Vite.}
+NestJS modules map one-to-one to the components; dependency injection, guards and generated API
+documentation are built in. The dashboard's static build is served by the backend: one server, one
+image. \emph{Alternatives:} Python/FastAPI (prototype), Spring Boot, Next.js.
+
+\paragraph{D3: PostgreSQL with Prisma, not CrateDB.}
+About 1.3 million readings per year fit a single PostgreSQL server easily. Billing and positions need
+transactions across tables and constraints such as one position per delivery day, which CrateDB does
+not offer (no multi-table transactions, refresh lag). OctoMesh already stores time series in CrateDB.
+
+\paragraph{D4: Readings are append-only with a revision number.}
+A reading is unique per register, interval and revision. Later values or better quality create a new
+revision, so imports are idempotent and corrections stay traceable.
+
+\paragraph{D5: Login via OctoMesh (OpenID Connect), session held by the backend.}
+Every person already has a user in the tenant. The browser receives only a session cookie. Until
+login is implemented, the API rejects every request.
+
+\paragraph{D6: One image for app, jobs and migrations.}
+Migrations run as a Job before each rollout; CronJobs never overlap and every job is safe to rerun.
+
+\paragraph{D7: Observability with OpenTelemetry and dash0; audit log in the database.}
+Telemetry is for operations and has limited retention; who did what is recorded in the audit table.
+
+\paragraph{D8: OctoMesh is the system of record for master data.}
+Simulation and distribution D+1 only consider metering points stored in OctoMesh with data source and
+participation period. eg-aa therefore mirrors master data and keeps its history instead of owning it.
+Admins change master data in OctoMesh (App, Studio, import script). Whether eg-aa should also write
+master data through the API is an open question.
+
+\paragraph{D9: Data quality decides what is billed.}
+The quality of every value (L1, L2, L3, Manual) is stored. Billing uses L1 and L2 only and states how
+many quarter-hours per level were included. Values with an unexpected unit are rejected at import.
+
+\paragraph{D10: Deployment through the Infra template.}
+The course requires the Infra team's CI/CD template. The repository keeps its Dockerfile and
+manifests as the source; they are adapted to the template once its details are known.
+
+\paragraph{Known limitations.}
+PostgreSQL runs as a single instance without automatic backup. The image is about 770\,MB, mostly
+because the Prisma CLI is included for migrations.
+
+\section{Roadmap}
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{@{}P{2.6cm}P{12.6cm}@{}}
+    \caption{Plan along the course milestones.}
+    \label{tab:roadmap}\\
+    \toprule
+    When & Work \\
+    \midrule
+    Catch-up, now & Security concept v1 (role concept, threat model) to the Security Board; own master data; own client for the importer; clarify the AIT data product; first deployment through the Infra template \\
+    Labor 4a, 27.11. & Daily balance component and dashboard charts (profiles, balance, data quality) \\
+    Labor 4b, \textasciitilde 04.12. & Own meters: client \texttt{MeterReporter}, battery as two meters, effect in the distribution D+1 \\
+    M3, \textasciitilde 11.12. & Login via OctoMesh; basic member billing; forecast client, position and trading client against a test market; access-matrix test; telemetry in dash0 \\
+    Integration 2, \textasciitilde 18.12. & Market runs on historical delivery days \\
+    Integration 3, \textasciitilde 15.01. & Trades in the member billing \\
+    M4, \textasciitilde 22.01. & Deviation analysis, edge cases, all eleven test scenarios automated, security audit \\
+    M5, \textasciitilde 29.01. & End-to-end demo and final presentation \\
+    \bottomrule
+\end{longtable}
+}
+
+\section{Open questions}
+\label{sec:questions}
+
+\begin{enumerate}
+  \item Is the daily-totals interface for AIT still required? The course repository lists it for M2;
+    the AIT slides of 12.11. say AIT gets its data from the lecturers' adapter.
+  \item Which trading platforms do the communities use: all three or a fixed one?
+  \item Can the lecturers register an OpenID Connect client in tenant eg-aa for the user login?
+  \item Should eg-aa create and deactivate metering points through its own API (needs a client with
+    write rights), or are App, Studio and import script the only way?
+  \item What does the Infra team's CI/CD template expect (registry, image, manifests), and does the
+    dash0 operator instrument Node.js automatically?
+  \item Each person needs their own credentials: an importer client and, from Labor 4b, a
+    \texttt{MeterReporter} client.
+  \item Which price types exist in \texttt{EnergyPrice} (consumer price, producer credit)?
+\end{enumerate}
+
+\section*{Sources}
+
+\begin{itemize}
+  \setlength{\itemsep}{0pt}
+  \item Course repository \emph{vsct-lab-studierende}, pages 1--12 (commit bafdb92).
+  \item Task slides \emph{Semesterprojekt Energiegemeinschaften} (VSYS\_EG\_WS26.pdf).
+  \item AIT REST contract v0.9, 12 November 2026, and AIT lab 2 slides.
+  \item IMC trading contract v0.3.1 (openapi\_alex\_v0.3.1.yaml) and the reply to eg-mmm's feedback.
+  \item Infra team onboarding documentation v1, 27 October 2026.
+  \item OctoMesh GraphQL schema of tenant eg-aa (introspection, 26 November 2026).
+\end{itemize}
+
+\end{document}
