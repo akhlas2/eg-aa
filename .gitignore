@@ -22,6 +22,9 @@ kubeconfig*
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+*.nav
+*.snm
+*.vrb
 
 # editors and OS
 .vscode/

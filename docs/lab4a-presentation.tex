@@ -1,0 +1,434 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+% Beamer's Madrid theme: blue title bar on top, blue info boxes at the bottom.
+\usetheme{Madrid}
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{adjustbox}
+\usepackage{pgfplots}
+\usetikzlibrary{arrows.meta,shapes.geometric,shapes.multipart,fit,backgrounds,calc,positioning}
+\input{figures/tikz-styles}
+
+% chart colours as in the dashboard (checked for colour-vision deficiencies)
+\definecolor{consumption}{HTML}{2A78D6}
+\definecolor{production}{HTML}{EB6834}
+\definecolor{covered}{HTML}{1BAF7A}
+\definecolor{egblue}{HTML}{3333B3}
+
+\pgfplotsset{compat=1.18, table/col sep=comma,
+  bar legend/.style={legend image code/.code={\fill[##1] (0cm,-0.08cm) rectangle (0.18cm,0.08cm);},
+    legend style={/tikz/every even column/.append style={column sep=0.8em}}},
+  egaxis/.style={ymajorgrids, grid style={black!10}, axis line style={black!40},
+    tick label style={font=\scriptsize}, label style={font=\scriptsize},
+    legend style={font=\scriptsize, draw=none, fill=none}}}
+
+\lstset{basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true,
+  frame=single, rulecolor=\color{black!25}, backgroundcolor=\color{black!3},
+  showstringspaces=false, xleftmargin=2pt, xrightmargin=2pt}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\stdone}{\colorbox{donefill}{\textcolor{donedraw}{\scriptsize\textbf{done}}}}
+
+% numbers generated from the local database by data/export.sh
+\input{data/summary}
+
+\title[eg-aa: Lab 4a]{eg-aa: Progress for Labor 4a}
+\subtitle{Simulated community, data analysis, OctoMesh interface, application diagram}
+\author[Team eg-aa]{Team eg-aa}
+\institute[FH Salzburg]{Verteilte Systeme und Cloud-Technologien, WS 2026/27}
+\date[27.11.2026]{27 November 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The four goals of Labor 4a}
+  \small
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabularx}{\textwidth}{@{}p{0.3cm}p{4.0cm}Lp{2.9cm}c@{}}
+    \toprule
+    & Goal & What we built & Where & Status \\
+    \midrule
+    1 & Set up a simulated energy community & Tenant eg-aa analysed, documented and mirrored
+      locally (\DaysImported{} days) & Report \S2, importer & \stdone \\
+    2 & Analyse and visualise the data & Quality checks, key figures, daily balance;
+      dashboard with charts & Report \S3, dashboard & \stdone \\
+    3 & Interface of the community: OctoMesh GraphQL & Login, data model, queries and rules;
+      used by the daily import & Report \S4, importer & \stdone \\
+    4 & Application diagram & Context, components, daily and trading cycle
+      & architecture.pdf & \stdone \\
+    \midrule
+    + & Course plan: read the distribution D+1, derive the daily balance & Daily balance
+      component with REST API & API, dashboard & \stdone \\
+    \bottomrule
+  \end{tabularx}
+
+  \vspace{0.6em}
+  \footnotesize All numbers on the following slides come from our local copy of the tenant
+  (\DataFrom{} to \DataTo).
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Simulated community}
+
+\begin{frame}{1 \quad The simulated community eg-aa}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \textbf{Set up by the lecturers on OctoMesh}
+      \begin{itemize}\small
+        \item Preset \texttt{GEWERBEPARK}: business park with households
+        \item Two years of 15-minute history from \DataFrom
+        \item Simulation every day at 04:30 UTC: computes the previous day
+        \item Distribution D+1 at 20:00 UTC: shares the production inside the community
+          (registers G.03, G.01T, P.01T)
+        \item Not yet: weather and noise, so the data repeats exactly
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{Our tenant}\par\smallskip
+      \small
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}p{2.6cm}L@{}}
+        \toprule
+        Members & 17 (12 businesses, 5 households) \\
+        Consumers & 12: 8 businesses (G0), 4 households (H0) \\
+        Producers & 4 PV systems, 100 kWp each \\
+        Registers & 36 time series ($12 \times 2 + 4 \times 3$) \\
+        Prices & 0.18 EUR/kWh consumption, 0.10 EUR/kWh feed-in \\
+        Allocation & dynamic (in proportion to consumption) \\
+        \bottomrule
+      \end{tabularx}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{1 \quad Our local copy of the community}
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw=egblue!70, fill=egblue!6, rounded corners=2pt, align=center,
+        font=\scriptsize, minimum height=1.15cm, text width=1.85cm},
+      ext/.style={box, draw=black!40, fill=black!4},
+      arr/.style={-{Stealth[length=2mm]}, egblue!70, thick}]
+    \node[ext] (om) {OctoMesh\\GraphQL};
+    \node[box, right=0.4cm of om] (imp) {Importer\\{\tiny checks, revisions}};
+    \node[box, right=0.4cm of imp] (db) {PostgreSQL\\{\tiny \ReadingsImported{} values}};
+    \node[box, right=0.4cm of db] (agg) {Daily totals\\{\tiny per day and register}};
+    \node[box, right=0.4cm of agg] (api) {REST API\\{\tiny /api/v1/analytics}};
+    \node[box, right=0.4cm of api] (ui) {Dashboard\\{\tiny React, Recharts}};
+    \draw[arr] (om) -- (imp);
+    \draw[arr] (imp) -- (db);
+    \draw[arr] (db) -- (agg);
+    \draw[arr] (agg) -- (api);
+    \draw[arr] (api) -- (ui);
+  \end{tikzpicture}
+
+  \vspace{1.2em}
+  \begin{columns}[T]
+    \begin{column}{0.46\textwidth}
+      \small
+      \begin{itemize}
+        \item \DaysImported{} days, \ReadingsImported{} quarter-hour values
+        \item About one second per day; whole history in a few minutes
+        \item Re-import changes nothing; corrections become new revisions
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      \begin{itemize}
+        \item Runs fully local with Docker; nothing on the shared cluster yet
+        \item Daily job after the distribution (20:30 UTC)
+        \item Credentials only in a local \texttt{.env}, never in the repository
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Data analysis}
+
+\begin{frame}{2 \quad Data quality}
+  \small
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabularx}{\textwidth}{@{}p{5.6cm}L@{}}
+    \toprule
+    Check & Result \\
+    \midrule
+    Days and values & \DaysImported{} days, \ReadingsImported{} values \\
+    Quality levels & \QualityLevels \\
+    Days with missing quarter-hours & \DaysWithGaps{} (\GapDetails): the history starts at 01:00
+      Vienna time, without distribution \\
+    Days of the time change & \DaysShort{} days with 92 and \DaysLong{} with 100 quarter-hours,
+      all complete \\
+    Duplicates, unknown registers, wrong units & none \\
+    $\Sigma$ G.03 $= \Sigma$ (G.01T $-$ P.01T) per day & holds on every day (violated on
+      \ConsistencyViolations{} days) \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+\begin{frame}{2 \quad Energy per month}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[egaxis,
+      width=\textwidth, height=6.4cm, ybar, bar legend, bar width=2.2pt,
+      ylabel={MWh per month}, ymin=0,
+      xtick=data, xticklabels from table={data/monthly.csv}{label},
+      x tick label style={rotate=90},
+      legend style={at={(0.5,1.03)}, anchor=south, legend columns=3},
+      enlarge x limits=0.02]
+      \addplot[fill=consumption, draw=none] table[x expr=\coordindex, y=consumption_mwh] {data/monthly.csv};
+      \addplot[fill=production, draw=none] table[x expr=\coordindex, y=production_mwh] {data/monthly.csv};
+      \addplot[fill=covered, draw=none] table[x expr=\coordindex, y=covered_mwh] {data/monthly.csv};
+      \legend{consumption (G.01), production (G.01), covered by the community (G.03)}
+    \end{axis}
+  \end{tikzpicture}
+
+  \footnotesize Consumption is the same every day (\DayConsumptionMin{} kWh); production follows
+  the seasons (\MinProductionMWh{} to \MaxProductionMWh{} MWh per month). First and last month
+  are partial.
+\end{frame}
+
+\begin{frame}{2 \quad Key figures against the preset}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[egaxis,
+      width=\textwidth, height=6.1cm, ymin=0, ymax=100, ylabel={percent},
+      xtick=data, xticklabels from table={data/monthly.csv}{label},
+      x tick label style={rotate=90},
+      legend style={at={(0.5,1.03)}, anchor=south, legend columns=2},
+      enlarge x limits=0.02]
+      \fill[covered, opacity=0.1] (axis cs:-1,55) rectangle (axis cs:\NumMonths,75);
+      \fill[production, opacity=0.1] (axis cs:-1,12) rectangle (axis cs:\NumMonths,35);
+      \addplot[covered, thick, mark=*, mark size=1.3pt] table[x expr=\coordindex, y=d_pct] {data/monthly.csv};
+      \addplot[production, thick, mark=*, mark size=1.3pt] table[x expr=\coordindex, y=u_pct] {data/monthly.csv};
+      \legend{coverage $D = \Sigma\,$G.03 / $\Sigma\,$consumption, surplus ratio $U = \Sigma\,$P.01T / $\Sigma\,$G.01T}
+    \end{axis}
+  \end{tikzpicture}
+
+  \footnotesize Whole period: $D = \TotalD\,\%$, $U = \TotalU\,\%$, both inside the preset's
+  yearly ranges (shaded: D 55--75\,\%, U 12--35\,\%).
+\end{frame}
+
+\begin{frame}{2 \quad Daily balance: offer or demand}
+  \begin{columns}[T]
+    \begin{column}{0.36\textwidth}
+      \small
+      \textbf{Course definition}
+      \begin{itemize}
+        \item surplus $= \Sigma\,$P.01T
+        \item shortfall $= \Sigma\,($consumption $-$ G.03$)$
+        \item net $=$ surplus $-$ shortfall
+        \item net $> 0$: offer, net $< 0$: demand
+      \end{itemize}
+      \medskip
+      \textbf{Result}: \OfferDays{} offer days, \DemandDays{} demand days; offers only from
+      May to August.
+
+      \medskip
+      \footnotesize Since G.03 $=$ G.01T $-$ P.01T, net $=$ $\Sigma\,$G.01T $-$
+      $\Sigma\,$consumption.
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \begin{tikzpicture}
+        \begin{axis}[egaxis,
+          width=\linewidth, height=6.2cm, ybar stacked, bar legend, bar width=3.6pt,
+          ylabel={days}, ymin=0,
+          xtick=data, xticklabels from table={data/monthly.csv}{label},
+          x tick label style={rotate=90},
+          legend style={at={(0.5,1.03)}, anchor=south, legend columns=2},
+          enlarge x limits=0.03]
+          \addplot[fill=production, draw=none] table[x expr=\coordindex, y=offer_days] {data/monthly.csv};
+          \addplot[fill=consumption, draw=none] table[x expr=\coordindex, y=demand_days] {data/monthly.csv};
+          \legend{offer days (net $> 0$), demand days (net $< 0$)}
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{2 \quad Typical days}
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[egaxis, name=summer, width=0.52\textwidth, height=5.4cm,
+      title={\scriptsize \SummerDay{} (summer)}, xlabel={hour (Vienna)}, ylabel={kWh per 15 min},
+      xmin=0, xmax=24, xtick={0,6,12,18,24}, ymin=0,
+      legend style={at={(0.02,0.98)}, anchor=north west, fill=white, fill opacity=0.8, text opacity=1}]
+      \addplot[covered, fill=covered, fill opacity=0.15, thick] table[x=hour, y=covered] {data/day-summer.csv} \closedcycle;
+      \addplot[consumption, thick] table[x=hour, y=consumption] {data/day-summer.csv};
+      \addplot[production, thick] table[x=hour, y=production] {data/day-summer.csv};
+      \legend{covered, consumption, production}
+    \end{axis}
+    \begin{axis}[egaxis, at={(summer.east)}, anchor=west, xshift=0.9cm,
+      width=0.52\textwidth, height=5.4cm,
+      title={\scriptsize \WinterDay{} (winter)}, xlabel={hour (Vienna)},
+      xmin=0, xmax=24, xtick={0,6,12,18,24}, ymin=0]
+      \addplot[covered, fill=covered, fill opacity=0.15, thick] table[x=hour, y=covered] {data/day-winter.csv} \closedcycle;
+      \addplot[consumption, thick] table[x=hour, y=consumption] {data/day-winter.csv};
+      \addplot[production, thick] table[x=hour, y=production] {data/day-winter.csv};
+    \end{axis}
+  \end{tikzpicture}
+
+  \footnotesize Production above the covered area is surplus the community could sell.
+\end{frame}
+
+\begin{frame}{2 \quad Dashboard}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/screens/overview.png}\par
+      \scriptsize Overview: status, last import, last 30 days
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \includegraphics[width=\linewidth]{figures/screens/balance.png}\par
+      \scriptsize Daily balance: range filter, key figures, net per day
+    \end{column}
+  \end{columns}
+
+  \vspace{0.6em}
+  \footnotesize Further pages: energy profiles (months, key figures, one day per quarter-hour),
+  data quality (gaps, import runs), metering points. Every chart has a table view.
+\end{frame}
+
+\begin{frame}{2 \quad Dashboard: energy profiles}
+  \begin{columns}[c]
+    \begin{column}{0.62\textwidth}
+      \includegraphics[width=\linewidth]{figures/screens/profiles.png}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \small
+      \begin{itemize}
+        \item React and Vite, served by the backend
+        \item Data from our REST API (\texttt{/api/v1/analytics})
+        \item Days without distribution get no balance instead of a false demand
+        \item Light and dark mode; colours checked for colour-vision deficiencies
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{OctoMesh interface}
+
+\begin{frame}{3 \quad Interface: OctoMesh GraphQL}
+  \begin{columns}[T]
+    \begin{column}{0.4\textwidth}
+      \textbf{Login}
+      \begin{itemize}\small
+        \item OAuth2 client credentials at\\\texttt{connect.machasing.com}
+        \item \texttt{scope=octo\_api} and\\\texttt{acr\_values=tenant:eg-aa} are required
+        \item Token valid for one hour, kept in memory only
+      \end{itemize}
+      \textbf{GraphQL}
+      \begin{itemize}\small
+        \item \texttt{assets.machasing.com/}\\\texttt{tenants/eg-aa/GraphQL}
+        \item Errors arrive with HTTP 200 in \texttt{errors}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.57\textwidth}
+      \textbf{Data model}\par\smallskip
+      \scriptsize
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabularx}{\linewidth}{@{}p{4.5cm}L@{}}
+        \toprule
+        \texttt{energyCommunityCustomer} & members \\
+        \texttt{...Consumer}, \texttt{...Producer} & metering points \\
+        \texttt{basicEnergyEnergyMeasurement} & one anchor per point and register \\
+        \texttt{energyCommunityEnergyPrice} & prices \\
+        Archive \texttt{...a01} & 15-minute values \\
+        Archives \texttt{...a02}--\texttt{a06} & sums per hour to year \\
+        \bottomrule
+      \end{tabularx}
+
+      \smallskip
+      Row columns: \texttt{Amount.Value}, \texttt{Amount.Unit}, \texttt{DataQuality},
+      \texttt{window\_start}, \texttt{ObisCode}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}[fragile]{3 \quad Reading one day}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{7}{8.5}\selectfont]
+query DayRows($archive: OctoObjectId!, $anchors: [OctoObjectId], $from: DateTime, $to: DateTime,
+              $first: Int, $after: String) {
+  streamData { transientStreamDataQuery {
+    simple(archiveRtId: $archive, rtIds: $anchors,
+           columnPaths: ["Amount.Value", "Amount.Unit", "DataQuality", "window_start"],
+           arg: { from: $from, to: $to, queryMode: DEFAULT },
+           sortOrder: [{ attributePath: "window_start", sortOrder: ASCENDING },
+                       { attributePath: "rtId", sortOrder: ASCENDING }], first: 1) {
+      items { rows(first: $first, after: $after) {
+        totalCount  pageInfo { hasNextPage endCursor }
+        items { rtId timestamp cells { items { attributePath value } } } } } } } } }
+\end{lstlisting}
+  \small
+  \begin{itemize}
+    \item One Vienna day $=$ 36 registers $\times$ 96 quarter-hours $=$ 3,456 rows, four pages of 1,000
+    \item \texttt{from}/\texttt{to} are the UTC bounds of the local day (92 or 100 quarter-hours
+      on the days of the time change)
+    \item \texttt{timestamp} is the \emph{end} of the quarter-hour; we use \texttt{window\_start}
+      and check the row count against \texttt{totalCount}
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Application diagram}
+
+\begin{frame}{4 \quad Application diagram: context}
+  \centering
+  \adjustbox{max width=\textwidth, max totalheight=0.8\textheight}{\input{figures/context}}
+\end{frame}
+
+\begin{frame}{4 \quad Application diagram: components and build status}
+  \centering
+  \adjustbox{max width=\textwidth, max totalheight=0.82\textheight}{\input{figures/components}}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Status}
+
+\begin{frame}{Verified, and what comes next}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Verified}
+      \begin{itemize}\small
+        \item Import complete, re-import without changes
+        \item Distribution rule holds on every day
+        \item Raw values, API and report agree
+        \item Key figures inside the preset's ranges
+        \item 62 automated tests, lint and type checks
+      \end{itemize}
+      \textbf{Next}
+      \begin{itemize}\small
+        \item Cross-check against OctoMesh's own sums (archives \texttt{a02}--\texttt{a06})
+        \item Labor 4b: own meters (role \texttt{MeterReporter})
+        \item M3: login via OctoMesh, member billing, forecast and trading
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{Open from earlier milestones}
+      \begin{itemize}\small
+        \item Deployment through the Infra template, telemetry in dash0
+        \item Own master data with the course's import script
+        \item Security concept to the Security Board
+      \end{itemize}
+      \textbf{Questions for today}
+      \begin{itemize}\small
+        \item Is the AIT data product (daily totals for the forecast) still required?
+        \item What does the Infra team's CI/CD template expect from our repository?
+        \item When do weather and noise come to the simulation?
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}
