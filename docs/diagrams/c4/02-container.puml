@@ -1,0 +1,83 @@
+@startuml 02-container
+' C4 level 2: containers of eg-aa, target design with its security controls.
+' D11 to D21 refer to the proposed decisions in docs/security/README.md.
+!include <C4/C4_Container>
+!include eg-aa-style.iuml
+
+title eg-aa: containers (C4 level 2), target design with security controls
+
+Boundary(tb1, "TB1 Internet (untrusted)", $tags="trust") {
+  Person(admin, "EG admin", "Role admin")
+  Person(member, "EG member", "Role member: own data only")
+  Container(spa, "Web dashboard", "React 19 in the browser", "Charts and tables. Holds no tokens, makes no security decisions", $tags="partly")
+}
+
+Boundary(tb2, "TB2 namespace grp-eg-aa, default deny (D11)", $tags="trust") {
+  Container(api, "API application", "NestJS 12, Node.js 26", "Dashboard files and /api/v1. Login and session, deny-by-default roles, per-member scope, security headers, rate limit. No partner credentials (D21)", $tags="partly")
+  ContainerDb(db, "Database", "PostgreSQL 18", "Readings and statements (personal); balances, positions (internal); sessions; audit log, insert-only for the app (D12)", $tags="built")
+
+  Boundary(jobs, "Scheduled jobs: one Secret each, role eg_app (D12, D21)") {
+    Container(job_import, "Import job", "CronJob", "Reads master data and readings after D+1; validates; stores revisions and daily totals", $tags="built")
+    Container(job_report, "Own-meter job", "CronJob", "Reports own meters (battery as two meters) before D+1 06:00", $tags="planned")
+    Container(job_forecast, "Forecast job", "CronJob", "Forecast for day D; stores one position per day", $tags="partly")
+    Container(job_trading, "Trading job", "CronJob", "Submits the stored position; corrects it before close; fetches trades", $tags="planned")
+    Container(job_billing, "Billing job", "CronJob", "Versioned statements per member, L1 and L2 values only", $tags="planned")
+  }
+  Container(job_migrate, "Migration job", "Job before each rollout", "The only workload with role eg_owner, which changes the schema", $tags="built")
+}
+
+Boundary(tb4, "TB4 OctoMesh (lecturers)", $tags="trust") {
+  System_Ext(octo_id, "OctoMesh identity", "connect.machasing.com: OpenID Connect, OAuth2")
+  System_Ext(octo_gql, "OctoMesh GraphQL", "assets.machasing.com: master data, 15-minute values")
+  System_Ext(octo_adapter, "OctoMesh adapter routes", "adapter-eg-aa.machasing.com: own meters")
+}
+
+Boundary(tb3, "TB3 other teams", $tags="trust") {
+  System_Ext(ait, "AIT forecast", "REST contract v0.9")
+  System_Ext(imc, "IMC trading", "REST contract v0.3.1")
+}
+
+Boundary(tb5, "TB5 SaaS", $tags="trust") {
+  System_Ext(dash0, "dash0", "OpenTelemetry")
+}
+
+' Layout: users on top, eg-aa in the middle, jobs in one row, external systems below them.
+Lay_R(admin, member)
+Lay_R(member, spa)
+Lay_R(api, db)
+Lay_R(job_import, job_report)
+Lay_R(job_report, job_forecast)
+Lay_R(job_forecast, job_trading)
+Lay_R(job_trading, job_billing)
+Lay_R(job_billing, job_migrate)
+Lay_D(api, job_import)
+Lay_R(octo_id, octo_gql)
+Lay_R(octo_gql, octo_adapter)
+Lay_R(octo_adapter, ait)
+Lay_R(ait, imc)
+Lay_R(imc, dash0)
+
+Rel_D(admin, spa, "Uses", "HTTPS")
+Rel_D(member, spa, "Uses", "HTTPS")
+Rel_D(spa, api, "Reads data", "JSON over HTTPS, same origin; __Host- session cookie; CSRF check on non-GET", $tags="personal")
+Rel_U(api, spa, "Delivers the app files", "HTTPS; CSP, no third-party scripts")
+Rel(spa, octo_id, "Login redirect", "OpenID Connect code flow with PKCE", $tags="planned")
+Rel(api, octo_id, "Exchanges the code, validates the ID token", "Confidential client; signature, issuer, audience, tenant", $tags="planned")
+Rel_R(api, db, "Reads data; writes sessions and audit entries", "SQL over TLS; role eg_app", $tags="personal")
+Rel(api, dash0, "Logs, metrics, traces (all containers)", "OTLP over HTTPS; no personal data", $tags="planned")
+Rel(ait, api, "Reads community daily totals (to clarify)", "HTTPS; AIT client, role ait-reader", $tags="planned")
+
+Rel_U(job_import, db, "Revisions, daily totals", "SQL", $tags="personal")
+Rel_U(job_report, db, "Own meter values", "SQL", $tags="planned")
+Rel_U(job_forecast, db, "Writes forecast and position", "SQL")
+Rel_U(job_trading, db, "Reads the position; writes results", "SQL", $tags="planned")
+Rel_U(job_billing, db, "Reads L1/L2 values; writes statements", "SQL", $tags="personal_planned")
+Rel_U(job_migrate, db, "Changes the schema", "SQL; role eg_owner")
+
+Rel_D(job_import, octo_gql, "Reads master data and readings", "GraphQL; token for client StreamDataReader from OctoMesh identity; tenant eg-aa, read only", $tags="personal")
+Rel_D(job_report, octo_adapter, "Registers own meters, reports readings", "Token for client MeterReporter from OctoMesh identity", $tags="planned")
+Rel_D(job_forecast, ait, "Requests the forecast", "Bearer API key; idempotent request ID")
+Rel_D(job_trading, imc, "Submits position; reads allocations and trades", "X-API-Key; Idempotency-Key", $tags="planned")
+
+SHOW_LEGEND()
+@enduml

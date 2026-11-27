@@ -20,6 +20,8 @@ course requirements (course repository `vsct-lab-studierende`, task slides, AIT 
 | `figures/components.tex` | Component diagram with build status |
 | `figures/daily-cycle.tex` | Sequence diagram: daily data cycle |
 | `figures/trading-cycle.tex` | Sequence diagram: trading cycle for one delivery day |
+| `security/` | ASVS requirement list and secure-by-design checklist (CSV), with proposed decisions D11 to D21 |
+| `diagrams/` | C4 diagrams (C4-PlantUML): context, containers, backend components, deployment; `diagrams/render.sh` renders them |
 
 Status colours in the diagrams and tables refer to the code in this repository: green implemented,
 yellow partly implemented, red still to build, blue external.

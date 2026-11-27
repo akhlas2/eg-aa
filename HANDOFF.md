@@ -1,7 +1,8 @@
 # Handoff: eg-aa v2
 
-State: evening of 26 November 2026, before Labor 4a (27.11.2026). Read this first when you pick
-the project up again; it says what exists, what is verified, what is open and which rules apply.
+State: 27 November 2026, after Labor 4a; secure-by-design work for the next lab has started
+(section "Security by design" below). Read this first when you pick the project up again; it says
+what exists, what is verified, what is open and which rules apply.
 
 ## The project
 
@@ -28,6 +29,9 @@ be agreed in the team.
 | `packages/contracts`       | Shared API types; generated types of the AIT and IMC OpenAPI contracts                                                   |
 | `deploy`                   | `compose.yaml` (local), Kustomize base + overlays `kind` and `cloud-lab`                                                 |
 | `docs`                     | LaTeX: `architecture` (compliance matrix, diagrams), `security-concept`, `community-report` (Lab 4a); PDFs are committed |
+| `docs/security`            | ASVS 5.0 requirement list and secure-by-design checklist (CSV), proposed decisions D11 to D21 (`README.md`)              |
+| `docs/diagrams`            | C4 diagrams (C4-PlantUML sources, rendered PNG/SVG in `c4/out`), design rules, open assumptions (`README.md`)            |
+| `docs/OWASP-*.pdf`         | OWASP Secure-by-Design Framework v0.5 and ASVS 5.0.0, the references for the security work (CC BY-SA 4.0)                |
 | `.github`                  | CI (lint, tests, build, image, Trivy) and Dependabot; runs only on GitHub                                                |
 
 ## Run locally
@@ -75,6 +79,60 @@ Details and sources: compliance matrix in `docs/architecture.pdf`.
 - **Next labs:** Labor 4b (~04.12.) own meters via the adapter routes with the role
   `MeterReporter`; M3 (~11.12.) login via OctoMesh (OIDC), member billing (L1/L2 only), forecast
   client, position and trading client.
+- **Next lab, as understood on 27.11.:** the focus is secure design: security by design, threat
+  models, application and module design, data-flow diagrams. The application should be designed
+  soundly with security in mind before more features are built. Own meters seem to come later;
+  check the course page for the exact scope and date.
+
+## Security by design (started 27.11.2026)
+
+The work is on the branch `security-by-design` (pushed to `origin` on 27.11., not merged into
+`main`). It follows the process of the OWASP Secure-by-Design Framework (section 2.1). Status:
+
+| Step                                                     | Status                 | Where                                                        |
+| -------------------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
+| 1. Scope and conventions                                 | done                   | this section                                                 |
+| 2. Security requirements (ASVS)                          | done                   | `docs/security/asvs-l1.csv`                                  |
+| 3. Architecture views (C4)                               | done, team review open | `docs/diagrams`                                              |
+| 4. SbD checklist and decision proposals                  | done                   | `docs/security/sbd-checklist.csv`, `docs/security/README.md` |
+| 5. Threat model and DFD per high-risk component          | next                   | Threat Dragon models planned in `docs/threat-models`         |
+| 6. Team review, then Security Board                      | open                   |                                                              |
+| 7. Implement and verify (ASVS tests in CI)               | open                   |                                                              |
+| 8. Repeat on design changes (e.g. trades in billing, M4) | open                   |                                                              |
+
+**Decisions taken (27.11.):**
+
+- ASVS target: all 70 level-1 requirements (the lecturer says level 1 is enough) plus 9 level-2
+  items that match our threats or a course test (list in `docs/security/README.md`).
+- Tools must be free and open source: C4-PlantUML for architecture views, OWASP Threat Dragon for
+  the threat-model DFDs (STRIDE; LINDDUN for personal data), later Trivy (SBOM, scans) and
+  gitleaks (secrets in the history).
+- Everything runs locally for now: no CI runner, no deployment. Spreading work to runners comes
+  later and is itself a design change (a runner executes repository code and sees secrets).
+- Components that get their own threat model: EG REST API with login and authorization; day-ahead
+  position and trading; member billing; own meters (later). Secrets, database and audit log,
+  supply chain and observability are covered once, by the checklist.
+
+**Results so far:**
+
+- ASVS: 79 requirements; 16 done, 10 partly, 25 missing (mostly login and sessions, M3),
+  18 external (OctoMesh or Infra team), 10 not applicable.
+- SbD checklist: 13 Yes, 19 No, 4 N-A; score 48; all 7 critical controls are No, so the design
+  must go to the Security Board. Strong: service design and data flow. Weakest: access control
+  and incident readiness.
+- Proposed decisions D11 to D21 (table in `docs/security/README.md`); doable now without new
+  features: D11 network policy, D12 one Secret per workload and database roles, D13
+  deny-by-default routes, D18 supply chain, D19 incident runbook, D21 process separation.
+- Findings in the code worth knowing: the app connects to PostgreSQL as the image's bootstrap
+  superuser; every workload gets every secret (`envFrom: eg-aa-secrets`); a route without
+  `@Roles` is open to any logged-in caller (`auth.guard.ts`); the API process loads the OctoMesh,
+  AIT and IMC clients (`app.module.ts`); the request log would contain the OIDC callback's
+  `code` and `state`; `.github/workflows/ci.yml` pins actions by tag (the March 2026 Trivy
+  compromise, CVE-2026-33634, rewrote exactly such tags).
+- The C4 diagrams show the target design; `docs/diagrams/README.md` lists the design rules, how
+  the code differs today, and **seven assumptions the team must confirm** (member login via
+  OctoMesh, forecast and trading as separate jobs, sessions in PostgreSQL, image registry,
+  location of AIT and IMC, AIT data product, backup target).
 
 ## What is verified
 
@@ -87,19 +145,31 @@ Details and sources: compliance matrix in `docs/architecture.pdf`.
 
 ## Next steps
 
-1. **Cross-check against OctoMesh's own sums.** The rollup archives `ec0000000000000000000a02`
+1. **Security by design, for the next lab** (section above), in this order:
+   1. Confirm or change the seven assumptions in `docs/diagrams/README.md`.
+   2. Threat models in OWASP Threat Dragon, one per component: API login and authorization,
+      position and trading, member billing (own meters later). Use the C4 element IDs for the
+      DFD elements, STRIDE per element, LINDDUN where personal data flows; each threat gets a
+      mitigation, an ASVS ID and a negative test.
+   3. Write D11 to D21 as decision records in `docs/architecture.tex` (after the team agrees),
+      replace the TikZ context and component figures with the C4 views, and turn
+      `docs/security-concept.tex` into v2 (requirements, checklist summary, threat models).
+   4. Ask the lecturers and the Infra team the `external` items (password and brute-force
+      controls at OctoMesh, MFA, ingress TLS, network policy, where AIT and IMC run).
+   5. Then implement the `now` items (D12, D13, D21 first; they need no new features).
+2. **Cross-check against OctoMesh's own sums.** The rollup archives `ec0000000000000000000a02`
    to `a06` hold sums per hour, day, week, month and year. Plan: one test request to confirm the
    archive IDs, column names and whether day boundaries are UTC or Vienna time; then the monthly
    sums (about 900 rows, one request) per register against our data, summed locally with the same
    boundaries; daily sums (about 27 requests) only for months that differ. Small compared with
    the history import (about 2,600 requests).
-2. **Repository setup, to be decided in the team.** Plan: primary copy on a self-hosted git server,
+3. **Repository setup, to be decided in the team.** Plan: primary copy on a self-hosted git server,
    plus the team's GitHub repository. This repository has its own history (no common commit with
    the prototype), so push to a new branch there instead of overwriting `main`, and choose one
    copy as the source of truth. The cluster cannot reach a home network, and the course example
    builds images to `ghcr.io`; ask the Infra team what their template needs.
-3. Overdue items above, then Labor 4b.
-4. Optional: own simulated metering points (course page 4, "Eigene simulierte Zählpunkte"; values
+4. Overdue items above, then Labor 4b.
+5. Optional: own simulated metering points (course page 4, "Eigene simulierte Zählpunkte"; values
    appear the morning after the day they are set up).
 
 ## Rules
@@ -141,3 +211,10 @@ Details and sources: compliance matrix in `docs/architecture.pdf`.
 - TypeScript stays on 6.0 until the Nest CLI and typescript-eslint support 7.
 - Chart colours are tokens in `apps/web/src/styles.css` (light and dark, checked for colour-vision
   deficiencies): consumption and demand blue, production and offer orange, covered aqua.
+- `origin` is the self-hosted Gitea (1.26). Gitea Actions runs `.github/workflows/ci.yml` but has
+  no runner, so runs stay queued; the workflow triggers on pushes to `main` and on pull requests,
+  not on other branches. To stop the queue, untick Actions in the repository settings.
+- Diagrams: `bash docs/diagrams/render.sh` renders the C4 views with the PlantUML Docker image
+  (pinned by digest, no network access). `docs/` is excluded from Prettier.
+- Reading the OWASP PDFs on a Mac without poppler: macOS PDFKit through `osascript -l JavaScript`
+  extracts the text (no install needed).
