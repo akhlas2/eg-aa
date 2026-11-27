@@ -1,0 +1,32 @@
+@startuml 01-context
+' C4 level 1: eg-aa and its neighbours. Element IDs are shared by all eg-aa diagrams (README.md).
+!include <C4/C4_Context>
+!include eg-aa-style.iuml
+
+title eg-aa: system context (C4 level 1)
+
+Person(admin, "EG admin", "Runs the community: master data in OctoMesh, monitoring, data quality")
+Person(member, "EG member", "Business or household; sees only its own data and statements")
+Person_Ext(lecturers, "Lecturers", "Operate OctoMesh and the lab; receive data-quality reports")
+
+System(egaa, "eg-aa", "Imports and checks metering data; daily balance; forecast, day-ahead position and trading; member billing", $tags="partly")
+
+System_Ext(octo, "OctoMesh, tenant eg-aa", "Identity provider, master data, simulation and distribution D+1")
+System_Ext(ait, "AIT forecast service", "Other team: forecast per community and day")
+System_Ext(imc, "IMC trading platform", "Other team: test market for daily positions")
+System_Ext(dash0, "dash0", "Observability SaaS, set up by the Infra team")
+
+Rel_D(admin, egaa, "Monitors balance and data quality", "HTTPS")
+Rel_D(member, egaa, "Views own consumption, production and statements", "HTTPS", $tags="personal")
+Rel(admin, octo, "Maintains master data", "OctoMesh App, Studio, import script; personal login")
+Rel(admin, lecturers, "Reports gaps and inconsistencies", "Day, register, anchor; never a token")
+
+Rel_R(egaa, octo, "Delegates login; reads master data and readings; reports own meters", "HTTPS: OpenID Connect, GraphQL, adapter routes", $tags="personal")
+Rel_R(egaa, ait, "Requests the forecast for day D", "HTTPS, REST")
+Rel_R(egaa, imc, "Submits one position per day; reads trades", "HTTPS, REST")
+Rel_R(egaa, dash0, "Logs, metrics, traces without personal data", "OTLP over HTTPS", $tags="planned")
+Rel(ait, egaa, "Reads community daily totals (to clarify)", "HTTPS, REST", $tags="planned")
+Rel(octo, ait, "Meter data", "Lecturers' adapter")
+
+SHOW_LEGEND()
+@enduml
