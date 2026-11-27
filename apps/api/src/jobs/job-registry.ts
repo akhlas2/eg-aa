@@ -54,6 +54,16 @@ export class JobRegistry {
           'backfill finished',
         );
       },
+      // [from] [to]: re-import only days that are missing, incomplete or not yet distributed.
+      // The first history day stays incomplete (OctoMesh has no more data for it); the latest
+      // day completes after the distribution at 20:00 UTC on the following day.
+      'fill-gaps': async ([from, to]) => {
+        const result = await importService.fillGaps(
+          from ? toPlainDate(from) : undefined,
+          to ? toPlainDate(to) : undefined,
+        );
+        this.logger.log(result, 'fill-gaps finished');
+      },
       // day before delivery: forecast and position for tomorrow
       'forecast-and-position': ([day]) => positions.prepare(dayOr(day, viennaToday(1))),
       // after market close and settlement: store trades and prices

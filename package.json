@@ -27,6 +27,7 @@
     "data:import": "pnpm job import-readings",
     "data:backfill": "pnpm job backfill-readings",
     "data:aggregate": "pnpm job aggregate-days",
+    "data:fill-gaps": "pnpm job fill-gaps",
     "contracts:generate": "pnpm --filter @eg-aa/contracts generate"
   },
   "devDependencies": {

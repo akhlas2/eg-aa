@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AggregationService } from '../aggregation/aggregation.service.js';
-import { dayBoundsUtc, toPlainDate } from '../common/delivery-day.js';
+import { dayBoundsUtc, toPlainDate, viennaToday } from '../common/delivery-day.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { MeterPointSyncService } from './meter-point-sync.service.js';
 import { groupMeterSeries, type MeterSeriesResponse } from './octomesh/meter-series.js';
@@ -101,6 +101,46 @@ export class ImportService {
       results.push(await this.importDayWith(day, seriesIdByRtId, 'backfill-readings'));
     }
     return results;
+  }
+
+  /**
+   * Re-imports only the days between `from` (default: first day with data) and `to` (default:
+   * yesterday) that are missing, incomplete or not yet distributed. Safe to rerun.
+   */
+  async fillGaps(
+    from?: Temporal.PlainDate,
+    to?: Temporal.PlainDate,
+  ): Promise<{ checked: number; refetched: string[]; stillIncomplete: string[] }> {
+    const range = await this.aggregation.dataRange();
+    const first = from ?? (range.from ? toPlainDate(range.from) : undefined);
+    if (!first) throw new Error('Nothing imported yet: run data:history first');
+    const last = to ?? viennaToday(-1);
+    const completeDays = async () =>
+      new Set(
+        (await this.aggregation.dailyBalances(first, last))
+          .filter((d) => d.distributed && d.completenessPct >= 100)
+          .map((d) => d.day),
+      );
+
+    const complete = await completeDays();
+    const gaps: string[] = [];
+    let checked = 0;
+    for (let day = first; Temporal.PlainDate.compare(day, last) <= 0; day = day.add({ days: 1 })) {
+      checked++;
+      if (!complete.has(day.toString())) gaps.push(day.toString());
+    }
+    if (gaps.length > 0) {
+      const seriesIdByRtId = await this.meterPoints.sync();
+      for (const day of gaps) {
+        await this.importDayWith(toPlainDate(day), seriesIdByRtId, 'backfill-readings');
+      }
+    }
+    const nowComplete = await completeDays();
+    return {
+      checked,
+      refetched: gaps,
+      stillIncomplete: gaps.filter((d) => !nowComplete.has(d)),
+    };
   }
 
   private async importDayWith(
