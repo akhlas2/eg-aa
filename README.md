@@ -38,13 +38,14 @@ Needs Node 26, pnpm 11 and Docker.
 
 ```sh
 pnpm install
-cp apps/api/.env.example apps/api/.env   # local settings, git-ignored
 pnpm dev                                 # PostgreSQL + migrations, then API :3000 and dashboard :5173
 ```
 
-`pnpm dev` starts PostgreSQL in Docker and waits until it is ready (`pnpm db:up`), applies the
-migrations (`pnpm db:migrate`) and then runs the API and the dashboard in watch mode
-(`pnpm dev:apps`). Stop it with Ctrl+C; the database keeps running until `pnpm db:down`.
+`pnpm dev` creates `apps/api/.env` from `.env.example` if it is missing (local settings,
+git-ignored, never overwritten), starts PostgreSQL in Docker and waits until it is ready
+(`pnpm db:up`), applies the migrations (`pnpm db:migrate`) and then runs the API and the dashboard
+in watch mode (`pnpm dev:apps`). Stop it with Ctrl+C; the database keeps running until
+`pnpm db:down`. The import jobs also need the OctoMesh client ID and secret in `apps/api/.env`.
 
 | URL                                  | What                                        |
 | ------------------------------------ | ------------------------------------------- |
@@ -62,15 +63,25 @@ docker compose -f deploy/compose.yaml --profile app down          # stop
 
 ## Scripts
 
-| Command                                            | What it does                                             |
-| -------------------------------------------------- | -------------------------------------------------------- |
-| `pnpm lint`, `pnpm format`                         | ESLint, Prettier                                         |
-| `pnpm typecheck`, `pnpm test`, `pnpm build`        | Same checks as CI                                        |
-| `pnpm contracts:generate`                          | Regenerate AIT/IMC types from `packages/contracts/specs` |
-| `pnpm --filter @eg-aa/api prisma:migrate:dev`      | Create a migration after changing `schema.prisma`        |
-| `pnpm --filter @eg-aa/api job <name> [YYYY-MM-DD]` | Run a job locally (after `build`)                        |
+| Command                                         | What it does                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`                                      | Database, migrations, then API and dashboard in watch mode         |
+| `pnpm lint`, `pnpm format`                      | ESLint, Prettier                                                   |
+| `pnpm typecheck`, `pnpm test`, `pnpm build`     | Same checks as CI                                                  |
+| `pnpm build:api`, `pnpm build:web`              | Build one app                                                      |
+| `pnpm db:up`, `pnpm db:down`, `pnpm db:migrate` | Start or stop PostgreSQL, apply migrations                         |
+| `pnpm data:check`                               | Test the OctoMesh login (expects 16 metering points, 36 registers) |
+| `pnpm data:history`                             | Import the whole history from 10.11.2024 (a few minutes)           |
+| `pnpm data:import [YYYY-MM-DD]`                 | Import one day (default: yesterday; complete after 20:00 UTC)      |
+| `pnpm data:backfill <from> [to]`                | Import a range of days (default end: yesterday)                    |
+| `pnpm data:aggregate <from> [to]`               | Recompute the daily totals from the stored readings                |
+| `pnpm job <name> [args]`                        | Run any other job, e.g. `forecast-and-position`                    |
+| `pnpm contracts:generate`                       | Regenerate AIT/IMC types from `packages/contracts/specs`           |
+| `pnpm --filter @eg-aa/api prisma:migrate:dev`   | Create a migration after changing `schema.prisma`                  |
 
-Jobs: `import-readings`, `forecast-and-position`, `fetch-trade-results`.
+The `data:*` and `job` commands prepare the database and build the API first (about 10 s), so they
+work on a fresh clone. They need the OctoMesh client ID and secret in `apps/api/.env`.
+All jobs: `src/jobs/job-registry.ts` in `apps/api`.
 
 ## Configuration and secrets
 

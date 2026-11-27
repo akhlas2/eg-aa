@@ -7,9 +7,11 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm db:up && pnpm db:migrate && pnpm dev:apps",
+    "dev": "pnpm db:ready && pnpm dev:apps",
     "dev:apps": "pnpm --parallel --filter @eg-aa/api --filter @eg-aa/web dev",
-    "build": "pnpm --filter @eg-aa/web build && pnpm --filter @eg-aa/api build",
+    "build": "pnpm build:web && pnpm build:api",
+    "build:api": "pnpm --filter @eg-aa/api build",
+    "build:web": "pnpm --filter @eg-aa/web build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
@@ -18,6 +20,13 @@
     "db:up": "docker compose -f deploy/compose.yaml up -d --wait postgres",
     "db:down": "docker compose -f deploy/compose.yaml down",
     "db:migrate": "pnpm --filter @eg-aa/api prisma:migrate",
+    "db:ready": "node scripts/ensure-env.mjs && pnpm db:up && pnpm db:migrate",
+    "job": "pnpm db:ready && pnpm build:api && pnpm --filter @eg-aa/api job",
+    "data:check": "pnpm job octomesh-check",
+    "data:history": "pnpm job backfill-readings 2024-11-10",
+    "data:import": "pnpm job import-readings",
+    "data:backfill": "pnpm job backfill-readings",
+    "data:aggregate": "pnpm job aggregate-days",
     "contracts:generate": "pnpm --filter @eg-aa/contracts generate"
   },
   "devDependencies": {

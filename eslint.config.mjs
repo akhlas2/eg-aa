@@ -19,7 +19,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['apps/api/**/*.ts', 'packages/**/*.ts', '*.mjs'],
+    files: ['apps/api/**/*.ts', 'packages/**/*.ts', '*.mjs', 'scripts/**/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {
