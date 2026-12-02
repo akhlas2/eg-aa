@@ -1,5 +1,5 @@
 
-"""Rollen und Berechtigungen für AA_Nexus."""
+"""Rollen und Berechtigungen für AA."""
 
 from dataclasses import dataclass
 from enum import Enum

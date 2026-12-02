@@ -4,235 +4,260 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AA_Nexus – Energiegemeinschaft</title>
-
+  <title>EG-AA – Energiegemeinschaft</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Arial, sans-serif;
       background: #f3f6fa;
       color: #203047;
     }
-
     header {
       background: #152b45;
       color: white;
       padding: 24px 6%;
     }
-
-    header h1 {
-      margin: 0;
-      font-size: 28px;
-    }
-
-    header p {
-      color: #c7d5e5;
-      margin-bottom: 0;
-    }
-
+    header h1 { margin: 0; font-size: 28px; }
+    header p { color: #c7d5e5; margin-bottom: 0; }
     main {
       max-width: 1200px;
       margin: 32px auto;
       padding: 0 20px;
     }
-
-    .hinweis {
-      background: #fff5df;
-      border: 1px solid #efcf85;
-      border-radius: 10px;
-      padding: 13px 18px;
-      margin-bottom: 24px;
+    .bereich, .karte {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 3px 12px rgba(0,0,0,.05);
     }
-
+    .bereich { margin-bottom: 24px; }
+    .steuerung {
+      display: flex;
+      gap: 12px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    input, button {
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    input { border: 1px solid #b8c5d5; }
+    button {
+      border: none;
+      color: white;
+      background: #1768a6;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
     .karten {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
-      margin: 24px 0;
+      gap: 18px;
+      margin-bottom: 24px;
     }
-
-    .karte, .bereich {
-      background: white;
-      padding: 25px;
-      border-radius: 12px;
-      box-shadow: 0 3px 12px rgba(0,0,0,0.05);
-    }
-
     .karte h3 {
       color: #63738b;
       font-size: 15px;
       margin: 0;
     }
-
     .zahl {
-      font-size: 40px;
+      font-size: 30px;
       font-weight: bold;
-      margin: 14px 0 0;
+      margin-top: 12px;
+      overflow-wrap: anywhere;
     }
-
-    .gruen {
-      color: #16845d;
-    }
-
-    .bereich h2 {
-      margin-top: 0;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-    }
-
-    th, td {
-      padding: 15px;
-      border-bottom: 1px solid #e8edf2;
-      text-align: left;
-    }
-
-    th {
-      color: #63738b;
-      font-size: 14px;
-    }
-
-    .status {
-      background: #e0f5e9;
-      color: #146c45;
-      padding: 7px 11px;
-      border-radius: 20px;
-      font-size: 13px;
-      display: inline-block;
-    }
-
+    .gruen { color: #16845d; }
+    .rot { color: #b42318; }
+    .statuszeile { margin: 15px 0 0; }
+    .fehler { color: #b42318; }
+    .hinweis { color: #63738b; font-size: 14px; }
     footer {
       text-align: center;
       color: #758397;
       padding: 30px;
     }
-
-    @media (max-width: 700px) {
-      .karten {
-        grid-template-columns: 1fr;
-      }
-
-      .bereich {
-        overflow-x: auto;
-      }
+    @media (max-width: 800px) {
+      .karten { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 520px) {
+      .karten { grid-template-columns: 1fr; }
     }
   </style>
 </head>
-
 <body>
   <header>
-    <h1>⚡ AA_Nexus</h1>
+    <h1>⚡ Eg-AA</h1>
     <p>Energiegemeinschaft – Monitoring Dashboard</p>
   </header>
 
   <main>
     <h2>Übersicht</h2>
-    <p>Messdaten vom 23.10.2026</p>
 
-    <div class="hinweis">
-      Demo-Ansicht mit Ergebnissen unseres bisherigen
-      OctoMesh-Tests. Noch keine Live-Verbindung.
-    </div>
+    <section class="bereich">
+      <div class="steuerung">
+        <div>
+          <label for="datum">Liefertag auswählen</label>
+          <input type="date" id="datum" value="2026-10-23">
+        </div>
+        <button id="laden">Daten laden</button>
+      </div>
+      <p class="statuszeile" id="meldung" role="status" aria-live="polite">
+        Daten werden geladen ...
+      </p>
+      <p class="hinweis">
+        Historische Ist-Daten der Energiegemeinschaft EG-AA.
+        Keine Live-Momentanwerte und keine Prognose.
+      </p>
+    </section>
 
+    <h2>Tagesbilanz</h2>
     <section class="karten">
       <div class="karte">
-        <h3>Zählpunkte</h3>
-        <div class="zahl" id="zaehlpunkte">16</div>
+        <h3>Gesamtverbrauch</h3>
+        <div class="zahl" id="verbrauch">–</div>
       </div>
-
       <div class="karte">
-        <h3>Messdaten-Anker</h3>
-        <div class="zahl" id="anker">36</div>
+        <h3>Eigendeckung</h3>
+        <div class="zahl" id="eigendeckung">–</div>
       </div>
-
       <div class="karte">
-        <h3>Vollständige Messreihen</h3>
-        <div class="zahl gruen" id="vollstaendig">36 / 36</div>
+        <h3>Überschuss</h3>
+        <div class="zahl" id="ueberschuss">–</div>
+      </div>
+      <div class="karte">
+        <h3>Fehlmenge</h3>
+        <div class="zahl" id="fehlmenge">–</div>
+      </div>
+      <div class="karte">
+        <h3>Netto-Position</h3>
+        <div class="zahl" id="netto">–</div>
+      </div>
+      <div class="karte">
+        <h3>Positionstyp</h3>
+        <div class="zahl" id="position">–</div>
       </div>
     </section>
 
-    <section class="bereich">
-      <h2>Datenqualität</h2>
-      <p>Ausgewählte Zählpunkte und ihre Register</p>
-
-      <table>
-        <thead>
-          <tr>
-            <th>Zählpunkt</th>
-            <th>Register</th>
-            <th>Messwerte</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="tabelle"></tbody>
-      </table>
+    <h2>Datenqualität</h2>
+    <section class="karten">
+      <div class="karte">
+        <h3>Zählpunkte</h3>
+        <div class="zahl" id="zaehlpunkte">–</div>
+      </div>
+      <div class="karte">
+        <h3>Messdaten-Anker</h3>
+        <div class="zahl" id="anker">–</div>
+      </div>
+      <div class="karte">
+        <h3>Vollständige Anker</h3>
+        <div class="zahl gruen" id="vollstaendig">–</div>
+      </div>
+      <div class="karte">
+        <h3>Unvollständige Anker</h3>
+        <div class="zahl" id="unvollstaendig">–</div>
+      </div>
+      <div class="karte">
+        <h3>Fehler</h3>
+        <div class="zahl" id="fehler">–</div>
+      </div>
     </section>
   </main>
 
   <footer>
-    AA_Nexus | Verteilte Systeme und Cloud-Technologien
+    EG-AA | Verteilte Systeme und Cloud-Technologien
   </footer>
 
   <script>
-    // Bisherige Prüfergebnisse vom 23.10.2026.
-    // Noch keine direkte Verbindung zur FastAPI.
-    const daten = [
-      {
-        name: "Haushalt 012",
-        register: "G.01",
-        werte: 96,
-        status: "Vollständig"
-      },
-      {
-        name: "Haushalt 012",
-        register: "G.03",
-        werte: 96,
-        status: "Vollständig"
-      },
-      {
-        name: "Betrieb 001",
-        register: "G.01",
-        werte: 96,
-        status: "Vollständig"
-      },
-      {
-        name: "PV-Anlage 001",
-        register: "G.01T",
-        werte: 96,
-        status: "Vollständig"
-      }
-    ];
+    const datumEingabe = document.getElementById("datum");
+    const ladenButton = document.getElementById("laden");
+    const meldung = document.getElementById("meldung");
 
-    const tabelle = document.getElementById("tabelle");
+    const kwh = wert =>
+      typeof wert === "number"
+        ? wert.toLocaleString("de-AT", {
+            minimumFractionDigits: 3,
+            maximumFractionDigits: 3
+          }) + " kWh"
+        : "–";
 
-    daten.forEach(eintrag => {
-      const zeile = document.createElement("tr");
+    function anzeigen(id, wert) {
+      document.getElementById(id).textContent = wert ?? "–";
+    }
 
-      for (const wert of [
-        eintrag.name,
-        eintrag.register,
-        eintrag.werte
+    function zuruecksetzen() {
+      for (const id of [
+        "verbrauch", "eigendeckung", "ueberschuss",
+        "fehlmenge", "netto", "position",
+        "zaehlpunkte", "anker", "vollstaendig",
+        "unvollstaendig", "fehler"
       ]) {
-        const zelle = document.createElement("td");
-        zelle.textContent = wert;
-        zeile.appendChild(zelle);
+        anzeigen(id, "–");
+      }
+    }
+
+    async function ladeDaten() {
+      const datum = datumEingabe.value;
+
+      if (!datum) {
+        meldung.textContent = "Bitte einen Liefertag auswählen.";
+        return;
       }
 
-      const statusZelle = document.createElement("td");
-      const status = document.createElement("span");
-      status.className = "status";
-      status.textContent = eintrag.status;
-      statusZelle.appendChild(status);
-      zeile.appendChild(statusZelle);
+      ladenButton.disabled = true;
+      meldung.className = "statuszeile";
+      meldung.textContent = "Echte Energiedaten werden geladen ...";
+      zuruecksetzen();
 
-      tabelle.appendChild(zeile);
-    });
+      try {
+        const antwort = await fetch(
+          `/dashboard/api/uebersicht?datum=${encodeURIComponent(datum)}`,
+          { cache: "no-store" }
+        );
+
+        if (!antwort.ok) {
+          throw new Error(`API-Fehler: HTTP ${antwort.status}`);
+        }
+
+        const daten = await antwort.json();
+        const bilanz = daten.tagesbilanz;
+        const qualitaet = daten.datenqualitaet;
+        const zusammenfassung = qualitaet.zusammenfassung;
+
+        anzeigen("verbrauch", kwh(bilanz.verbrauch_kwh));
+        anzeigen("eigendeckung", kwh(bilanz.eigendeckung_kwh));
+        anzeigen("ueberschuss", kwh(bilanz.ueberschuss_kwh));
+        anzeigen("fehlmenge", kwh(bilanz.fehlmenge_kwh));
+        anzeigen("netto", kwh(bilanz.netto_kwh));
+        anzeigen("position", bilanz.position);
+
+        // Feldnamen an die tatsächliche API-Antwort anpassen.
+        anzeigen("zaehlpunkte", qualitaet.anzahl_zaehlpunkte);
+        anzeigen("anker", qualitaet.anzahl_anker);
+        anzeigen("vollstaendig", zusammenfassung.vollstaendig);
+        anzeigen("unvollstaendig", zusammenfassung.unvollstaendig);
+        anzeigen("fehler", zusammenfassung.fehler);
+
+        meldung.textContent =
+          `Echte Daten für ${datum} erfolgreich geladen.`;
+
+      } catch (fehler) {
+        meldung.className = "statuszeile fehler";
+        meldung.textContent =
+          "Daten konnten nicht geladen werden: " + fehler.message;
+      } finally {
+        ladenButton.disabled = false;
+      }
+    }
+
+    ladenButton.addEventListener("click", ladeDaten);
+    ladeDaten();
   </script>
 </body>
 </html>

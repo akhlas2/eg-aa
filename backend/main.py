@@ -27,6 +27,14 @@ import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from auth import authentifiziere_service
 
+from pathlib import Path
+from dotenv import load_dotenv
+
+# .env automatisch aus dem Projektverzeichnis laden
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+
+
 VERSION = os.environ.get("APP_VERSION", "1.0")
 POD = socket.gethostname()
 
@@ -160,6 +168,7 @@ def datenqualitaet_test(
 
 
 from tagessummen_client import lade_tagessummen
+from tagesbilanz import berechne_tagesbilanz
 
 
 @app.get("/eg/tagessummen")
@@ -180,6 +189,68 @@ def eg_tagessummen(
             status_code=502,
             detail="Tagessummen-Dienst nicht erreichbar"
         )
+
+
+@app.get("/eg/tagesbilanz")
+def eg_tagesbilanz(
+    datum: dt.date,
+    x_api_key: str | None = Header(default=None)
+):
+    """Berechnet die Ist-Tagesbilanz nur bei vollständigen Messdaten."""
+
+    # 1. Zugriff prüfen
+    pruefe_schluessel(x_api_key)
+
+    # 2. Datenqualität aller Messdaten-Anker überprüfen
+    try:
+        qualitaet = pruefe_eg_datenqualitaet(datum)
+    except Exception as fehler:
+        raise HTTPException(
+            status_code=502,
+            detail="Datenqualitätsprüfung fehlgeschlagen"
+        ) from fehler
+
+    zusammenfassung = qualitaet["zusammenfassung"]
+
+    if (
+        qualitaet["anzahl_anker"] == 0
+        or zusammenfassung["unvollstaendig"] > 0
+        or zusammenfassung["fehler"] > 0
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "meldung": "Tagesbilanz nicht freigegeben: Messdaten unvollständig",
+                "datenqualitaet": zusammenfassung
+            }
+        )
+
+    # 3. Tagessummen abrufen und Tagesbilanz berechnen
+    try:
+        tagessummen = lade_tagessummen(datum)
+        bilanz = berechne_tagesbilanz(tagessummen)
+
+    except httpx.HTTPError as fehler:
+        raise HTTPException(
+            status_code=502,
+            detail="Tagessummen-Dienst nicht erreichbar"
+        ) from fehler
+
+    except ValueError as fehler:
+        raise HTTPException(
+            status_code=422,
+            detail=str(fehler)
+        ) from fehler
+
+    # 4. Ergebnis um die Qualitätsinformation erweitern
+    bilanz["datenqualitaet"] = {
+        "zeitstempel_vollstaendig": True,
+        "anzahl_anker": qualitaet["anzahl_anker"],
+        "vollstaendige_anker": zusammenfassung["vollstaendig"]
+    }
+
+    return bilanz
+
 
 
 
@@ -216,30 +287,6 @@ def eg_datenqualitaet(
 
 
 from eg_data_quality import pruefe_eg_datenqualitaet
-
-
-# @app.get("/eg/datenqualitaet/gesamt")
-# def eg_datenqualitaet_gesamt(
-#     datum: dt.date,
-#     x_api_key: str | None = Header(default=None),
-# ):
-#     """Prüft die Datenqualität aller EG-Messdaten-Anker."""
-
-#     # Zugriff nur mit gültigem API-Key
-#     pruefe_schluessel(x_api_key)
-
-#     try:
-#         ergebnis = pruefe_eg_datenqualitaet(datum)
-#         return {
-#             "mandant": "eg-aa",
-#             **ergebnis,
-#         }
-
-#     except (httpx.HTTPError, RuntimeError):
-#         raise HTTPException(
-#             status_code=502,
-#             detail="OctoMesh-Daten konnten nicht geladen werden",
-#         )
 
 
 @app.get("/eg/datenqualitaet/gesamt")
@@ -283,3 +330,50 @@ def dashboard():
 
     return FileResponse(html_datei)
 
+
+
+
+
+# --------------------------------------------------
+# Dashboard-Daten (ausschließlich lokale Entwicklung)
+# --------------------------------------------------
+
+from fastapi import Request
+
+
+@app.get("/dashboard/api/uebersicht", include_in_schema=False)
+def dashboard_uebersicht(
+    request: Request,
+    datum: dt.date,
+):
+    """Liefert echte EG-AA-Daten für das lokale Dashboard."""
+
+    # Nur bei ausdrücklich aktiviertem Entwicklungsmodus
+    # und direktem Zugriff von localhost erlauben.
+    if (
+        os.environ.get("DASHBOARD_DEV_MODE") != "1"
+        or request.client is None
+        or request.client.host not in ("127.0.0.1", "::1")
+    ):
+        raise HTTPException(
+            status_code=404,
+            detail="Nicht verfügbar",
+        )
+
+    # Vorhandene Backend-Funktionen wiederverwenden.
+    bilanz = eg_tagesbilanz(
+        datum=datum,
+        x_api_key=API_KEY,
+    )
+
+    qualitaet = eg_datenqualitaet_gesamt(
+        datum=datum,
+        service_id="eg-aa-service",
+    )
+
+    return {
+        "mandant": "eg-aa",
+        "datum": datum.isoformat(),
+        "tagesbilanz": bilanz,
+        "datenqualitaet": qualitaet,
+    }

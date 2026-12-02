@@ -2,26 +2,26 @@
 
 **Lehrveranstaltung:** Verteilte Systeme und Cloud-Technologien, FH Salzburg, WS 2026/27  
 **Projekt/Team:** EG-AA (Team AA) · **OctoMesh-Mandant:** `eg-aa`  
-**Stand:** 21.11.2026 · **Status:** Entwicklungsprototyp; keine formale FH-Abnahme des eigenen EG-AA-Backends.
+**Stand der aktuellen Ergänzung:** 02.12.2026 · **Status:** lokal getesteter Entwicklungsprototyp; keine formale FH-Abnahme des eigenen EG-AA-Backends.
 
 > **Zweck:** Arbeitsjournal **und** nachvollziehbare Betriebsanleitung. Je Phase steht, **warum** wir sie durchgeführt haben, **was** wir umgesetzt und nachgewiesen haben und **was** noch offen ist. Befehle und funktionierende GraphQL-Abfragen sind zur Wiederholung erhalten.
 
-## Auf einen Blick – Wo stehen wir?
+## Auf einen Blick – Wo stehen wir? (aktueller Stand 02.12.2026)
 
-| Bereich | Nachgewiesener Stand | Noch offen |
+| Bereich | Nachgewiesen | Offen / Einschränkung |
 |---|---|---|
-| **Phase A–C: lokales Kubernetes** | kind `vsct`, Referenzdienst, Resilienztests und FreeLens | – |
-| **Phase D–F: FH-Infrastruktur** | Clusterzugang, Referenz-Deployment/Service, Security- und Ingress-Objekt | DNS/HTTPS-Erreichbarkeit; FH-Prüfung nach Härtung |
-| **Phase G: eigenes Backend** | OctoMesh `eg-aa`: 16 Zählpunkte, 36 Messdaten-Anker; Qualitätsprüfung über FastAPI mit HTTP 200/401 | Messwert-Plausibilität, Performance/Pagination, eigener FH-Deploy |
-| **Phase H: Dashboard** | HTML-Demo unter `/dashboard`, HTTP 200 | Login-geschützte Live-Datenanzeige |
-| **Phase I: Zugriffsschutz** | 5 RBAC-Tests + 4 Authentifizierungstests; **20/20 Unit-Tests**, Service-Dependency im Gesamt-Endpunkt mit HTTP 200/401 | Individuelle Benutzeranmeldung, tatsächliche HTTP-RBAC-Durchsetzung |
-| **Fachintegration** | Referenz-Tagessummen vorhanden | AIT-Datenvertrag, Prognose, IMC/Handel, Mitgliederabrechnung |
+| **Phasen A–C: lokales Kubernetes** | kind-Übungen, Resilienz und Rollback | Historische Tests, keine FH-Produktionsübung |
+| **Phasen D–F: FH-Referenzdienst** | FH-Cluster, PodSecurity, Service, Ingress und **HTTPS `GET /healthz` → HTTP/2 200** | Keine FH-Abnahme des eigenen Fachbackends |
+| **Phase G: eigenes lokales Backend** | 16 Zählpunkte, 36 Anker, Zeitstempelqualität, Tagessummen und Ist-Tagesbilanz | Plausibilitätsprüfung und eigener FH-Deploy |
+| **Phase H: Dashboard** | Lokal **echte Daten**, `/dashboard/api/uebersicht` → HTTP 200 am 24.10.2026 | Nur mit `DASHBOARD_DEV_MODE=1` von localhost; kein Produktionslogin |
+| **Phase I: Sicherheit** | Technischer API-Key (4/4 Tests), RBAC-Entscheidungslogik (5/5 Tests), **26/26 automatisierte Tests insgesamt** | OIDC und serverseitige RBAC-Durchsetzung an Fachrouten |
+| **Fachintegration** | AIT-OpenAPI v1.0 (27.11.) und IMC-Entwurf v0.3.1 als Arbeitsgrundlagen erhalten | Prognose, Handel und Mitgliederabrechnung nicht integriert |
 
-**Zuletzt abgeschlossen:** `GET /eg/datenqualitaet/gesamt` über `Depends(authentifiziere_service)` mit gültigem Schlüssel `200`, ohne Schlüssel `401`; 36/36 Zeitstempelreihen am 23.10.2026 vollständig.  
-**Als Nächstes:** Lokale Änderungen prüfen und auf GitHub sichern; dann eine vertrauenswürdige Benutzeridentität und serverseitige RBAC-Prüfung konzipieren (Kapitel 19).  
-**Repository:** [github.com/akhlas2/eg-aa](https://github.com/akhlas2/eg-aa) – privat.
+**Aktueller Nachweis (24.10.2026):** Zeitstempelqualität 36/36; Verbrauch **1438,391 kWh**, Eigendeckung **816,124 kWh**, Überschuss **146,002 kWh**, Fehlmenge **622,267 kWh**, Netto **−476,265 kWh** = **DEMAND 476,265 kWh**. Dies sind historische **Ist-Daten**, keine Prognose und kein ausgeführter Handel.
 
-**Sicherheit:** Nur autorisierte ConfigMaps/Secrets im eigenen Namespace verwenden. Niemals echte Tokens, Zugangsdaten, kubeconfig-Dateien oder API-Keys ins Git-Repository übernehmen. Das aktuelle lokale Demo-Dashboard ist noch **keine** sichere Mitglieder-Weboberfläche.
+**Leseregel:** Kapitel **1–19** dokumentieren größtenteils den historischen Implementierungs-/Fehlersuchverlauf bis 21.11.2026, einschließlich damals noch offener HTTPS-Erreichbarkeit und Demo-Dashboard. Diese damaligen Beobachtungen werden **nicht nachträglich als nie geschehen umgeschrieben**. Für den heutigen Stand und neue Bedienbefehle gilt **Kapitel 20** sowie die [Projektübersicht](VSYS_Team_AA_Projektuebersicht.md).
+
+**Repository:** [github.com/akhlas2/eg-aa](https://github.com/akhlas2/eg-aa). Keine Tokens, API-Keys, `.env`, Secret-Backups oder privaten kubeconfigs committen.
 
 ## Inhaltsverzeichnis
 
@@ -43,7 +43,8 @@
 16. [Betrieb, Wiederanlauf und Diagnose](#16-betrieb-wiederanlauf-und-diagnose)
 17. [Historischer FH-Zwischenstand vom 19.11.2026](#17-historischer-fh-zwischenstand-vom-19112026)
 18. [Quellen und Nachweisgrenzen](#18-quellen-und-nachweisgrenzen)
-19. [Aktueller Entwicklungsstand, GitHub und nächste Schritte](#19-aktueller-entwicklungsstand-github-und-nächste-schritte)
+19. [Entwicklungsstand vom 21.11.2026, GitHub und damalige nächste Schritte](#19-aktueller-entwicklungsstand-github-und-nächste-schritte)
+20. [Fortschreibung 02.12.2026 – aktuelle Nachweise und Betrieb](#20-fortschreibung-02122026--aktuelle-nachweise-und-betrieb)
 
 ---
 
@@ -1635,7 +1636,7 @@ Vor jedem Commit ist mit `git status` und `git diff --cached` zu kontrollieren, 
 
 ---
 
-## 19. Aktueller Entwicklungsstand, GitHub und nächste Schritte
+## 19. Aktueller Entwicklungsstand, GitHub und nächste Schritte (historischer Stand vom 21.11.2026)
 
 ### 19.1 GitHub und Sicherungsstand
 
@@ -1669,3 +1670,143 @@ git diff --cached --stat
 ### 19.3 Terminologie und Nachweistreue
 
 Projektname ab diesem Dokumentationsstand: **EG-AA** (keine Verwendung des früheren Projektnamens mehr). Historische Git-Commits/Dateiinhalte und Frontend-Titel können noch den alten Namen enthalten – diese sind **nicht automatisch durch die Dokumentation geändert**. Alte Zeitangaben und damalige Aussagen bleiben als historische Beobachtungen lesbar; **Phasen G–I und Kapitel 19** enthalten den aktuellen Entwicklungsstand.
+
+
+---
+
+## 20. Fortschreibung 02.12.2026 – aktuelle Nachweise und Betrieb
+
+> **Dieses Kapitel ist die aktuelle Ergänzung.** Die früheren Phasen A–I, Befehle und Fehlersuchen in Kapitel 1–19 bleiben als historische Dokumentation bestehen. Zeitabhängige Aussagen dort wie „DNS nicht auflösbar“, „Dashboard nur Demo“, „20 Tests“ oder „M2-Verträge offen“ sind nicht mehr der aktuelle Gesamtstand.
+
+### 20.1 Umgebungen und präziser Nachweisumfang
+
+| Umgebung | Nachweis | Nicht daraus ableiten |
+|---|---|---|
+| Eigenes EG-AA-FastAPI unter WSL `127.0.0.1:8000` | `/healthz` 200, `/readyz` 200, EG-Endpunkte und Dashboard getestet | Kein eigenes FH-Deployment |
+| FH-Referenzdienst `tagessummen` in `grp-eg-aa` | Deployment/Service, Port-Forward auf `8082:80`, Referenz-Tagessummen und öffentlich erreichbarer HTTPS-GET auf `/healthz` mit **HTTP/2 200** | Noch keine OIDC-/M2-Fachabnahme |
+| Lokales kind `kind-vsct`, `grp-uebung` | Kubernetes-Resilienz- und Rollbackübungen | Nicht identisch mit der FH-Laufzeit |
+
+**HTTPS-Nachweis:** Nach früheren DNS-/Ingress-Problemen wurde am FH-Host `https://eg-aa-tagessummen.machasing.com/healthz` über normalen GET ein erfolgreicher `HTTP/2 200` mit `status: ok` und Referenz-Version `1.0` beobachtet. Ein `curl -I` mit HTTP HEAD ergab 405, weil der Dienst diese Methode nicht anbietet – das ist **kein Beweis einer HTTPS-Störung**. Die historischen Fehlersuchprotokolle in Kapitel 10 bleiben gültige Beschreibungen des früheren Zustands.
+
+### 20.2 Aktuelle eigene API-Endpunkte und Schutz
+
+| Route | Aktueller Zweck | Stand |
+|---|---|---|
+| `GET /healthz`, `/readyz` | Liveness / OctoMesh-Readiness | 200 lokal |
+| `GET /tagessummen` | Übernommene Referenzberechnung | Technischer API-Key |
+| `GET /eg/tagessummen?datum=...` | Lädt Referenz-Tagessummen über `tagessummen_client.py` | Mit `.env`-API-Key **HTTP 200** für 24.10.2026 |
+| `GET /eg/tagesbilanz?datum=...` | Prüft Anker-Zeitstempel; berechnet Ist-Tagesbilanz | **HTTP 200** für 24.10.2026 |
+| `GET /eg/datenqualitaet?datum=...&anker_id=...` | Ein Anker | Technischer API-Key; benutzerbezogene Ankerautorisierung fehlt |
+| `GET /eg/datenqualitaet/gesamt?datum=...` | Datenqualität aller Anker | `Depends(authentifiziere_service)` |
+| `GET /dashboard` | Lokale HTML-/JS-Oberfläche | HTML selbst nicht durch Benutzerlogin geschützt |
+| `GET /dashboard/api/uebersicht?datum=...` | Echte Daten für lokales Dashboard | Nur bei `DASHBOARD_DEV_MODE=1` **und** direktem localhost-Client; sonst 404 |
+
+**Grenze:** Ein technischer `X-API-Key` identifiziert einen API-Client (`eg-aa-service`), **keine Person und keine Benutzerrolle**. `permissions.py` prüft `admin`/`mitglied` und berechtigte Zählpunkte rein als Python-Funktionen; diese Logik wird noch nicht an EG-Fachrouten als echter OIDC-HTTP-Zugriffsschutz durchgesetzt. API-Keys dürfen niemals in Browser-JavaScript gelangen. Der Entwicklungsmodus ist **nicht** für das FH-Produktionsdeployment vorgesehen.
+
+### 20.3 Tatsächliche Berechnung der Ist-Tagesbilanz vom 24.10.2026
+
+Die folgenden Werte wurden als JSON-Antwort von `GET /eg/tagesbilanz?datum=2026-10-24` mit `HTTP 200` nachgewiesen:
+
+| Größe | Wert |
+|---|---:|
+| Gesamtverbrauch (`1-1:1.9.0 G.01`) | 1438,391 kWh |
+| Eigendeckung (`1-1:2.9.0 G.03`) | 816,124 kWh |
+| Überschuss (`1-1:2.9.0 P.01T`) | 146,002 kWh |
+| Fehlmenge = Verbrauch − Eigendeckung | **622,267 kWh** |
+| Netto = Überschuss − Fehlmenge | **−476,265 kWh** |
+| Position | **DEMAND** |
+| Absolute Menge | **476,265 kWh** |
+| Zeitstempel-Vollständigkeit | **36 von 36 Ankern**, Fehler 0 |
+
+Die Berechnung verwendet in `backend/tagesbilanz.py` `Decimal`-Arithmetik. **„DEMAND“ beschreibt die errechnete historische Ist-Position**, nicht bereits eine an IMC übermittelte Order. Zeitstempel-Prüfung ist nicht gleich inhaltliche Prüfung der Messwerte. Für den normalen Liefertag 24.10.2026 wurden 96 Viertelstunden je Anker erwartet; DST-Grenztage können 92 oder 100 Intervalle besitzen.
+
+### 20.4 Dashboard: vom Demo-Stand zur lokalen Datenanbindung
+
+- Anfangs zeigte `frontend/index.html` Demo-Daten; das bleibt in den früheren Kapiteln historisch richtig.
+- Das aktuelle lokale Dashboard ruft `/dashboard/api/uebersicht` ab. Beim Test für 24.10.2026: **HTTP 200**, 16 Zählpunkte, 36 Messdaten-Anker, 36 vollständige, 0 unvollständige, 0 Fehler, einschließlich der Ist-Tagesbilanz.
+- Ohne `DASHBOARD_DEV_MODE=1` liefert der Datenendpunkt kontrolliert **404 `Nicht verfügbar`**.
+- Mit `DASHBOARD_DEV_MODE=1` bei lokalem Client antwortet er mit echten Daten; dies ersetzt weder ein Benutzerlogin noch zählpunktgenaue RBAC-Filter.
+- Ein zusätzlicher Uvicorn-Start auf dem schon belegten Port 8000 lieferte `Errno 98 address already in use`. Nach Beenden des alten Prozesses startete die Anwendung erfolgreich.
+
+**Aktueller Start in Terminal 1:**
+
+```bash
+cd ~/projekte/eg-aa
+source .venv/bin/activate
+DASHBOARD_DEV_MODE=1 python -m uvicorn main:app \
+  --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+**FH-Referenzdienst in Terminal 2 verbinden:**
+
+```bash
+kubectl --kubeconfig ~/.kube/cloud-lab -n grp-eg-aa \
+  port-forward svc/tagessummen 8082:80
+```
+
+**Terminal 3 (ohne Geheimnis-Ausgabe) – lokaler Dashboard-Test:**
+
+```bash
+curl -i --max-time 180 \
+  'http://127.0.0.1:8000/dashboard/api/uebersicht?datum=2026-10-24'
+```
+
+Die Browseransicht ist unter `http://127.0.0.1:8000/dashboard` erreichbar. Der Server benötigt eine gültige **lokale `.env`** mit autorisierten OctoMesh- und Tagessummen-Verbindungsdaten; diese Datei ist nicht versioniert. Den Entwicklungsmodus niemals für öffentlich erreichbare Deployments aktivieren. Historische Startanweisungen in Kapitel 16.3, die Konfiguration aus kind importieren, sind als damalige Alternative zu verstehen, nicht als heutiger Pflichtweg.
+
+### 20.5 Test- und Sicherheitsbestandsaufnahme
+
+**Vollständiger Python-Testlauf (zuvor nachgewiesen):**
+
+```bash
+cd ~/projekte/eg-aa
+source .venv/bin/activate
+PYTHONPATH=backend python -m pytest backend/ -q
+# 26 passed (ein DeprecationWarning, kein Testfehler)
+```
+
+Am 02.12.2026 zusätzlich separat nachgewiesen:
+
+```text
+backend/test_permissions.py: 5 passed
+backend/test_auth.py:        4 passed
+```
+
+**API-Key-Tests:** gültig/falsch/fehlend/fehlende Serverkonfiguration. **RBAC-Regeln:** Administrator darf Gesamtübersicht und alle Zählpunkte; Mitglied darf nur eigene Zählpunkte und keine Gesamtübersicht. Dies sind **Unit-Tests**, keine nachgewiesenen OIDC-/HTTP-Berechtigungstests.
+
+**Konfiguration:** In `.env` liegen die Variablennamen `OCTO_TENANT`, `OCTO_ASSETS_URL`, `OCTO_TOKEN_URL`, `OCTO_CLIENT_ID`, `OCTO_CLIENT_SECRET`, `API_KEY`, `TAGESSUMMEN_URL`, `TAGESSUMMEN_API_KEY`. Ein OIDC-Benutzer-Client oder JWKS-/Issuer-Wert war daraus und aus der Suche im Backend **nicht erkennbar**. Die `.env` wird laut `git check-ignore -v .env` durch `.gitignore:14` ignoriert und ist laut `git ls-files --error-unmatch .env` **nicht tracked**. Historische Leaks werden dadurch nicht ausgeschlossen; Secrets grundsätzlich nicht teilen.
+
+**Git-Stand vor Dokumentationsübernahme (lokal beobachtet):**
+
+```text
+ M backend/main.py
+ M backend/permissions.py
+ M backend/tagessummen_client.py
+ M frontend/index.html
+?? backend/tagesbilanz.py
+?? backend/test_tagesbilanz.py
+?? backend/test_tagesbilanz_api.py
+```
+
+Dazu kommen die im Verlauf überarbeiteten Markdown-Dateien. Die tatsächliche Dateiliste vor einem Commit nochmals mit `git status --short` prüfen; vorherige Commit-IDs nicht als aktuellen HEAD ausgeben. **Kein Push oder Commit durch diese Dokumentationsaktualisierung.**
+
+### 20.6 Externe Schnittstellen und fehlende Voraussetzungen
+
+| Team / Bereich | Vorliegender Stand | Nächste Aktion |
+|---|---|---|
+| INFRA / OctoMesh Identity | Vorgabe: eigene Gruppendienste verwenden OIDC für Benutzeranmeldung; technische Clients getrennt behandeln | OIDC-Client, Issuer/JWKS, Redirect-URIs, Rollenquelle, geschützte Mandantenzuordnung verbindlich klären |
+| AIT Prognose | OpenAPI-Vertrag **v1.0**, Stand 27.11.2026, liegt als Integrationsgrundlage vor | Asynchron `POST /v1/forecasts` mit requestId/communityId/deliveryDay; `GET /v1/forecasts/{requestId}` für Ergebnis; Vertrag/Tests mit AIT prüfen |
+| IMC Handel | OpenAPI **Entwurf v0.3.1** erhalten; Freigabestatus nachprüfen | Vertrag vor Umsetzung bestätigen; Markt-/Positionsabläufe und Idempotenz testen, keine Orders ohne abgestimmte Freigabe |
+| EG-AA | Historische Netto-Position berechenbar | Fachliche Messwertplausibilität, Datenberechtigungen, Prognoseimport, Handelsintegration, Mitgliederabrechnung |
+| FH Cloud | Referenzdienst erfolgreich erreichbar | Eigenes EG-AA-Image und nicht geheime Deploy-/Ingress-Manifeste, Secret-Provisionierung, RBAC und Observability |
+
+Für die AIT-Integration ist die fachliche Nettoformel aus dem Vertrag zu beachten: `netKwh = P.01T − (consumption − G.03)`; **nicht** pauschal Produktion minus Verbrauch. Ob Vertragsfeldnamen und Autorisierung unverändert gelten, vor der Implementierung am freigegebenen Stand prüfen.
+
+### 20.7 Priorisierte Fortsetzung ohne unnötige Wartezeit
+
+1. Dokumentationen aktualisieren und konsistent auf 02.12.2026 setzen; Code, Tests, staged Diff und Secret-Sicherheit vor einem gezielten Commit/Push prüfen.
+2. OIDC-Informationsbedarf an INFRA kommunizieren. Parallel **austauschbare Authentifizierungs-Schnittstelle** und serverseitige Berechtigungsprüfungen mit Mock-Identitäten in Tests konzipieren, ohne unvalidierte Identitäten als echt zu akzeptieren.
+3. Eigene Endpunkte ergänzend mit **401/403/200-Tests** absichern, Zählpunkt- und Anker-Zuordnung serverseitig kontrollieren und Dashboard-Zugriff nach Berechtigung aufteilen.
+4. Reproduzierbaren FH-Deployment-Pfad für **eigenen** Code vorbereiten: Image-Build/Tag, Deployment/Service/Ingress, SecurityContext, Konfigurations- und Secret-Konzept – **nicht** das historische Tagessummen-Referenzdeployment überschreiben.
+5. AIT- und IMC-Vertragskonformität auf Grundlage der jeweiligen **freigegebenen** Schnittstellen und später echte Integration/Abrechnung/Observability prüfen.
+
+**Abgrenzung:** Keine Dateien oder Kubernetes-Ressourcen wurden für dieses Dokumentationsupdate geändert; FH-Abnahme, eigene Cloud-Bereitstellung, Prognose- und Handelsaufrufe werden nicht als erledigt behauptet.

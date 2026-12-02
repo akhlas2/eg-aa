@@ -15,10 +15,10 @@ def lade_tagessummen(datum: dt.date) -> dict:
         "http://127.0.0.1:8082"
     )
 
-    api_key = os.getenv("API_KEY")
+    api_key = os.getenv("TAGESSUMMEN_API_KEY")
 
     if not api_key:
-        raise RuntimeError("API_KEY ist nicht konfiguriert.")
+        raise RuntimeError("TAGESSUMMEN_API_KEY ist nicht konfiguriert.")
 
     antwort = httpx.get(
         f"{basis_url.rstrip('/')}/tagessummen",

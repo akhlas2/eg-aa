@@ -1,84 +1,111 @@
 # EG-AA – GitHub-Workflow
 
-**Lokales Projekt:** `~/projekte/eg-aa` · **Repository:** [akhlas2/eg-aa](https://github.com/akhlas2/eg-aa) · **Branch:** `main`
+**Stand:** 02.12.2026 · **Lokales Projekt:** `~/projekte/eg-aa` · **Repository:** [akhlas2/eg-aa](https://github.com/akhlas2/eg-aa) · **Branch:** `main`
 
-Das Git-Repository ist **bereits eingerichtet**. Der erste Commit (`d5d35cf`) wurde erfolgreich hochgeladen. **Kein neues Repository erstellen und nicht erneut `git init` ausführen.**
+Das Git-Repository ist bereits eingerichtet. **Weder `git init` noch ein neues Repository ist nötig.** Historische Commits werden in der technischen Dokumentation genannt; der **aktuelle** HEAD ist vor dem Commit mit `git log -1 --oneline` zu prüfen.
 
-## 1. Dokumentation aktualisieren
+## 1. Dokumentation beibehalten, nicht löschen
 
-Die vier Dateien aus dem aktuellen Dokumentationspaket in den Projekt-Hauptordner übernehmen:
+Die bestehenden Dateien bleiben erhalten und werden inhaltlich fortgeschrieben:
 
 ```text
 eg-aa/
 ├── README.md
 ├── VSYS_Team_AA_Projektuebersicht.md
 ├── VSYS_Team_AA_Technische_Dokumentation.md
-└── GITHUB_UPLOAD.md
+├── GITHUB_UPLOAD.md
+└── EG_AA_Gesamtstatus_und_Roadmap_2026-12-02.md
 ```
 
-Vor dem Ersetzen prüfen, ob du vorhandene Dateien zwischenzeitlich selbst verändert hast. Nur die vier Markdown-Dateien ersetzen; `backend/`, `frontend/` und `.gitignore` **nicht** überschreiben.
+Die **historischen** Prüfprotokolle bleiben in der technischen Dokumentation. Deren Kapitel 20 enthält die aktuellen Fortschreibungen. In `README.md` steht die kompakte Einführung, in der Projektübersicht die Architektur und in der Gesamtstatus-Datei die Arbeits-Roadmap.
 
-## 2. Änderungen und Tests kontrollieren
+Beim Austausch einer Datei in VS Code: Inhalt ersetzen und speichern reicht. **Keine `.bak`-Dateien unkontrolliert mit hochladen** und keine Quellcodedateien wegen der Dokumentation überschreiben.
 
-Im WSL-Terminal:
+## 2. Vor dem Commit prüfen (nur lesende Befehle)
+
+```bash
+cd ~/projekte/eg-aa
+source .venv/bin/activate
+
+# Projektzustand und Branch
+git status -sb
+git status --short
+git log -1 --oneline
+git diff --stat
+
+# Vollständige bestehende Testsuite
+PYTHONPATH=backend python -m pytest backend/ -q
+
+# Git-Schutz für .env
+git check-ignore -v .env
+git ls-files --error-unmatch .env >/dev/null 2>&1 \
+  && echo 'WARNUNG: .env wird von Git verfolgt!' \
+  || echo 'OK: .env wird nicht von Git verfolgt.'
+```
+
+**Zuletzt nachgewiesen:** 26 Tests bestanden, davon 5 RBAC- und 4 Authentifizierungstests. Vor jedem Upload erneut ausführen. `git diff` erfasst noch **nicht** die untracked Dateien (`??`).
+
+## 3. Dateien bewusst zum Commit vormerken
+
+Vor dem Staging `git status --short` betrachten. Im bisherigen Verlauf waren unter anderem diese noch nicht eingecheckten Projektdateien vorhanden:
+
+```text
+ M backend/main.py
+ M backend/permissions.py
+ M backend/tagessummen_client.py
+ M frontend/index.html
+?? backend/tagesbilanz.py
+?? backend/test_tagesbilanz.py
+?? backend/test_tagesbilanz_api.py
+```
+
+**Wenn alle genannten Dateien weiterhin vorhanden und geprüft sind**, kann der geplante Commit gezielt gestaged werden:
 
 ```bash
 cd ~/projekte/eg-aa
 
-git status --short
-git diff --stat
-# Zeigt Änderungen an bereits versionierten Dokumenten und Quelltexten:
-git diff
-
-source .venv/bin/activate
-PYTHONPATH=backend python -m unittest discover -s backend -p 'test_*.py' -q
-```
-
-Zuletzt nachgewiesen: **20 Tests, OK**. Wenn Git neue Dateien mit `??` zeigt, sind diese zunächst **noch nicht** Bestandteil von `git diff`.
-
-## 3. Gewünschte Dateien gezielt vormerken
-
-```bash
-git add README.md \
+git add -- README.md \
   VSYS_Team_AA_Projektuebersicht.md \
   VSYS_Team_AA_Technische_Dokumentation.md \
   GITHUB_UPLOAD.md \
-  backend/main.py \
-  backend/auth.py backend/test_auth.py \
-  backend/permissions.py backend/test_permissions.py
+  EG_AA_Gesamtstatus_und_Roadmap_2026-12-02.md \
+  backend/main.py backend/permissions.py backend/tagessummen_client.py \
+  backend/tagesbilanz.py backend/test_tagesbilanz.py backend/test_tagesbilanz_api.py \
+  frontend/index.html
+```
 
-git diff --cached --name-only
+Andere neue Dateien nicht automatisch mit `git add .` aufnehmen. Wenn eine genannte Datei fehlt, zunächst `git status --short` überprüfen und die Liste entsprechend anpassen. Bereits getrackte `auth.py` und ihre Tests bleiben automatisch im Repository; sofern dort neue Änderungen vorliegen, diese **gesondert** prüfen und stagen.
+
+## 4. Staged-Änderungen kontrollieren – erst dann committen
+
+```bash
+git diff --cached --name-status
 git diff --cached --stat
+git diff --cached --check
 git diff --cached
 ```
 
-**Vor dem Commit den vollständigen vorgemerkten Diff prüfen:** Keine echten Tokens, Passwörter, Client-Secrets, privaten kubeconfigs, `.env`-Dateien oder personenbezogenen Rohdaten hochladen. Auch bei einem **privaten** Repository dürfen keine Geheimnisse eingecheckt werden. `.gitignore` ist nur eine zusätzliche Schutzmaßnahme.
+Prüfe **jede** neue Datei, insbesondere ob aus Versehen reale API-Keys, Client-Secrets, OAuth-Tokens, `.env`, kubeconfigs, kubectl-Secret-Ausgaben, lokale Backups oder personenbezogene Daten darin stehen. `.gitignore` schützt nur passend ignorierte, noch nicht getrackte Dateien; Git-Historie wird dadurch nicht bereinigt.
 
-## 4. Commit und Push
-
-Wenn Tests, Inhalt und Geheimnisprüfung passen:
+## 5. Commit und Push (erst nach erfolgreicher Prüfung)
 
 ```bash
-git commit -m "docs: aktualisiere EG-AA-Dokumentation und Zugriffsschutz"
-git push
+git commit -m "feat: dokumentiere EG-AA Tagesbilanz und Dashboard"
+git push origin main
 git status -sb
 ```
 
-Für den bestehenden Branch `main` mit eingerichteter Upstream-Verbindung reicht **`git push`**. Eine erfolgreiche Ausgabe enthält üblicherweise `main -> main`; `git status -sb` sollte dann keine offenen Änderungen mehr anzeigen.
+**Nicht ausführen, bevor** die Tests erfolgreich sind, die Änderungen geprüft wurden und keine Secrets im staged Diff stehen. Hier werden weder Commit noch Push automatisch ausgeführt.
 
-Das Repository öffnen: <https://github.com/akhlas2/eg-aa>
-
-## 5. Häufige Fragen
+## 6. Typische Fehler und Hinweise
 
 | Situation | Vorgehen |
 |---|---|
-| `.venv` aktivieren? | Für Python-Tests ja: `source .venv/bin/activate`. Für Git nicht nötig. |
-| Änderung noch nicht sichtbar? | Erst committen, dann `git push`; danach GitHub-Seite neu laden. |
-| Git zeigt `??`? | Neue, noch nicht vorgemerkte Datei; gezielt mit `git add DATEI` aufnehmen. |
-| Falsche Branch? | `git status -sb` und `git branch --show-current` kontrollieren. |
-| Zugriff für Teammitglied? | In einem privaten persönlichen Repository unter **Settings → Collaborators** einladen; diese Berechtigung umfasst üblicherweise auch Schreibzugriff. Für echten Read-only-Zugriff eine GitHub-Organisation mit passender Rolle verwenden. |
-| Eine Datei enthält ein echtes Secret? | **Nicht committen/pushen**; zuerst bereinigen. Bereits veröffentlichte Secrets als kompromittiert behandeln und rotieren. |
+| `.venv` fehlt im Terminal | `source .venv/bin/activate` |
+| `M` in `git status` | Bereits getrackte Datei verändert, noch nicht zwingend staged |
+| `??` in `git status` | Neue Datei, die `git diff` noch nicht zeigt |
+| `.bak` / Dateien mit Zugangsdaten | Nicht stagen; bei versehentlich aufgenommenen Secrets vor dem Push bereinigen |
+| `git push` abgelehnt | `git status -sb` und Remote-Status prüfen; keine erzwungenen Pushes |
+| OIDC/Benutzer-RBAC | Offen; Git-Upload beweist keine abgeschlossene Sicherheitsintegration |
 
-## 6. Nächste Entwicklungsarbeiten
-
-Die technische Umsetzung wird in [der technischen Dokumentation](VSYS_Team_AA_Technische_Dokumentation.md) und [der Projektübersicht](VSYS_Team_AA_Projektuebersicht.md) dokumentiert. Die nächste fachliche Aufgabe ist **eine vertrauenswürdige Benutzeranmeldung und serverseitige RBAC-Durchsetzung**, nicht die erneute Einrichtung von Git.
+**Nächste technische Arbeiten:** OIDC-Anbindung mit INFRA abstimmen, RBAC im HTTP-Datenzugriff durchsetzen, eigenes EG-AA-Deployment vorbereiten und AIT/IMC auf Basis freigegebener Verträge integrieren.

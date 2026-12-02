@@ -1,7 +1,7 @@
 # EG-AA – Projektübersicht
 
 **Lehrveranstaltung:** Verteilte Systeme und Cloud-Technologien · **FH Salzburg** · **Team:** AA  
-**Mandant:** `eg-aa` · **Stand:** 21.11.2026 · **Repository:** [akhlas2/eg-aa](https://github.com/akhlas2/eg-aa)
+**Mandant:** `eg-aa` · **Stand:** 02.12.2026 · **Repository:** [akhlas2/eg-aa](https://github.com/akhlas2/eg-aa)
 
 ## 1. Auftrag und Zusammenarbeit
 
@@ -11,60 +11,54 @@ Die Energiegemeinschaft (EG) verarbeitet historische 15-Minuten-Messdaten, prüf
 |---|---|
 | **EG-AA** | Zählpunkte und Datenqualität, geschützte EG-APIs, Tagesposition, spätere Mitgliederabrechnung |
 | **OctoMesh** | Mandant `eg-aa`, Messdaten, Stammdaten und GraphQL-Zugriff |
-| **AIT** | Prognose-Dienst; Datenvertrag und technische Einbindung noch abzustimmen |
-| **IMC** | Handelsplattform; Angebots-/Bedarfspositionen und Marktabwicklung später zu integrieren |
+| **AIT** | Prognose-Dienst; OpenAPI-Vertrag v1.0 vom 27.11. liegt vor, technische Einbindung und Konformitätsprüfung offen |
+| **IMC** | Handelsplattform; OpenAPI-Entwurf v0.3.1 liegt vor, Freigabe und Integration offen |
 | **INFRA** | FH-Kubernetes, DNS/Ingress und gemeinsame Infrastruktur |
 
 **Wichtig:** Der Tagessummen-Dienst aus den Lehrbeispielen ist eine **technische Referenz**, noch kein vereinbarter AIT/M2-Datenvertrag.
 
 ## 2. Architektur und Umgebungen
 
-Es gibt **zwei getrennte Implementierungsstände**:
+**Drei klar getrennte Betriebsbereiche:** eigenes EG-AA-Backend (lokal), FH-Referenzdienst `tagessummen` (im FH-Cluster) und historische lokale kind-Übungsumgebung. **Nur der Referenzdienst, nicht das eigene EG-AA-Fachbackend, ist bisher im FH-Cluster nachgewiesen.**
 
 ```mermaid
 flowchart LR
-    subgraph Lokal[Lokale Entwicklung – WSL2 / kind-vsct]
-      D[EG-AA FastAPI\n127.0.0.1:8000]
-      U[HTML-Demo\n/dashboard]
-      K[tagessummen Referenz\nNamespace grp-uebung]
-      U --> D
-    end
-    subgraph FH[FH-Cluster cloud-lab]
-      I[Ingress\nDNS/HTTPS offen]
-      S[tagessummen Referenz\nNamespace grp-eg-aa]
-      I -.-> S
-    end
-    O[OctoMesh\nMandant eg-aa]
-    D -->|OAuth + GraphQL| O
-    K -->|OAuth + GraphQL| O
-    S -->|OAuth + GraphQL| O
-    A[AIT / Prognosen] -.->|Vertrag offen| D
-    M[IMC / Handel] -.->|Integration offen| D
+    B[Browser /dashboard] --> F[EG-AA FastAPI lokal :8000]
+    F --> Q[Datenqualität / 36 Anker]
+    F --> R[Ist-Tagesbilanz]
+    F --> C[tagessummen_client.py]
+    C -->|Port-Forward 127.0.0.1:8082| S[FH-Referenzdienst tagessummen
+grp-eg-aa]
+    S --> O[OctoMesh eg-aa]
+    Q --> O
+    I[HTTPS Ingress
+eg-aa-tagessummen.machasing.com] --> S
+    A[AIT Prognose] -.->|Integration offen| F
+    M[IMC Handel] -.->|Integration offen| F
+    ID[OctoMesh Identity] -.->|OIDC noch offen| F
 ```
 
-- **Lokal (kind):** Kubernetes-Kontext `kind-vsct`, Namespace `grp-uebung`, Referenzdienst `tagessummen` mit zuletzt **2/2** bereiten Pods. Eigenes Teambackend läuft bei Bedarf als separater lokaler Uvicorn-Prozess auf `127.0.0.1:8000`.
-- **FH:** Cluster `cloud-lab`, Namespace `grp-eg-aa`. Der **Referenzdienst** wurde über Port-Forward erfolgreich abgefragt. Ingress erstellt, externe DNS-/HTTPS-Erreichbarkeit **nicht nachgewiesen**.
-- **Nicht zu verwechseln:** OctoMesh-**Mandant** `eg-aa` ≠ Kubernetes-**Namespace** `grp-eg-aa` ≠ lokaler Namespace `grp-uebung`.
+- **Eigene Anwendung lokal:** `~/projekte/eg-aa`, FastAPI auf `127.0.0.1:8000`; `/dashboard` stellt die Oberfläche bereit. Im explizit aktivierten **lokalen** Modus `DASHBOARD_DEV_MODE=1` verarbeitet `/dashboard/api/uebersicht` echte Daten. **Kein Produktions-Login.**
+- **FH-Referenz:** Cluster `cloud-lab`, Namespace `grp-eg-aa`, Deployment und Service `tagessummen`. Erfolgreicher HTTPS-GET auf `https://eg-aa-tagessummen.machasing.com/healthz`: HTTP/2 **200**. Port-Forward auf `8082:80` für die lokale EG-AA-Integration getestet.
+- **Lokale Kubernetes-Übung:** kind-Kontext `kind-vsct`, Namespace `grp-uebung`; Quotas, Skalierung, Rollback, Readiness und Ausfallszenarien absolviert. Diese Umgebung nicht mit dem FH-Cluster verwechseln.
+- **Namensunterschiede:** OctoMesh-Mandant `eg-aa` ≠ FH-Namespace `grp-eg-aa` ≠ lokaler Namespace `grp-uebung`.
+- Der HTTPS-Test belegt die Erreichbarkeit **des Referenzdienstes zum Testzeitpunkt**, nicht einen Sicherheits-/Fachabnahmestatus oder eine öffentlich freigegebene eigene Fachanwendung.
 
-Das eigene EG-AA-Backend wurde **noch nicht nachweislich in den FH-Cluster deployt**.
+## 3. Nachgewiesene Ergebnisse (Stand 02.12.2026)
 
-## 3. Nachgewiesene Ergebnisse
+| Bereich | Ergebnis / Nachweis | Grenze |
+|---|---|---|
+| Kubernetes-Lehrübungen | Quota, Self-Healing, zwei Repliken, Worker-Ausfall, Readiness-Fehler, fehlerhaftes Update und Rollback | Lokal auf kind |
+| FH-Referenzdienst | Deployment, PodSecurity-Härtung, Service, Port-Forward, authentifizierte Tagessummen, HTTPS `/healthz` mit 200 | Noch nicht unser Fachbackend |
+| OctoMesh-Stammdaten | **16 Zählpunkte** (12 Verbraucher, 4 PV-Anlagen), **36 Messdaten-Anker** | Testmandant `eg-aa` |
+| Zeitstempelqualität | 23.10. sowie **24.10.2026**: 36/36 Anker vollständig, 0 Fehler; je 96 Intervalle | Noch keine Wert-/Einheitenplausibilität |
+| Tagesbilanz | **24.10.2026:** Verbrauch 1438,391, Eigendeckung 816,124, Überschuss 146,002, Fehlmenge 622,267, **Netto −476,265 kWh (DEMAND 476,265 kWh)** | Historische Ist-Bilanz; kein tatsächlicher Handel |
+| EG-AA-API | `/eg/tagessummen`, `/eg/tagesbilanz`, `/eg/datenqualitaet` und `/eg/datenqualitaet/gesamt` lokal geprüft | Primär technischer API-Key, kein Benutzer-RBAC |
+| Dashboard | `/dashboard/api/uebersicht?datum=2026-10-24` mit HTTP 200 und echten Daten; Browseranzeige geprüft | **Nur** `DASHBOARD_DEV_MODE=1` und lokaler Client; nicht für FH-Produktion |
+| Tests | **26 automatisierte Tests bestanden** (`PYTHONPATH=backend python -m pytest backend/ -q`), darunter RBAC **5/5**, API-Key **4/4** | Keine vollständigen OIDC-/HTTP-RBAC-E2E-Tests |
+| Git | `.env` ist ignoriert und **nicht** verfolgt; mehrere lokale Code-/Dokumentationsänderungen offen | Git-Status/Commit/Push nach Einspielen erneut prüfen |
 
-| Bereich | Stand / Ergebnis |
-|---|---|
-| Lokales Kubernetes und Übungen | kind-Cluster, Deployment/Service, Quota, Skalierung, Selbstheilung, Fehler-Rollback und Readiness geprüft |
-| FH-Kubernetes | VPN/WSL-Zugriff, Referenz-Deployment, Service, Secret/ConfigMap und PodSecurity-Härtung erprobt |
-| FH-Ingress | Ressource angelegt; DNS/externes HTTPS noch offen |
-| GraphQL-Ankerermittlung | **16 Zählpunkte** (12 Verbraucher, 4 PV-Erzeuger), **36 Messdaten-Anker**, jeweils mit Parent-Zuordnung |
-| Datenqualität | Für **23.10.2026**: 36 Reihen × 96 Zeitstempel; fehlend **0**, doppelt **0**, ungültig **0** |
-| Datenqualitäts-API | `/eg/datenqualitaet` und `/eg/datenqualitaet/gesamt` lokal erfolgreich getestet |
-| Technische Authentifizierung | `auth.py`, API-Key als FastAPI-Dependency im Gesamt-Endpunkt; HTTP **200 mit**, **401 ohne** Key |
-| Rollenregeln | `permissions.py`: `admin` und `mitglied`; nur lokale Prüflogik, **keine** echte Benutzeranmeldung |
-| Automatisierte Tests | **20 Unit-Tests** erfolgreich (11 Datenqualität, 5 RBAC, 4 technische Authentifizierung) |
-| Dashboard | HTML-Demo unter `/dashboard`, **noch ohne Live-Daten** |
-| GitHub | Initialer Commit `d5d35cf` auf `main` gepusht; neuere Änderungen noch separat zu committen |
-
-**Qualitätsgrenze:** Die Ergebnisse bestätigen die **Zeitstempelstruktur**, nicht die Korrektheit von Energie-/Leistungswerten, Einheiten oder Abrechnungsdaten.
+**Präzisierung:** „Vollständig“ heißt derzeit Zeitstempel-Vollständigkeit pro Anker am getesteten Tag; nicht nachgewiesen sind die fachliche Plausibilität sämtlicher Messwerte, durchgehende Verfügbarkeit, OIDC oder eine FH-Abnahme. Historische Zwischenstände bleiben in der technischen Dokumentation erhalten.
 
 ## 4. GraphQL: Was wurde gesucht und warum?
 
@@ -82,16 +76,25 @@ Die **tatsächlich funktionierenden GraphQL-Abfragen und ihre Ergebnisse** stehe
 
 ## 5. Entwicklungsstand und nächste Aufgaben
 
-**Zuletzt nachgewiesen:** Der Gesamt-Endpunkt verwendet `Depends(authentifiziere_service)`. Ohne Schlüssel liefert er **401**, mit gültigem Schlüssel **200** und die Prüfung der **36** Anker. Die neuen RBAC- und Authentifizierungsregeln sind mit insgesamt **20 erfolgreichen Unit-Tests** abgesichert.
+### Fertig und geprüft
 
-**Prioritäten:**
+- Lokale Kubernetes-Lehrübungen und FH-Referenzdienst inkl. HTTPS-Health-Test.
+- Dynamische GraphQL-Anker-/Zählpunktermittlung; Prüfungen der 15-Minuten-Zeitstempelreihen.
+- Historische Ist-Tagesbilanz, Tagessummen und lokales Dashboard mit echten Daten.
+- Technische API-Key-Prüfung, RBAC-**Entscheidungslogik** (Administrator/Mitglied), 26 bestandene automatisierte Tests.
+- `.env` durch `.gitignore` ausgeschlossen und nicht von Git verfolgt.
 
-1. **Sicherheitsarchitektur:** Individuelle Authentifizierung festlegen; Benutzeridentität verifizieren; RBAC und zählpunktgenaue Filter **serverseitig** in echte API-Endpunkte integrieren. Der Service-Key reicht dafür nicht aus.
-2. **Fachliche Datenqualität:** Energiewerte und Einheiten prüfen, fehlende/nachgemeldete Datensätze behandeln und M2-Datenvertrag mit AIT vereinbaren.
-3. **Dashboard:** Erst nach Umsetzung einer angemessenen Anmeldung Live-Daten statt Demo-Werten anzeigen.
-4. **FH-Betrieb:** Nicht geheime Deployment-/Ingress-Manifeste versionieren, DNS/HTTPS mit INFRA klären, Referenzdienst nach Security-Rollout erneut prüfen und das eigene Backend kontrolliert deployen.
-5. **Fachintegration:** AIT-Prognosen, Tagespositionen, IMC-Handel, Mitgliederabrechnung, Logs/Traces/Metriken.
-6. **Versionsstand:** Neue Python-Dateien und aktualisierte Dokumentation prüfen, committen und nach GitHub pushen.
+### Offen / nächste Prioritäten
+
+1. **Dokumentation und Versionsstand:** Diese Projektübersicht, technische Dokumentation, GitHub-Anleitung und README auf denselben Stand bringen; Änderungen und Tests prüfen; anschließend **gezielt** committen/pushen (kein Secret).
+2. **Benutzeranmeldung (INFRA-Abhängigkeit):** OIDC-Client, Issuer/JWKS, Redirect-URIs, Rollenquelle und Zuordnung der Zählpunkte verbindlich klären. Keine Identitäten oder Rollen aus unvalidierten Browserdaten ableiten.
+3. **Serverseitige RBAC-Integration:** Rolle und berechtigte Zählpunkte pro authentifiziertem Benutzer prüfen; 401/403/200-Tests, Zugriff auf fremde Anker verhindern. Technische Dienst-Authentifizierung davon unterscheiden.
+4. **Eigenes FH-Deployment:** Build/Versionierung des eigenen FastAPI-Images; nicht geheime Kubernetes-Manifeste, SecurityContext, Secrets über autorisierte Infrastruktur, Bereitschaft und Zugriff; Deployment bisher nicht erfolgt.
+5. **AIT:** OpenAPI-Prognosevertrag v1.0 vom 27.11.2026 auswerten, asynchrones POST/Polling und Konformitätstest umsetzen; keine Prognoseergebnisse bislang.
+6. **IMC:** Entwurf v0.3.1 und verbindliche Freigabe prüfen; Positionen/Marktlogik und spätere Handelsabwicklung integrieren; keine Orders bislang ausgeführt.
+7. **Fachliches:** Plausibilitätsregeln für Energie-/Leistungswerte und Einheiten, Nachmeldungen, Abrechnung, Performance/Pagination, Dash0/Observability und Mitgliederabrechnung.
+
+**Unabhängig von fehlenden FH-OIDC-Angaben machbar:** Berechtigungsintegration hinter einer austauschbaren Authentifizierungs-Schnittstelle vorbereiten, Mock-basierte Negativtests ergänzen, Fachregeln prüfen und reproduzierbare nicht geheime Deployment-Manifeste entwerfen. Keinen unsicheren Fake-Login produktiv freigeben.
 
 ## 6. Arbeitsverzeichnisse und Sicherheit
 
@@ -103,14 +106,15 @@ Die **tatsächlich funktionierenden GraphQL-Abfragen und ihre Ergebnisse** stehe
 | Lokaler kind-Kontext / Namespace | `kind-vsct` / `grp-uebung` |
 | FH-kubeconfig / Namespace | `~/.kube/cloud-lab` / `grp-eg-aa` |
 | Lokale eigene API | `http://127.0.0.1:8000` |
-| Demo-Oberfläche | `http://127.0.0.1:8000/dashboard` |
+| Dashboard (lokal) | `http://127.0.0.1:8000/dashboard` |
 | Repository | `https://github.com/akhlas2/eg-aa.git` |
 
 **Sicherheitsregeln:** Zugangsdaten nur über geschützte Konfiguration/Umgebungsvariablen verwenden; keine Secrets oder privaten kubeconfigs committen. Kubernetes-Befehle stets mit eindeutiger Cluster-/Namespace-Angabe ausführen. Destruktive Übungen ausschließlich im lokalen kind-Cluster.
 
 ## 7. Weiterführende Dokumentation
 
-- [Technische Dokumentation](VSYS_Team_AA_Technische_Dokumentation.md): Phasen A–I, Befehle, GraphQL, Tests und Wiederanlauf (insbesondere **Kapitel 12, 15 und 16**).
+- [Technische Dokumentation](VSYS_Team_AA_Technische_Dokumentation.md): Historische Phasen A–I, aktuelle Ergänzung in Kapitel 20, Befehle, GraphQL, Tests und Wiederanlauf.
+- [Gesamtstatus und Roadmap](EG_AA_Gesamtstatus_und_Roadmap_2026-12-02.md): kompakte aktuelle Arbeits- und Abhängigkeitsliste.
 - [GitHub-Anleitung](GITHUB_UPLOAD.md): sichere Prüfung von Änderungen und Aktualisierung des bestehenden Repositories.
 - [Tagessummen-Referenzprojekt](https://github.com/fhgerald/vsct-lab-studierende/tree/main/beispiele/tagessummen)
 - [Aufgaben der Energiegemeinschaft](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)
