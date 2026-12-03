@@ -5,3 +5,4 @@ pnpm-lock.yaml
 apps/api/prisma/migrations/
 packages/contracts/specs/
 docs/
+python-prototype/

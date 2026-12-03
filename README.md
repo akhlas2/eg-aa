@@ -103,3 +103,9 @@ the login via OctoMesh is implemented.
 5. Forecast client (AIT REST contract v1.0) with fallback
 6. Trading client (IMC contract) and trade results
 7. OpenTelemetry to dash0; smaller image
+
+## Python prototype
+
+The first version of eg-aa (Python/FastAPI) is kept in [`python-prototype/`](python-prototype/)
+with its full history, so both versions can be compared. It is not part of the pnpm workspace,
+the lint and format checks or the Docker image; see its own README to run it.
