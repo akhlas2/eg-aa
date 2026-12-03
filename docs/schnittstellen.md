@@ -1,0 +1,68 @@
+# Schnittstellen und Zugriffe
+
+[Start](../README.md) · [Dashboard](dashboard.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Projektstand](projektstand.md)
+
+## Inhaltsverzeichnis
+
+- [EG-AA-API](#eg-aa-api)
+- [Benutzer und Dienstzugriffe](#benutzer-und-dienstzugriffe)
+- [AIT liest die EG-Historie](#ait-liest-die-eg-historie)
+- [EG-AA fragt eine Prognose an](#eg-aa-fragt-eine-prognose-an)
+- [Position am IMC-Testmarkt](#position-am-imc-testmarkt)
+
+## EG-AA-API
+
+Im lokalen Lauf beschreiben [Swagger UI](http://127.0.0.1:8000/docs) und [OpenAPI](http://127.0.0.1:8000/openapi.json) die veröffentlichten Routen. Datumsparameter verwenden ISO `JJJJ-MM-TT`. Die lokale Oberfläche stellt sie deutsch dar.
+
+| Route | Zweck und Datenquelle | Zugriff |
+|---|---|---|
+| `GET /healthz`, `GET /readyz` | Prozessstatus und OctoMesh-Bereitschaft | Ohne Dienstschlüssel |
+| `GET /tagessummen?von=…&bis=…` | Technische Registersumme aus OctoMesh für bis zu 31 Tage | `X-API-Key` |
+| `GET /eg/tagessummen?datum=…`, `GET /eg/tagesbilanz?datum=…` | Referenz-Tagessummen und daraus berechnete Ist-Bilanz mit Qualitätsprüfung | `X-API-Key` |
+| `GET /eg/datenqualitaet?datum=…&anker_id=…`, `GET /eg/datenqualitaet/gesamt?datum=…` | OctoMesh-Zeitstempel für einen oder alle Anker | `X-API-Key` |
+| `GET /eg/benutzer/datenqualitaet/gesamt` | Gesamtprüfung für einen Liefertag | Bearer-Token mit Adminrolle |
+| `GET /eg/benutzer/datenqualitaet` | Einzelner Messdaten-Anker für einen Liefertag | Bearer-Token und serverseitig geprüfte Zählpunktzuordnung |
+| `GET /ait/v1/tagessummen` | Vollständige historische EG-Aggregate aus PostgreSQL | Eigener AIT-Bearer-Schlüssel |
+
+`GET /dashboard` liefert die HTML-Oberfläche. Die Datenseiten unter `/dashboard/api/` sind geschützt. Ihre wichtigsten Datenpfade sind:
+
+- `uebersicht` kombiniert die OctoMesh-Qualitätsprüfung mit der direkten Ist-Bilanz für einen Tag.
+- `datenqualitaet/zeitraum` nimmt `von` und `bis` inklusiv entgegen und antwortet direkt aus OctoMesh mit je einer JSON-Zeile pro geprüftem Tag (`application/x-ndjson`).
+- `importstatus`, `nettoverlauf` und `monatsprofil` lesen PostgreSQL. Die beiden Auswertungsrouten unterstützen `zeitraum=30|90|365|alle`.
+- `grundabrechnung` liefert Tageswerte aus OctoMesh. Mit `kundennummer` wird der 30-Tage-Kundenverlauf geladen.
+- `prognose` nimmt mit `POST` einen Auftrag an beziehungsweise liest mit `GET` den Status. `POST /dashboard/api/testmarkt` sendet eine Position an den lokalen Testmarkt. Beide POST-Aufrufe erfordern zusätzlich `X-EG-AA-Action: 1`.
+
+## Benutzer und Dienstzugriffe
+
+Die Dashboard-Daten verlangen die Adminrolle für EG-AA. Für die Entwicklung ermöglicht `DASHBOARD_DEV_MODE=1` direkten Loopback-Zugriff über `localhost` oder `127.0.0.1` ohne Authentifizierungsheader. Für die FH-Bereitstellung erfolgt die Authentifizierung über den abgestimmten OIDC-Zugang.
+
+Das Backend prüft bereits RS256-Signatur, JWKS, Aussteller, Audience, Ablaufdatum, Client-ID und Mandant. Die Rolle aus dem validierten Token steuert den Zugriff. Bei Mitgliedern liefert eine serverseitige Zuordnungsdatei die erlaubten Zählpunkte für die Einzelprüfung. Die Tests verwenden signierte Testtokens und eine simulierte JWKS-Antwort. Die Browser-Anmeldung mit der echten FH-Konfiguration steht aus.
+
+| Einstellungen | Bedeutung |
+|---|---|
+| `EG_OIDC_ISSUER`, `EG_OIDC_JWKS_URL` | HTTPS-Aussteller und Schlüssel-URL |
+| `EG_OIDC_AUDIENCE`, `EG_OIDC_CLIENT_ID` | Erwartete API-Audience und Client-ID. Der Code verlangt unterschiedliche Werte. |
+| `EG_OIDC_ADMIN_ROLLE`, `EG_OIDC_MITGLIED_ROLLE` | Erwartete Werte im Claim `role` |
+| `EG_OIDC_MITGLIEDER_DATEI` | Geschützte lokale Zuordnung von Benutzer-ID zu Zählpunkt-`rtId` |
+
+Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Partnerzugänge haben unterschiedliche Zwecke. Das Backend verwaltet die Schlüssel. Das Browser-JavaScript ruft nur die eigenen Dashboard-Routen auf. [Backend-Konfiguration](betrieb.md#konfiguration)
+
+## AIT liest die EG-Historie
+
+`GET /ait/v1/tagessummen?von=…&bis=…` nimmt den inklusiven historischen Zeitraum entgegen und prüft den separaten `EG_AIT_TAGESSUMMEN_KEY` als Bearer-Token. Die optionale Angabe `liefertag` begrenzt das Datenende auf **D−2**, also zwei Tage vor dem prognostizierten Liefertag. Der angefragte Zeitraum endet vor dem heutigen Wiener Liefertag.
+
+Die Antwort enthält EG-Tagessummen in kWh, Zeitzone, tatsächlichen Datenstand und Angaben zu ausgelassenen Tagen. Sie enthält nur vollständige Tagesaggregate. Einzelne Zählpunkte und Kundenkennungen bleiben in der EG-Anwendung. Das Format und die Dienstberechtigung sind lokal geprüft. Für den gemeinsamen Abruf sind Hostname und Zugang mit AIT abzustimmen.
+
+## EG-AA fragt eine Prognose an
+
+Der bestätigte Vertrag **AIT v1.0** (`openapi-v1.0.yaml`) definiert `POST /v1/forecasts` mit `requestId`, `communityId` und `deliveryDay`. EG-AA verwendet eine stabile Auftrags-ID je Mandant und Liefertag. Die Anwendung ruft den Status über `GET /v1/forecasts/{requestId}` ab. Sie prüft die Identität des Auftrags und die D−2-Grenze im Ergebnis.
+
+Der ausgehende Zugang verwendet `EG_AIT_URL` und `EG_AIT_API_KEY` als Bearer-Schlüssel. Der lokale Testdienst liest die EG-Historie und liefert ein reproduzierbares Testresultat. Im gemeinsamen Lauf betreibt AIT das eigentliche Prognosemodell.
+
+## Position am IMC-Testmarkt
+
+Für den bestätigten Vertrag **IMC v0.3.1** (`openapi_alex_v0.3.1.yaml`) bildet EG-AA die Tagesposition aus AITs prognostiziertem `netKwh`. Positiv ergibt `OFFER`, negativ `DEMAND`. Die absolute Menge wird auf drei Nachkommastellen in kWh gerundet. Bei null wird keine Position erzeugt.
+
+Der lokale Ablauf prüft über `GET /markets/{deliveryDate}` Tagesauflösung, offenen Markt und Marktschluss. Er sendet die Position über `POST /positions` mit `EG_IMC_API_KEY` als `X-API-Key` und stabiler `Idempotency-Key`-UUID. Derselbe Versand liefert im Test dieselbe Positions-ID. Aufträge und Positionen des Testdienstes liegen im Arbeitsspeicher.
+
+Der Versand ist im aktuellen Backend auf `EG_PARTNER_TEST=1` und den lokalen Testdienst begrenzt. Für den späteren FH-Partnerlauf werden der IMC-Endpunkt, Dienstberechtigung und die Verarbeitung der Zuteilungen benötigt. [Lokalen Vertragstest starten](betrieb.md#tests-und-fehlerdiagnose)

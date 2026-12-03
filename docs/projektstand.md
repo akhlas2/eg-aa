@@ -1,0 +1,58 @@
+# Projektstand und nächste Schritte
+
+[Start](../README.md) · [Dashboard](dashboard.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md)
+
+**Prüfstand 03.12.2026.** Der eigene EG-AA-Dienst läuft lokal in WSL. Die formale FH-Abnahme ist offen.
+
+## Inhaltsverzeichnis
+
+- [Geprüfte Ergebnisse](#geprüfte-ergebnisse)
+- [Meilensteine](#meilensteine)
+- [FH-Bereitstellung](#fh-bereitstellung)
+- [Historische Nachweise](#historische-nachweise)
+
+## Geprüfte Ergebnisse
+
+| Bereich | Ergebnis |
+|---|---|
+| Eigene Anwendung | [Lokales Dashboard](http://127.0.0.1:8000/dashboard) mit Ist-Bilanz, Energieprofilen, Datenqualität und Kundenauswertung erreichbar. [Rundgang mit Screenshots](dashboard.md) |
+| Historie | PostgreSQL enthält **730 vollständige Tage** vom 02.12.2024 bis 01.12.2026. Am jüngsten gespeicherten Liefertag zeigte der Jahresfilter 365 von 365 vollständigen Tagen. |
+| OctoMesh-Datenqualität | **16 Zählpunkte, 36 Messreihen**. Vom 24. bis 26.10.2026 waren 36 von 36 Messreihen pro Tag vollständig. Damit ist der Zeitumstellungstag mit 100 Viertelstunden enthalten. |
+| Fachliche Referenzbilanz | Am **24.10.2026** betrugen der Verbrauch **1.438,391 kWh**, die Eigendeckung **816,124 kWh**, der Überschuss **146,002 kWh** und die Fehlmenge **622,267 kWh**. Die Ist-Nettoenergie ergibt **−476,265 kWh**. |
+| Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
+| Tests | **84 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Datenqualität, Dashboard-Zugriff, JWT/RBAC und die Partner-Clients. |
+
+Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Testdienst verwendet für seine Prognose reproduzierbare historische Daten, sodass die Beispielwerte übereinstimmen.
+
+## Meilensteine
+
+| Phase | Erreicht | Offen |
+|---|---|---|
+| M0 · Grundlagen | EG-Mandant, Übungscluster und FH-Teamnamespace identifiziert | Fachmodell und formale Nachweise vervollständigen |
+| M1 · Betrieb und Rollen | Lehrdienst bereitgestellt. Testbare JWT- und Rollenprüfung im eigenen Backend. | Eigener Fachbackend-Container im FH-Cluster, Browser-Anmeldung und Dienstzugänge |
+| M2 · Daten und Qualität | Tages- und Zeitraumprüfung, PostgreSQL-Historie und eigene geschützte AIT-Datenroute lokal geprüft | Gemeinsame Prüfung des Historienvertrags und der Dienstberechtigung, Zählpunktverwaltung und eigene Meldungen |
+| M3 · Prognose und Position | Verträge AIT v1.0 und IMC v0.3.1 lokal getestet. Prognose und Testposition im Dashboard. | Gemeinsamer Partnerlauf und Zugriff auf den tatsächlichen Testmarkt |
+| M4 · Abrechnung | Grundabrechnung mit Verbrauch, verteilter Erzeugung und Euro-Vorschau. Kundenverlauf über 30 Tage. | Historische Tarifgültigkeit, Zuteilungen und Trades, Marktanteile und Audit |
+| M5 · Gesamtbetrieb | Reproduzierbarer lokaler Start, automatisierte Tests und Dashboard-Rundgang | FH-Deployment, Dash0, Restore, gemeinsamer Ende-zu-Ende-Test und Abnahme |
+
+[Aufgaben der Energiegemeinschaft im Kursprojekt](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)
+
+## FH-Bereitstellung
+
+Der nächste Arbeitsschritt ist ein versioniertes **eigenes EG-AA-Deployment** für `cloud-lab / grp-eg-aa`. Der bestehende Lehrdienst dient weiter als technische Referenz.
+
+1. Mit INFRA die zugelassene Registry, Namenskonventionen, Ingress, Secret-Provisionierung und Speicheroptionen abgleichen.
+2. Einen reproduzierbaren Build und eigene, nicht geheime Manifeste für Deployment, Service und Ingress vorbereiten. PostgreSQL-Persistenz, Historienübernahme und Importer-Betrieb klären.
+3. Fachbackend mit dem vereinbarten Sicherheitskontext, Health/Readiness und Logs im Zielnamespace prüfen. Die Benutzer- und Dienstzugänge getrennt absichern.
+4. Mit INFRA die OIDC-Client-ID, Redirect-URIs, Issuer/JWKS, Audience, Rollen und die Zählpunktzuordnung verifizieren. Danach den Browser- und Benutzerzugriff im FH-Cluster testen.
+5. Für den gemeinsamen Partnerlauf AIT- und IMC-URLs sowie Dienstberechtigungen abstimmen. Den geschützten Historienabruf, die Prognose und die freigegebene Marktposition als zusammenhängenden Test ausführen.
+
+[Betriebsanleitung](betrieb.md#container-und-kubernetes) · [Verträge und Zugriffe](schnittstellen.md)
+
+## Historische Nachweise
+
+- **Kind-Übungen:** Zwei Replikate, Service-Verteilung, Selbstheilung, Worker-Ausfall, Ressourcenquota und Readiness mit ungültiger Konfiguration wurden lokal geprüft. Das absichtlich fehlerhafte Lehrimage lieferte am Wiener Herbst-Zeitumstellungstag 96 statt 100 Intervalle. Der Rollback stellte den korrekten Zustand wieder her.
+- **FH-Lehrdienst:** Deployment, PodSecurity-Anpassung, Service und Port-Forward wurden in `grp-eg-aa` nachgewiesen. Authentifizierte Tagessummen lieferten 200, die Abfrage ohne passenden Schlüssel 401. Nach der früheren DNS-/Ingress-Fehlersuche lieferte der HTTPS-GET auf `/healthz` HTTP/2 200. Der FH-Referenzdienst ist eine eigene Anwendung mit eigener Laufzeitkonfiguration.
+- **WSL-Netzwerk:** Der VPN-Zugriff funktionierte nach Umstellung auf Mirrored Networking. Ein anschließendes lokales kind-/TLS-Problem wurde durch einen Docker-Desktop-Neustart behoben. Bei einer Wiederholung zuerst prüfen, welche Verbindung tatsächlich ausfällt.
+
+Die ausführlichen Befehle und Prüfprotokolle sind im [technischen Journal in Git](https://github.com/akhlas2/eg-aa/blob/8e7c2cf9e9860562fb6265242fd91697e40e14fe/VSYS_Team_AA_Technische_Dokumentation.md) verfügbar. Der [frühere Dokumentationsstand](https://github.com/akhlas2/eg-aa/tree/8e7c2cf9e9860562fb6265242fd91697e40e14fe) enthält außerdem frühere Projektübersicht, Roadmap und Git-Anleitung.

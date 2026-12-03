@@ -1,6 +1,18 @@
 # EG-AA-Dashboard
 
+[Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
+
 Die Screenshots zeigen die lokale EG-AA-Anwendung mit Messdaten aus der Laborumgebung. Zählpunkt- und Kundenkennungen sind in den Bildern anonymisiert. Der Handelsablauf verwendet den lokalen Testmarkt.
+
+## Inhaltsverzeichnis
+
+- [Übersicht](#übersicht)
+- [Tagesbilanz](#tagesbilanz)
+- [Energieprofile](#energieprofile)
+- [Datenqualität](#datenqualität)
+- [Zählpunkte](#zählpunkte)
+- [Grundabrechnung](#grundabrechnung)
+- [Prognose und Handel](#prognose-und-handel)
 
 ## Übersicht
 
