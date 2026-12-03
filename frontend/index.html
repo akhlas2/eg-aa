@@ -6,30 +6,60 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EG-AA – Energiegemeinschaft</title>
   <style>
+    :root {
+      color-scheme: light;
+      --text: #201934;
+      --muted: #605873;
+      --border: #e6e1ef;
+      --accent: #6241b6;
+      --bedarf: #704dc6;
+      --angebot: #147c65;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f3f6fa;
-      color: #203047;
+      font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+      background: #f6f5fa;
+      color: var(--text);
     }
-    header {
-      background: #152b45;
-      color: white;
-      padding: 24px 6%;
+    .kopf { background: white; border-bottom: 1px solid var(--border); }
+    .kopf-inhalt, main {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding-inline: clamp(16px, 4vw, 40px);
     }
-    header h1 { margin: 0; font-size: 28px; }
-    header p { color: #c7d5e5; margin-bottom: 0; }
-    main {
-      max-width: 1200px;
-      margin: 32px auto;
-      padding: 0 20px;
+    .marke {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-block: 18px 12px;
     }
+    .marke-symbol {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #4a2d8d;
+    }
+    .marke-symbol::before {
+      content: "";
+      width: 17px;
+      height: 22px;
+      background: white;
+      clip-path: polygon(57% 0, 0 56%, 39% 56%, 28% 100%, 100% 37%, 58% 37%, 70% 0);
+    }
+    .marke strong { display: block; font-size: 18px; line-height: 1.15; }
+    .marke small { display: block; color: var(--muted); font-size: 12px; }
+    main { padding-block: clamp(24px, 4vw, 40px) 20px; }
+    h1, h2, h3 { line-height: 1.2; margin-top: 0; }
+    h1 { font-size: clamp(31px, 4vw, 43px); letter-spacing: -.045em; margin-bottom: 6px; }
+    h2 { font-size: 22px; letter-spacing: -.02em; }
     .bereich, .karte {
       background: white;
-      border-radius: 12px;
-      padding: 24px;
-      box-shadow: 0 3px 12px rgba(0,0,0,.05);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: clamp(15px, 2.4vw, 23px);
     }
     .bereich { margin-bottom: 24px; }
     .steuerung {
@@ -43,19 +73,27 @@
       font-weight: bold;
       margin-bottom: 8px;
     }
-    input, button {
-      padding: 11px 14px;
-      border-radius: 8px;
-      font-size: 15px;
+    input, select, button {
+      padding: 9px 13px;
+      border-radius: 9px;
+      font: inherit;
     }
-    input { border: 1px solid #b8c5d5; }
+    input, select { border: 1px solid #c9c0d8; background: white; color: var(--text); }
+    .datumsfeld { display: flex; position: relative; align-items: stretch; width: fit-content; }
+    .datumsfeld input[type="text"] { width: 9.5em; padding-right: 36px; }
+    .datumsfeld input[type="date"] { position: absolute; inset: auto 0 0; width: 100%; opacity: 0; pointer-events: none; }
+    .kalender { position: absolute; inset: 3px 3px 3px auto; width: 32px; padding: 0; color: #4a2d8d; background: #f1ebfa; }
+    .kalender::before { content: ""; display: block; width: 12px; height: 11px; margin: auto; border: 1.5px solid currentColor; border-top-width: 4px; border-radius: 2px; }
+    .bereich-unterteilung { margin-top: 20px; }
     button {
-      border: none;
+      border: 1px solid transparent;
       color: white;
-      background: #1768a6;
+      background: var(--accent);
       cursor: pointer;
     }
+    button:hover { filter: brightness(.94); }
     button:disabled { opacity: .6; cursor: wait; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .karten {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -63,7 +101,7 @@
       margin-bottom: 24px;
     }
     .karte h3 {
-      color: #63738b;
+      color: var(--muted);
       font-size: 15px;
       margin: 0;
     }
@@ -77,34 +115,209 @@
     .rot { color: #b42318; }
     .statuszeile { margin: 15px 0 0; }
     .fehler { color: #b42318; }
-    .hinweis { color: #63738b; font-size: 14px; }
+    .hinweis { color: var(--muted); font-size: 14px; }
     .dashboard-tabs {
       display: flex;
-      gap: 8px;
+      gap: 2px 16px;
       flex-wrap: wrap;
-      background: #e3ebf4;
-      border-radius: 12px;
-      padding: 6px;
-      margin-bottom: 20px;
+      padding-top: 2px;
     }
     .dashboard-tabs button {
       background: transparent;
-      color: #203047;
-      font-weight: bold;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 14px;
+      border-radius: 0;
+      border-bottom: 3px solid transparent;
+      padding: 10px 5px;
     }
     .dashboard-tabs button[aria-selected="true"] {
-      background: #152b45;
-      color: white;
+      color: #4a2d8d;
+      border-bottom-color: var(--accent);
     }
-    .dashboard-tabs button:focus-visible { outline: 2px solid #1768a6; outline-offset: 2px; }
-    .importstatus {
+    #datumsleiste:empty { display: none; }
+    .seitenkopf, .diagramm-kopf {
       display: flex;
-      align-items: center;
+      align-items: start;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px 16px;
     }
-    .importstatus p { margin: 6px 0 0; }
+    .seitenkopf { margin-bottom: 22px; }
+    .seitenkopf p, .diagramm-kopf p { margin: 0; }
+    .sekundaer {
+      background: white;
+      border-color: #d7cde6;
+      color: #4a2d8d;
+      font-weight: 600;
+    }
+    .kennzahlen {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 0 0 16px;
+    }
+    .kennzahl {
+      min-width: 0;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: white;
+    }
+    .kennzahl:first-child { background: #eee8fb; border-color: #e2d6f7; }
+    .kennzahl dt { margin-bottom: 6px; font-size: 13px; font-weight: 650; color: var(--muted); }
+    .kennzahl dd { margin: 0; }
+    .kennzahl-wert { display: block; font-size: clamp(22px, 3vw, 32px); line-height: 1.2; font-weight: 750; letter-spacing: -.045em; }
+    .kennzahl .hinweis { margin-top: 5px; font-size: 13px; }
+    .bilanzraster {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(205px, 235px);
+      gap: 16px;
+      align-items: start;
+    }
+    .bilanzkarte h2 { margin-bottom: 3px; }
+    .zeitraum {
+      min-height: 21px;
+      color: var(--muted);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .diagramm-legende {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px 15px;
+      padding: 0;
+      margin: 16px 0 8px;
+      list-style: none;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .diagramm-legende li { display: inline-flex; align-items: center; gap: 6px; }
+    .legendenpunkt { width: 10px; height: 10px; border-radius: 3px; background: var(--bedarf); }
+    .legendenpunkt.angebot { background: var(--angebot); }
+    .legendenpunkt.luecke {
+      border: 1px dashed #80758e;
+      background: #ede8f3;
+    }
+    .diagramm-rahmen {
+      min-width: 0;
+      min-height: 180px;
+      position: relative;
+    }
+    .bilanzdiagramm { display: block; width: 100%; }
+    .bilanzdiagramm[hidden] { display: none; }
+    .bilanzdiagramm text { fill: var(--muted); font-family: inherit; font-size: 11px; }
+    .bilanzdiagramm .gitter { stroke: #e9e3f0; }
+    .bilanzdiagramm .null { stroke: #90849f; stroke-width: 1.3; }
+    .bilanzdiagramm .angebot { fill: var(--angebot); }
+    .bilanzdiagramm .bedarf { fill: var(--bedarf); }
+    .bilanzdiagramm .ausgeglichen { fill: #64596f; }
+    .bilanzdiagramm .datenluecke { fill: #ede8f3; stroke: #b6a9c5; stroke-dasharray: 2 3; }
+    .analyse-filter { margin-bottom: 17px; }
+    .analyse-ergebnis { margin-top: 20px; }
+    .untermenue {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding: 5px;
+      width: fit-content;
+      max-width: 100%;
+      background: #eee9f6;
+      border-radius: 12px;
+      margin: 0 0 18px;
+    }
+    .untermenue button {
+      color: #4a2d8d;
+      background: transparent;
+      padding: 7px 12px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .untermenue button[aria-pressed="true"] { background: white; border-color: #dfd6ed; box-shadow: 0 1px 3px #24163812; }
+    .uebersicht-tag { margin-bottom: 24px; }
+    .uebersicht-tag h2 { margin-bottom: 12px; }
+    .uebersicht-tag .bereich { border: 0; padding: 0; margin-bottom: 12px; }
+    .uebersicht-tag .kennzahlen { margin-bottom: 0; }
+    .uebersicht-tag .kennzahl { background: #faf8fd; padding: 14px; }
+    .uebersicht-tag .kennzahl-wert { font-size: clamp(20px, 2.5vw, 27px); }
+    .uebersicht-historie-kopf { margin-top: 26px; }
+    .kennzahlen-monat { margin-top: 18px; margin-bottom: 0; }
+    .kundenprofil { margin-top: 22px; background: #faf8fd; }
+    .kundenprofil .abrechnung th { white-space: normal; }
+    .bilanzdiagramm .kundenlinie { fill: none; stroke-width: 2; stroke-linejoin: round; }
+    .bilanzdiagramm .linie-verbrauch { stroke: #704dc6; }
+    .bilanzdiagramm .linie-erzeugung { stroke: #ac4d24; stroke-dasharray: 6 3; }
+    .prognose-schritte { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .prognose-schritte li { background: #faf8fd; border: 1px solid var(--border); border-radius: 13px; padding: 16px; }
+    .prognose-schritte li[data-aktiv="true"] { border-color: #b6a2dc; background: #f1eafb; }
+    .prognose-schritte h3 { margin-bottom: 8px; }
+    .prognose-schritte p { margin: 8px 0 0; }
+    .prognose-schritte p + button { margin-top: 12px; }
+    .prognose-daten { margin-top: 16px; }
+    .kundenwahl[aria-expanded="true"] { background: #482d91; }
+    .analyse-summe { padding: 8px 12px; border-radius: 9px; background: #eee8fb; color: #442581; }
+    .diagramm-legende .verbrauch, .bilanzdiagramm .verbrauch { background: #704dc6; fill: #704dc6; }
+    .diagramm-legende .erzeugung, .bilanzdiagramm .erzeugung { background: #d3782d; fill: #d3782d; }
+    .diagramm-legende .eigendeckung, .bilanzdiagramm .eigendeckung { background: #147c65; fill: #147c65; }
+    .diagramm-legende .ueberschuss, .bilanzdiagramm .ueberschuss { background: #ac4d24; fill: #ac4d24; }
+    .bilanzdiagramm .quotenlinie { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+    .bilanzdiagramm .linie-eigendeckung { stroke: #147c65; }
+    .bilanzdiagramm .linie-ueberschuss { stroke: #ac4d24; stroke-dasharray: 7 4; }
+    .diagramm-status {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      text-align: center;
+      color: var(--muted);
+      background: #faf8fd;
+      border: 1px dashed #ddd4eb;
+      border-radius: 10px;
+    }
+    .diagramm-status[hidden] { display: none; }
+    .werte-details { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+    summary { cursor: pointer; font-weight: 650; }
+    .werte-details summary { color: #4a2d8d; font-size: 14px; }
+    .tagesstatistik { margin: 10px 0 0; }
+    .tagesstatistik div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-block: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tagesstatistik dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tag-bilanzraster {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(235px, .75fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .tag-bilanzraster .bereich { margin: 0; }
+    .saldo-karte { background: #eee8fb; border-color: #e2d6f7; }
+    .saldo-karte .kennzahl-wert { font-size: clamp(26px, 4vw, 42px); }
+    .saldo-karte p { margin: 8px 0 0; }
+    .netto-tageswerte { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 20px 0 0; }
+    .netto-tageswerte dt, .verbrauchsaufteilung dt { color: var(--muted); font-size: 13px; }
+    .netto-tageswerte dd, .verbrauchsaufteilung dd { margin: 3px 0 0; font-weight: 650; }
+    .verbrauchsbalken { display: flex; height: 14px; gap: 3px; border-radius: 6px; overflow: hidden; background: #f0ecf5; margin: 15px 0; }
+    .verbrauchsbalken span { flex-basis: 0; }
+    .verbrauchsbalken .deckung { background: var(--angebot); }
+    .verbrauchsbalken .fehlmenge { background: var(--bedarf); }
+    .verbrauchsaufteilung { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 0; }
+    .verbrauchsaufteilung dt { display: flex; gap: 6px; align-items: center; }
+    .qualitaetswerte { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .kontrollfeld { display: inline-flex; gap: 9px; align-items: center; margin: 0; font-size: 14px; }
+    .kontrollfeld input { width: 17px; height: 17px; accent-color: var(--accent); }
+    .stammdatentabelle th, .stammdatentabelle td { text-align: left; vertical-align: top; }
+    .stammdatentabelle td { overflow-wrap: anywhere; }
+    .statusmarke { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 13px; font-weight: 650; }
+    .statusmarke.vollstaendig { background: #e4f4eb; color: #15583d; }
+    .statusmarke.unvollstaendig { background: #fdf2d9; color: #754005; }
+    .statusmarke.fehler { background: #fae7e5; color: #922f26; }
+    .messreihen-details { margin-top: 6px; max-width: 34ch; font-size: 13px; }
+    .messreihen-details p { margin-bottom: 0; }
     .tabellenbereich { overflow-x: auto; }
     .abrechnung { width: 100%; border-collapse: collapse; }
     .abrechnung th, .abrechnung td {
@@ -112,38 +325,7 @@
       text-align: right;
       border-bottom: 1px solid #dfe6ee;
     }
-    .abrechnung th:first-child { text-align: left; }
-    .netto-achse {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      min-width: 90px;
-      height: 12px;
-      background: linear-gradient(90deg, transparent calc(50% - .5px), #708198 50%, transparent calc(50% + .5px));
-    }
-    .netto-balken { border-radius: 2px; }
-    .netto-bedarf { grid-column: 1; justify-self: end; background: #1768a6; }
-    .netto-angebot { grid-column: 2; background: #bd530c; }
-    .monatswerte {
-      display: grid;
-      gap: 5px;
-      min-width: 140px;
-    }
-    .monatswert {
-      position: relative;
-      isolation: isolate;
-      padding: 3px 6px;
-      text-align: left;
-      white-space: nowrap;
-    }
-    .monatswert span {
-      position: absolute;
-      inset: 0 auto 0 0;
-      z-index: -1;
-      border-radius: 4px;
-    }
-    .monat-verbrauch { background: #c8dff8; }
-    .monat-erzeugung { background: #ffe0bb; }
-    .monat-eigendeckung { background: #bde8d4; }
+    .abrechnung :is(th, td):first-child { text-align: left; }
     footer {
       text-align: center;
       color: #758397;
@@ -151,146 +333,357 @@
     }
     @media (max-width: 800px) {
       .karten { grid-template-columns: repeat(2, 1fr); }
+      .bilanzraster { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      .tag-bilanzraster { grid-template-columns: minmax(0, 1fr); }
+      .prognose-schritte { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 520px) {
       .karten { grid-template-columns: 1fr; }
+      .qualitaetswerte { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .stammdatentabelle { min-width: 510px; }
+      .kennzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .kennzahl { padding: 12px; }
+      .kennzahl:first-child { grid-column: 1 / -1; }
+      .qualitaetswerte .kennzahl:first-child { grid-column: auto; }
+      .dashboard-tabs { column-gap: 9px; }
+      .dashboard-tabs button { font-size: 13px; padding: 8px 4px; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>⚡ Eg-AA</h1>
-    <p>Energiegemeinschaft – Monitoring Dashboard</p>
+  <header class="kopf">
+    <div class="kopf-inhalt">
+      <div class="marke">
+        <span class="marke-symbol" aria-hidden="true"></span>
+        <div><strong>EG-AA</strong><small>Energiemonitor</small></div>
+      </div>
+      <nav aria-label="Dashboard">
+        <div class="dashboard-tabs" role="tablist" aria-label="Dashboard-Ansichten">
+          <button id="tab-uebersicht" type="button" role="tab" aria-selected="true" aria-controls="ansicht-uebersicht">Übersicht</button>
+          <button id="tab-tagesbilanz" type="button" role="tab" aria-selected="false" aria-controls="ansicht-tagesbilanz" tabindex="-1">Tagesbilanz</button>
+          <button id="tab-monatsprofil" type="button" role="tab" aria-selected="false" aria-controls="ansicht-monatsprofil" tabindex="-1">Energieprofile</button>
+          <button id="tab-datenqualitaet" type="button" role="tab" aria-selected="false" aria-controls="ansicht-datenqualitaet" tabindex="-1">Datenqualität</button>
+          <button id="tab-zaehlpunkte" type="button" role="tab" aria-selected="false" aria-controls="ansicht-zaehlpunkte" tabindex="-1">Zählpunkte</button>
+          <button id="tab-abrechnung" type="button" role="tab" aria-selected="false" aria-controls="ansicht-abrechnung" tabindex="-1">Grundabrechnung</button>
+          <button id="tab-prognose" type="button" role="tab" aria-selected="false" aria-controls="ansicht-prognose" tabindex="-1">Prognose und Handel</button>
+        </div>
+      </nav>
+    </div>
   </header>
 
   <main>
-    <div class="dashboard-tabs" role="tablist" aria-label="Dashboard-Ansichten">
-      <button id="tab-uebersicht" type="button" role="tab" aria-selected="true" aria-controls="ansicht-uebersicht">Übersicht</button>
-      <button id="tab-nettoverlauf" type="button" role="tab" aria-selected="false" aria-controls="ansicht-nettoverlauf" tabindex="-1">Nettoverlauf</button>
-      <button id="tab-monatsprofil" type="button" role="tab" aria-selected="false" aria-controls="ansicht-monatsprofil" tabindex="-1">Monatsübersicht</button>
-      <button id="tab-abrechnung" type="button" role="tab" aria-selected="false" aria-controls="ansicht-abrechnung" tabindex="-1">Grundabrechnung</button>
-      <button id="tab-prognose" type="button" role="tab" aria-selected="false" aria-controls="ansicht-prognose" tabindex="-1">Prognose und Handel</button>
-    </div>
+    <div class="bereich" id="datumsleiste"></div>
 
-    <section class="bereich">
-      <div class="steuerung">
-        <div>
-          <label for="datum">Liefertag auswählen</label>
-          <input type="date" id="datum" value="2026-10-23">
+    <section id="ansicht-monatsprofil" role="tabpanel" aria-labelledby="tab-monatsprofil" hidden>
+      <header class="seitenkopf">
+        <div><h1>Energieprofile</h1><p class="hinweis">Monatswerte aus vollständigen Datentagen bis zum gewählten Liefertag</p></div>
+      </header>
+      <div class="untermenue" id="energieprofile-menue" role="group" aria-label="Zeitraum der Energieprofile">
+        <button type="button" data-zeitraum="30" aria-pressed="false">30 Tage</button>
+        <button type="button" data-zeitraum="90" aria-pressed="false">90 Tage</button>
+        <button type="button" data-zeitraum="365" aria-pressed="false">365 Tage</button>
+        <button type="button" data-zeitraum="alle" aria-pressed="true">Alle Daten</button>
+      </div>
+      <div class="bereich">
+        <div class="steuerung">
+          <div><label for="monatsprofil-bis">Bis Liefertag</label><input id="monatsprofil-bis" type="date"></div>
+          <button id="monatsprofil-laden" class="sekundaer" type="button">Aktualisieren</button>
         </div>
+        <p id="monatsprofil-status" class="zeitraum statuszeile" role="status"></p>
       </div>
-    </section>
-
-    <section class="bereich" id="ansicht-nettoverlauf" role="tabpanel" aria-labelledby="tab-nettoverlauf" hidden>
-      <h2 id="nettoverlauf-titel">30-Tage-Nettoverlauf der EG</h2>
-      <p class="hinweis">Gespeicherte Tagessummen aus PostgreSQL bis zum gewählten Liefertag.</p>
-      <button id="nettoverlauf-laden" type="button">Nettoverlauf laden</button>
-      <p id="nettoverlauf-status" class="statuszeile" role="status"></p>
-      <div id="nettoverlauf-tabelle" class="tabellenbereich" hidden>
-        <table class="abrechnung" aria-labelledby="nettoverlauf-titel">
-          <thead>
-            <tr>
-              <th scope="col">Liefertag</th>
-              <th scope="col">Nettoenergie</th>
-              <th scope="col">Bedarf ← 0 → Angebot</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody id="nettoverlauf-zeilen"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="bereich" id="ansicht-monatsprofil" role="tabpanel" aria-labelledby="tab-monatsprofil" hidden>
-      <h2>Energieprofile je Monat</h2>
-      <p class="hinweis">Importierte Monate im letzten Jahr bis zum gewählten Liefertag. Die Kennzahlen verwenden die vollständigen Datentage je Monat.</p>
-      <button id="monatsprofil-laden" type="button">Monatsübersicht laden</button>
-      <p id="monatsprofil-status" class="statuszeile" role="status"></p>
-      <div id="monatsprofil-tabelle" class="tabellenbereich" hidden>
-        <table class="abrechnung" aria-label="Monatliche Energieprofile und Kennzahlen">
-          <thead>
-            <tr>
-              <th scope="col">Monat</th>
-              <th scope="col">Energieprofil</th>
-              <th scope="col">Deckungsgrad</th>
-              <th scope="col">Überschussquote</th>
-              <th scope="col">Vollständige Tage</th>
-            </tr>
-          </thead>
-          <tbody id="monatsprofil-zeilen"></tbody>
-        </table>
+      <div id="monatsprofil-ergebnis" hidden>
+        <section class="bereich bilanzkarte" aria-labelledby="monatsenergie-titel">
+          <div class="diagramm-kopf">
+            <div><h2 id="monatsenergie-titel">Energie je Monat</h2><p class="hinweis">MWh pro Monat</p></div>
+          </div>
+          <ul class="diagramm-legende" aria-label="Legende">
+            <li><span class="legendenpunkt verbrauch" aria-hidden="true"></span>Verbrauch (G.01)</li>
+            <li><span class="legendenpunkt erzeugung" aria-hidden="true"></span>Erzeugung (G.01)</li>
+            <li><span class="legendenpunkt eigendeckung" aria-hidden="true"></span>EG-Deckung (G.03)</li>
+          </ul>
+          <div id="monatsenergie-rahmen" class="diagramm-rahmen">
+            <svg id="monatsenergie-diagramm" class="bilanzdiagramm" role="img" aria-labelledby="monatsenergie-titel"></svg>
+          </div>
+          <p class="hinweis">* Teilmonat. Die Anzahl vollständiger Tage steht in der Tabelle. Gestrichelte Spalten zeigen Monate ohne vollständige Daten.</p>
+        </section>
+        <section class="bereich bilanzkarte" aria-labelledby="monatsquoten-titel">
+          <h2 id="monatsquoten-titel">Deckung und Überschuss</h2>
+          <ul class="diagramm-legende" aria-label="Legende">
+            <li><span class="legendenpunkt eigendeckung" aria-hidden="true"></span>Deckungsgrad</li>
+            <li><span class="legendenpunkt ueberschuss" aria-hidden="true"></span>Überschussquote</li>
+          </ul>
+          <div id="monatsquoten-rahmen" class="diagramm-rahmen">
+            <svg id="monatsquoten-diagramm" class="bilanzdiagramm" role="img" aria-labelledby="monatsquoten-titel"></svg>
+          </div>
+          <dl class="kennzahlen kennzahlen-monat" aria-label="Kennzahlen für den gewählten Zeitraum">
+            <div class="kennzahl"><dt>Deckungsgrad im Zeitraum</dt><dd class="kennzahl-wert" id="monatsprofil-deckung">–</dd></div>
+            <div class="kennzahl"><dt>Überschussquote im Zeitraum</dt><dd class="kennzahl-wert" id="monatsprofil-ueberschuss">–</dd></div>
+            <div class="kennzahl"><dt>Vollständige Tage</dt><dd class="kennzahl-wert" id="monatsprofil-vollstaendig">–</dd></div>
+          </dl>
+          <p class="hinweis">Deckungsgrad = EG-Deckung (G.03) ÷ gemessener Verbrauch (G.01). Überschussquote = Überschuss (P.01T) ÷ eingebrachte Erzeugung (G.01T). <a href="https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/03-energiegemeinschaft-fachlich.md">Register im Kursprojekt</a></p>
+          <details class="werte-details">
+            <summary>Monatswerte als Tabelle</summary>
+            <div class="tabellenbereich">
+              <table class="abrechnung" aria-label="Energieprofile und Kennzahlen pro Monat">
+                <thead>
+                  <tr><th scope="col">Monat</th><th scope="col">Verbrauch</th><th scope="col">Erzeugung</th><th scope="col">EG-Deckung</th><th scope="col">Deckungsgrad</th><th scope="col">Überschussquote</th><th scope="col">Vollständige Tage</th></tr>
+                </thead>
+                <tbody id="monatsprofil-zeilen"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
       </div>
     </section>
 
     <section id="ansicht-uebersicht" role="tabpanel" aria-labelledby="tab-uebersicht">
-    <div class="bereich importstatus">
-      <div>
-        <strong>Letzter erfolgreicher PostgreSQL-Import</strong>
-        <p id="importstatus-meldung" class="hinweis" role="status">Importstatus wird geladen …</p>
-        <p id="importstatus-automatik" class="hinweis" hidden></p>
+      <header class="seitenkopf">
+        <div>
+          <h1>Übersicht</h1>
+          <p class="hinweis">Historische Energiedaten der Energiegemeinschaft EG-AA</p>
+        </div>
+        <button id="importstatus-laden" class="sekundaer" type="button">Übersicht aktualisieren</button>
+      </header>
+      <section class="bereich uebersicht-tag" aria-labelledby="uebersicht-tag-titel">
+        <h2 id="uebersicht-tag-titel">Gewählter Liefertag</h2>
+        <div id="platz-uebersicht"></div>
+        <dl class="kennzahlen" id="uebersicht-tag-ergebnis" hidden>
+          <div class="kennzahl"><dt>Nettoenergie am Liefertag</dt><dd class="kennzahl-wert" id="uebersicht-tag-netto">–</dd><dd class="hinweis" id="uebersicht-tag-position"></dd></div>
+          <div class="kennzahl"><dt>Zählpunkte mit Messreihen</dt><dd class="kennzahl-wert" id="uebersicht-tag-zaehlpunkte">–</dd></div>
+          <div class="kennzahl"><dt>Vollständige Messreihen</dt><dd class="kennzahl-wert" id="uebersicht-tag-messreihen">–</dd><dd class="hinweis" id="uebersicht-tag-qualitaet"></dd></div>
+        </dl>
+      </section>
+      <h2 class="uebersicht-historie-kopf">Letzte 30 Tage mit gespeicherten Daten</h2>
+      <dl class="kennzahlen">
+        <div class="kennzahl">
+          <dt>Nettoenergie · 30 Tage</dt>
+          <dd class="kennzahl-wert" id="uebersicht-netto">–</dd>
+          <dd class="hinweis" id="uebersicht-deckung">Vollständige Tage werden gezählt.</dd>
+        </div>
+        <div class="kennzahl">
+          <dt>Datenstand</dt>
+          <dd class="kennzahl-wert" id="uebersicht-datenstand">–</dd>
+          <dd class="hinweis" id="uebersicht-datenbank">Letzter importierter Liefertag</dd>
+        </div>
+        <div class="kennzahl">
+          <dt>Letzter erfolgreicher Import</dt>
+          <dd class="kennzahl-wert" id="importstatus-zeit">–</dd>
+          <dd class="hinweis" id="importstatus-meldung" role="status">Importstatus wird geladen …</dd>
+        </div>
+      </dl>
+      <div class="bilanzraster">
+        <section class="bereich bilanzkarte" aria-labelledby="bilanzdiagramm-titel">
+          <div class="diagramm-kopf">
+            <div>
+              <h2 id="bilanzdiagramm-titel">Nettoenergie pro Tag</h2>
+              <p class="zeitraum" id="bilanzdiagramm-zeitraum"></p>
+            </div>
+            <span class="hinweis">kWh pro Tag</span>
+          </div>
+          <ul class="diagramm-legende" aria-label="Legende">
+            <li><span class="legendenpunkt angebot" aria-hidden="true"></span>Angebot</li>
+            <li><span class="legendenpunkt" aria-hidden="true"></span>Bedarf</li>
+            <li><span class="legendenpunkt luecke" aria-hidden="true"></span>Datenlücke</li>
+          </ul>
+          <div class="diagramm-rahmen" id="bilanzdiagramm-rahmen">
+            <svg id="bilanzdiagramm" class="bilanzdiagramm" role="img"
+                 aria-labelledby="bilanzdiagramm-titel bilanzdiagramm-zeitraum" hidden></svg>
+            <div class="diagramm-status" id="bilanzdiagramm-status" role="status">Tagessummen werden geladen …</div>
+          </div>
+          <details class="werte-details" id="uebersicht-tabelle" hidden>
+            <summary>Tageswerte als Tabelle</summary>
+            <div class="tabellenbereich">
+              <table class="abrechnung" aria-label="Nettoenergie und Datenstatus der letzten 30 Tage">
+                <thead>
+                  <tr><th scope="col">Liefertag</th><th scope="col">Nettoenergie</th><th scope="col">Status</th></tr>
+                </thead>
+                <tbody id="uebersicht-zeilen"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+        <aside class="bereich bilanzkarte" aria-labelledby="bilanzstatistik-titel">
+          <h2 id="bilanzstatistik-titel">Bilanz der 30 Tage</h2>
+          <dl class="tagesstatistik">
+            <div><dt>Mit Angebot</dt><dd id="uebersicht-angebot">–</dd></div>
+            <div><dt>Mit Bedarf</dt><dd id="uebersicht-bedarf">–</dd></div>
+            <div><dt>Ausgeglichen</dt><dd id="uebersicht-ausgeglichen">–</dd></div>
+            <div><dt>Mit Datenlücke</dt><dd id="uebersicht-luecken">–</dd></div>
+          </dl>
+            <p class="hinweis">Nettoenergie = Überschuss (P.01T) minus ungedeckter Verbrauch.</p>
+          <details class="werte-details" id="importstatus-details" hidden>
+            <summary>Importdetails</summary>
+            <p class="hinweis" id="importstatus-messwerte"></p>
+            <p class="hinweis" id="importstatus-automatik"></p>
+          </details>
+        </aside>
       </div>
-      <button id="importstatus-laden" type="button">Importstatus aktualisieren</button>
-    </div>
-    <div class="bereich">
-      <button id="laden" type="button">Daten laden</button>
-      <p class="statuszeile" id="meldung" role="status" aria-live="polite">Daten werden geladen …</p>
-    </div>
-    <h2>Tagesbilanz</h2>
-    <section class="karten">
-      <div class="karte">
-        <h3>Gesamtverbrauch</h3>
-        <div class="zahl" id="verbrauch">–</div>
+    </section>
+    <section id="ansicht-tagesbilanz" role="tabpanel" aria-labelledby="tab-tagesbilanz" hidden>
+      <header class="seitenkopf">
+        <div><h1>Tagesbilanz</h1><p class="hinweis">Bilanz eines Liefertags oder Verlauf über mehrere Tage</p></div>
+      </header>
+      <div class="untermenue" id="tagesbilanz-menue" role="group" aria-label="Ansicht der Tagesbilanz">
+        <button type="button" data-zeitraum="tag" aria-pressed="true" aria-controls="tagesbilanz-einzeltag">Einzelner Tag</button>
+        <button type="button" data-zeitraum="30" aria-pressed="false" aria-controls="ansicht-nettoverlauf">30 Tage</button>
+        <button type="button" data-zeitraum="90" aria-pressed="false" aria-controls="ansicht-nettoverlauf">90 Tage</button>
+        <button type="button" data-zeitraum="365" aria-pressed="false" aria-controls="ansicht-nettoverlauf">365 Tage</button>
+        <button type="button" data-zeitraum="alle" aria-pressed="false" aria-controls="ansicht-nettoverlauf">Alle Daten</button>
       </div>
-      <div class="karte">
-        <h3>Eigendeckung</h3>
-        <div class="zahl" id="eigendeckung">–</div>
+      <div id="tagesbilanz-einzeltag">
+        <div id="platz-tagesbilanz">
+          <form class="bereich" id="tagesansichten-steuerung">
+            <div class="steuerung">
+              <div><label for="tagesdatum">Liefertag auswählen</label><input id="tagesdatum" type="date" required></div>
+              <button type="submit" id="tagesansichten-laden">Daten laden</button>
+            </div>
+            <p class="zeitraum statuszeile" id="tagesansichten-status" role="status"></p>
+          </form>
+        </div>
+        <div class="bereich" id="tagesbilanz-fehlt" hidden>
+          <h2>Keine Tagesbilanz verfügbar</h2>
+          <p id="tagesbilanz-fehler" class="hinweis"></p>
+          <button id="tagesbilanz-qualitaet" class="sekundaer" type="button">Datenqualität prüfen</button>
+        </div>
+        <div id="tagesbilanz-ergebnis" hidden>
+          <div class="tag-bilanzraster">
+            <section class="bereich saldo-karte" aria-labelledby="tag-netto-titel">
+              <h2 id="tag-netto-titel">Nettoenergie</h2>
+              <strong class="kennzahl-wert" id="netto">–</strong>
+              <p id="position" class="hinweis"></p>
+              <dl class="netto-tageswerte">
+                <div><dt>Überschuss (P.01T)</dt><dd id="ueberschuss">–</dd></div>
+                <div><dt>Ungedeckter Verbrauch</dt><dd id="fehlmenge">–</dd></div>
+              </dl>
+              <p class="hinweis">Nettoenergie = Überschuss minus ungedeckter Verbrauch.</p>
+            </section>
+            <section class="bereich" aria-labelledby="tag-verbrauch-titel">
+              <h2 id="tag-verbrauch-titel">Gesamtverbrauch</h2>
+              <strong class="kennzahl-wert" id="verbrauch">–</strong>
+              <div class="verbrauchsbalken" aria-hidden="true">
+                <span class="deckung" id="verbrauch-balken-deckung"></span>
+                <span class="fehlmenge" id="verbrauch-balken-rest"></span>
+              </div>
+              <dl class="verbrauchsaufteilung">
+                <div><dt><span class="legendenpunkt angebot" aria-hidden="true"></span>Durch EG gedeckt</dt><dd id="eigendeckung">–</dd></div>
+                <div><dt><span class="legendenpunkt" aria-hidden="true"></span>Ungedeckt</dt><dd id="verbrauch-rest">–</dd></div>
+              </dl>
+            <p class="hinweis">G.01 misst den Verbrauch. G.03 ist der durch die EG gedeckte Anteil.</p>
+            </section>
+          </div>
+        </div>
       </div>
-      <div class="karte">
-        <h3>Überschuss</h3>
-        <div class="zahl" id="ueberschuss">–</div>
-      </div>
-      <div class="karte">
-        <h3>Fehlmenge</h3>
-        <div class="zahl" id="fehlmenge">–</div>
-      </div>
-      <div class="karte">
-        <h3>Netto-Position</h3>
-        <div class="zahl" id="netto">–</div>
-      </div>
-      <div class="karte">
-        <h3>Positionstyp</h3>
-        <div class="zahl" id="position">–</div>
+      <div id="ansicht-nettoverlauf" hidden>
+      <section class="bereich bilanzkarte" aria-labelledby="nettoverlauf-titel">
+        <div class="steuerung analyse-filter">
+          <div><label for="nettoverlauf-bis">Bis Liefertag</label><input id="nettoverlauf-bis" type="date"></div>
+          <button id="nettoverlauf-laden" class="sekundaer" type="button">Aktualisieren</button>
+        </div>
+        <p id="nettoverlauf-status" class="zeitraum" role="status"></p>
+        <div id="nettoverlauf-ergebnis" class="analyse-ergebnis" hidden>
+          <div class="diagramm-kopf">
+            <div><h2 id="nettoverlauf-titel">Nettoenergie pro Tag</h2><p class="hinweis">kWh pro Tag</p></div>
+            <strong id="nettoverlauf-summe" class="analyse-summe"></strong>
+          </div>
+          <ul class="diagramm-legende" aria-label="Legende">
+            <li><span class="legendenpunkt angebot" aria-hidden="true"></span>Angebot</li>
+            <li><span class="legendenpunkt" aria-hidden="true"></span>Bedarf</li>
+            <li><span class="legendenpunkt luecke" aria-hidden="true"></span>Datenlücke</li>
+          </ul>
+          <div id="nettoverlauf-rahmen" class="diagramm-rahmen">
+            <svg id="nettoverlauf-diagramm" class="bilanzdiagramm" role="img"
+                 aria-labelledby="nettoverlauf-titel nettoverlauf-status"></svg>
+          </div>
+          <details class="werte-details">
+            <summary>Tageswerte als Tabelle</summary>
+            <div class="tabellenbereich">
+              <table class="abrechnung" aria-label="Tagesbilanz im gewählten Zeitraum">
+                <thead><tr><th scope="col">Liefertag</th><th scope="col">Nettoenergie</th><th scope="col">Status</th></tr></thead>
+                <tbody id="nettoverlauf-zeilen"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
       </div>
     </section>
 
-    <h2>Datenqualität</h2>
-    <section class="karten">
-      <div class="karte">
-        <h3>Zählpunkte</h3>
-        <div class="zahl" id="zaehlpunkte">–</div>
+    <section id="ansicht-datenqualitaet" role="tabpanel" aria-labelledby="tab-datenqualitaet" hidden>
+      <header class="seitenkopf">
+        <div><h1>Datenqualität</h1><p class="hinweis">Vollständigkeit der Viertelstundenwerte je Messreihe</p></div>
+      </header>
+      <div id="platz-datenqualitaet"></div>
+      <div id="datenqualitaet-ergebnis" hidden>
+        <dl class="kennzahlen qualitaetswerte">
+          <div class="kennzahl"><dt>Messreihen</dt><dd id="anker" class="kennzahl-wert">–</dd></div>
+          <div class="kennzahl"><dt>Vollständig</dt><dd id="vollstaendig" class="kennzahl-wert">–</dd></div>
+          <div class="kennzahl"><dt>Unvollständig</dt><dd id="unvollstaendig" class="kennzahl-wert">–</dd></div>
+          <div class="kennzahl"><dt>Abruffehler</dt><dd id="fehler" class="kennzahl-wert">–</dd></div>
+        </dl>
+        <section class="bereich bilanzkarte" aria-labelledby="qualitaetsliste-titel">
+          <div class="diagramm-kopf">
+            <h2 id="qualitaetsliste-titel">Messreihen</h2>
+            <label class="kontrollfeld"><input type="checkbox" id="qualitaet-nur-auffaellig" checked> Nur Auffälligkeiten</label>
+          </div>
+          <p class="hinweis" id="qualitaetsliste-meldung" role="status"></p>
+          <div class="tabellenbereich" id="qualitaetsliste-tabelle" hidden>
+            <table class="abrechnung stammdatentabelle" aria-labelledby="qualitaetsliste-titel">
+              <thead><tr><th scope="col">Zählpunkt</th><th scope="col">Register</th><th scope="col">Prüfstatus</th><th scope="col">Befund</th></tr></thead>
+              <tbody id="qualitaetsliste-zeilen"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
-      <div class="karte">
-        <h3>Messdaten-Anker</h3>
-        <div class="zahl" id="anker">–</div>
-      </div>
-      <div class="karte">
-        <h3>Vollständige Anker</h3>
-        <div class="zahl gruen" id="vollstaendig">–</div>
-      </div>
-      <div class="karte">
-        <h3>Unvollständige Anker</h3>
-        <div class="zahl" id="unvollstaendig">–</div>
-      </div>
-      <div class="karte">
-        <h3>Fehler</h3>
-        <div class="zahl" id="fehler">–</div>
-      </div>
+      <section class="bereich bilanzkarte bereich-unterteilung" aria-labelledby="qualitaetszeitraum-titel">
+        <h2 id="qualitaetszeitraum-titel">Datenqualität von–bis</h2>
+        <p class="hinweis">Prüft die Viertelstunden-Zeitstempel aller EG-AA-Messreihen direkt in OctoMesh. Die Ergebnisse erscheinen Tag für Tag.</p>
+        <form id="qualitaetszeitraum-formular" class="steuerung">
+          <div><label for="qualitaetszeitraum-von">Von Liefertag</label><input id="qualitaetszeitraum-von" type="date" required></div>
+          <div><label for="qualitaetszeitraum-bis">Bis Liefertag</label><input id="qualitaetszeitraum-bis" type="date" required></div>
+          <button type="submit" id="qualitaetszeitraum-start">Zeitraum prüfen</button>
+          <button type="button" class="sekundaer" id="qualitaetszeitraum-stop" hidden>Abbrechen</button>
+        </form>
+        <p class="zeitraum statuszeile" id="qualitaetszeitraum-status" role="status"></p>
+        <div class="tabellenbereich" id="qualitaetszeitraum-tabelle" hidden>
+          <table class="abrechnung" aria-labelledby="qualitaetszeitraum-titel">
+            <thead>
+              <tr><th scope="col">Liefertag</th><th scope="col">Vollständige Messreihen</th><th scope="col">Fehlende Intervalle</th><th scope="col">Doppelte</th><th scope="col">Ungültige</th></tr>
+            </thead>
+            <tbody id="qualitaetszeitraum-zeilen"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
-    <ul id="luecken" aria-label="Auffällige Messreihen" style="overflow-wrap: anywhere"></ul>
+
+    <section id="ansicht-zaehlpunkte" role="tabpanel" aria-labelledby="tab-zaehlpunkte" hidden>
+      <header class="seitenkopf">
+        <div><h1>Zählpunkte</h1><p class="hinweis">Zählpunkte der EG-AA mit zugeordneten OctoMesh-Messreihen</p></div>
+      </header>
+      <div id="platz-zaehlpunkte"></div>
+      <section class="bereich bilanzkarte" id="zaehlpunkte-ergebnis" aria-labelledby="zaehlpunktliste-titel" hidden>
+        <div class="diagramm-kopf">
+          <h2 id="zaehlpunktliste-titel">Zählpunktliste</h2>
+          <div>
+            <label for="zaehlpunkt-suche">Zählpunkt suchen</label>
+            <input id="zaehlpunkt-suche" type="search" placeholder="Name oder Nummer">
+          </div>
+        </div>
+        <p class="hinweis" id="zaehlpunktliste-meldung" role="status"></p>
+        <div class="tabellenbereich" id="zaehlpunktliste-tabelle" hidden>
+          <table class="abrechnung stammdatentabelle" aria-labelledby="zaehlpunktliste-titel">
+            <thead><tr><th scope="col">Name</th><th scope="col">Zählpunktnummer</th><th scope="col">Vollständige Messreihen</th><th scope="col">Prüfstatus am Liefertag</th></tr></thead>
+            <tbody id="zaehlpunktliste-zeilen"></tbody>
+          </table>
+        </div>
+      </section>
     </section>
     <section class="bereich" id="ansicht-abrechnung" role="tabpanel" aria-labelledby="tab-abrechnung" hidden>
+      <div id="datum-steuerung">
+        <label for="datum">Liefertag auswählen</label>
+        <input type="date" id="datum" value="2026-10-23">
+      </div>
       <h2 id="abrechnung-titel">Grundabrechnung je Kunde</h2>
-      <p class="hinweis">Energiemengen in kWh. Berücksichtigt werden Viertelstundenwerte mit Qualität L1 oder L2. Für Erzeuger zählt die innerhalb der EG verteilte Erzeugung.</p>
+      <p class="hinweis">Berücksichtigt werden Viertelstundenwerte mit Qualität L1 oder L2. Gedeckter Verbrauch = G.03. Verteilte Erzeugung = eingebrachte Erzeugung (G.01T) minus Überschuss (P.01T).</p>
       <button id="abrechnung-laden" type="button">Grundabrechnung laden</button>
       <p id="abrechnung-status" class="statuszeile" role="status"></p>
       <p class="hinweis">Kundennummer anklicken, um die letzten 30 Tage bis zum gewählten Liefertag zu sehen.</p>
@@ -324,10 +717,22 @@
           </tfoot>
         </table>
       </div>
-      <div id="kundenverlauf" class="tabellenbereich" hidden>
-        <h3 id="kundenverlauf-titel">30-Tage-Verlauf</h3>
+      <section id="kundenverlauf" class="bereich kundenprofil" aria-labelledby="kundenverlauf-titel" hidden>
+        <h2 id="kundenverlauf-titel">30-Tage-Verlauf</h2>
         <p id="kundenverlauf-status" role="status"></p>
-        <table class="abrechnung" aria-labelledby="kundenverlauf-titel" id="kundenverlauf-tabelle" hidden>
+        <div id="kundenverlauf-grafik" hidden>
+          <ul class="diagramm-legende" aria-label="Legende">
+            <li><span class="legendenpunkt verbrauch" aria-hidden="true"></span>Gemessener Verbrauch (L1/L2)</li>
+            <li><span class="legendenpunkt eigendeckung" aria-hidden="true"></span>Durch EG gedeckt</li>
+            <li><span class="legendenpunkt erzeugung" aria-hidden="true"></span>Verteilte Erzeugung</li>
+          </ul>
+          <div class="diagramm-rahmen" id="kundenverlauf-rahmen">
+            <svg id="kundenverlauf-diagramm" class="bilanzdiagramm" role="img" aria-labelledby="kundenverlauf-titel"></svg>
+          </div>
+          <p class="hinweis">kWh pro Tag. Fehlende und ausgeschlossene Intervalle stehen in der Tabelle.</p>
+        </div>
+        <div id="kundenverlauf-tabellenbereich" class="tabellenbereich" hidden>
+        <table class="abrechnung" aria-labelledby="kundenverlauf-titel" id="kundenverlauf-tabelle">
           <thead>
             <tr>
               <th scope="col">Liefertag</th>
@@ -340,18 +745,43 @@
           </thead>
           <tbody id="kundenverlauf-zeilen"></tbody>
         </table>
-      </div>
+        </div>
+      </section>
     </section>
-    <section class="bereich" id="ansicht-prognose" role="tabpanel" aria-labelledby="tab-prognose" hidden>
-      <h2>Prognose und Handel</h2>
-      <p class="hinweis">Für den oben ausgewählten Liefertag.</p>
-      <div class="steuerung">
-        <button id="prognose-anfragen" type="button">Prognose anfragen</button>
-        <button id="prognose-abrufen" type="button">Ergebnis abrufen</button>
-        <button id="testposition-senden" type="button" hidden>Position an lokalen Testmarkt senden</button>
-      </div>
-      <p id="prognose-status" class="statuszeile" role="status"></p>
-      <p id="testposition-status" class="statuszeile" role="status"></p>
+    <section id="ansicht-prognose" role="tabpanel" aria-labelledby="tab-prognose" hidden>
+      <header class="seitenkopf">
+        <div><h1>Prognose und Handel</h1><p class="hinweis">Von der Prognose für einen Liefertag zur passenden Position</p></div>
+      </header>
+      <section class="bereich">
+        <div class="steuerung">
+          <div><label for="prognose-datum">Liefertag auswählen</label><input id="prognose-datum" type="date" value="2026-10-26"></div>
+          <button type="button" id="prognose-beispiel" class="sekundaer">Lokales Beispiel · 26.10.2026</button>
+        </div>
+        <ol class="prognose-schritte">
+          <li id="prognose-schritt-auftrag" data-aktiv="true">
+            <h3>1. Prognose anfragen</h3>
+            <button id="prognose-anfragen" type="button">Prognose anfragen</button>
+            <p class="hinweis">Startet einen Auftrag für den gewählten Tag.</p>
+          </li>
+          <li id="prognose-schritt-ergebnis">
+            <h3>2. Ergebnis abrufen</h3>
+            <button id="prognose-abrufen" class="sekundaer" type="button">Ergebnis abrufen</button>
+            <p class="hinweis">Ruft den Status ab und zeigt die Prognose, sobald sie fertig ist.</p>
+          </li>
+          <li id="prognose-schritt-markt">
+            <h3>3. Position prüfen und senden</h3>
+            <p id="prognose-markt-hinweis" class="hinweis">Sobald ein Angebot oder Bedarf vorliegt, kannst du die Position im lokalen Testmarkt bestätigen.</p>
+            <button id="testposition-senden" type="button" hidden>Position an lokalen Testmarkt senden</button>
+          </li>
+        </ol>
+        <p id="prognose-status" class="statuszeile" role="status"></p>
+        <dl id="prognose-daten" class="kennzahlen prognose-daten" hidden>
+          <div class="kennzahl"><dt>Erwartete Nettoenergie</dt><dd class="kennzahl-wert" id="prognose-netto">–</dd></div>
+          <div class="kennzahl"><dt>Abgeleitete Position</dt><dd class="kennzahl-wert" id="prognose-position">–</dd></div>
+          <div class="kennzahl"><dt>Messdaten bis</dt><dd class="kennzahl-wert" id="prognose-datenstand">–</dd><dd class="hinweis" id="prognose-modell"></dd></div>
+        </dl>
+        <p id="testposition-status" class="statuszeile" role="status"></p>
+      </section>
     </section>
   </main>
 
@@ -360,7 +790,80 @@
   </footer>
 
   <script>
+    const deutscheDatumsfelder = new Map();
+    const deutschDatum = iso => iso ? iso.split("-").reverse().join(".") : "";
+
+    function liesDeutschesDatum(text) {
+      const eingabe = text.trim();
+      if (!eingabe) return "";
+      const treffer = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(eingabe) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(eingabe);
+      if (!treffer || treffer[3] === "0000") return null;
+      const iso = `${treffer[3]}-${treffer[2].padStart(2, "0")}-${treffer[1].padStart(2, "0")}`;
+      const datum = new Date(iso);
+      return Number.isFinite(datum.valueOf()) && datum.toISOString().slice(0, 10) === iso ? iso : null;
+    }
+
+    function setzeDatum(feld, iso) {
+      feld.value = iso || "";
+      const textfeld = deutscheDatumsfelder.get(feld);
+      textfeld.value = deutschDatum(feld.value);
+      textfeld.setCustomValidity("");
+    }
+
+    for (const feld of document.querySelectorAll('input[type="date"]')) {
+      const beschriftung = document.querySelector(`label[for="${feld.id}"]`);
+      const umschlag = document.createElement("span");
+      umschlag.className = "datumsfeld";
+      feld.before(umschlag);
+      const textfeld = document.createElement("input");
+      textfeld.type = "text";
+      textfeld.id = feld.id + "-de";
+      textfeld.placeholder = "TT.MM.JJJJ";
+      textfeld.inputMode = "numeric";
+      textfeld.autocomplete = "off";
+      textfeld.required = feld.required;
+      beschriftung.htmlFor = textfeld.id;
+      feld.required = false;
+      feld.tabIndex = -1;
+      feld.setAttribute("aria-label", beschriftung.textContent + " im Kalender");
+      const kalender = document.createElement("button");
+      kalender.className = "kalender";
+      kalender.type = "button";
+      kalender.setAttribute("aria-label", beschriftung.textContent + " im Kalender öffnen");
+      kalender.hidden = typeof feld.showPicker !== "function";
+      kalender.addEventListener("click", () => feld.showPicker());
+      umschlag.append(textfeld, feld, kalender);
+      deutscheDatumsfelder.set(feld, textfeld);
+      setzeDatum(feld, feld.value);
+      textfeld.addEventListener("input", () => {
+        const iso = liesDeutschesDatum(textfeld.value);
+        feld.value = iso || "";
+        textfeld.setCustomValidity(iso === null ? "Bitte ein gültiges Datum als TT.MM.JJJJ eingeben." : "");
+      });
+      textfeld.addEventListener("change", () => {
+        if (textfeld.validity.customError) return;
+        setzeDatum(feld, feld.value);
+        feld.dispatchEvent(new Event("change"));
+      });
+      feld.addEventListener("change", () => setzeDatum(feld, feld.value));
+    }
+
     const tabs = Array.from(document.querySelectorAll(".dashboard-tabs [role='tab']"));
+    const datumSteuerung = document.getElementById("datum-steuerung");
+    const tagesAnsichten = {
+      "tab-uebersicht": "platz-uebersicht",
+      "tab-tagesbilanz": "platz-tagesbilanz",
+      "tab-datenqualitaet": "platz-datenqualitaet",
+      "tab-zaehlpunkte": "platz-zaehlpunkte"
+    };
+    let bilanzModus = "tag";
+    let nettoZeitraum = "30";
+    let monatZeitraum = "alle";
+    function setzeTagessteuerung(platz) {
+      document.getElementById(platz).append(tagesSteuerung);
+      if (!tagesStatus.textContent) ladeTagesansichten(true);
+    }
+
     function zeigeAnsicht(aktiv) {
       for (const tab of tabs) {
         const ausgewaehlt = tab === aktiv;
@@ -368,6 +871,18 @@
         tab.tabIndex = ausgewaehlt ? 0 : -1;
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !ausgewaehlt;
       }
+      if (aktiv.id === "tab-abrechnung") {
+        document.getElementById("datumsleiste").prepend(datumSteuerung);
+      } else {
+        datumSteuerung.remove();
+      }
+      const tagesPlatz = tagesAnsichten[aktiv.id];
+      if (tagesPlatz && (aktiv.id !== "tab-tagesbilanz" || bilanzModus === "tag")) {
+        setzeTagessteuerung(tagesPlatz);
+      } else if (aktiv.id === "tab-tagesbilanz") {
+        zeichneBilanzdiagramm(nettoRahmen, nettoGrafik, nettoTage);
+      }
+      if (aktiv.id === "tab-monatsprofil" && !monatStatus.textContent) ladeMonatswerte();
     }
     for (const [index, tab] of tabs.entries()) {
       tab.addEventListener("click", () => zeigeAnsicht(tab));
@@ -385,8 +900,6 @@
     }
 
     const datumEingabe = document.getElementById("datum");
-    const ladenButton = document.getElementById("laden");
-    const meldung = document.getElementById("meldung");
 
     const kwh = wert =>
       typeof wert === "number"
@@ -400,326 +913,882 @@
       document.getElementById(id).textContent = wert ?? "–";
     }
 
-    function zuruecksetzen() {
-      document.getElementById("luecken").replaceChildren();
-      for (const id of [
-        "verbrauch", "eigendeckung", "ueberschuss",
-        "fehlmenge", "netto", "position",
-        "zaehlpunkte", "anker", "vollstaendig",
-        "unvollstaendig", "fehler"
-      ]) {
-        anzeigen(id, "–");
-      }
+    const tagesSteuerung = document.getElementById("tagesansichten-steuerung");
+    const tagesDatum = document.getElementById("tagesdatum");
+    const tagesStatus = document.getElementById("tagesansichten-status");
+    const tagesLaden = document.getElementById("tagesansichten-laden");
+    const nurAuffaellige = document.getElementById("qualitaet-nur-auffaellig");
+    const zaehlpunktSuche = document.getElementById("zaehlpunkt-suche");
+    const messstatusText = { vollstaendig: "Vollständig", unvollstaendig: "Unvollständig", fehler: "Abruffehler" };
+    const tagesErgebnisIds = ["uebersicht-tag-ergebnis", "tagesbilanz-fehlt", "tagesbilanz-ergebnis", "datenqualitaet-ergebnis", "zaehlpunkte-ergebnis"];
+    let tagesAnfrage;
+    let messreihen = [];
+    let zaehlpunkte = [];
+
+    function statusmarke(status) {
+      const marke = document.createElement("span");
+      marke.className = `statusmarke ${status}`;
+      marke.textContent = messstatusText[status];
+      return marke;
     }
 
-    async function ladeDaten() {
-      const datum = datumEingabe.value;
-
-      if (!datum) {
-        meldung.textContent = "Bitte einen Liefertag auswählen.";
+    function zeigeEinzeltagesbilanz(bilanz, fehler) {
+      if (!bilanz) {
+        anzeigen("tagesbilanz-fehler", fehler);
+        document.getElementById("tagesbilanz-fehlt").hidden = false;
         return;
       }
 
-      ladenButton.disabled = true;
-      meldung.className = "statuszeile";
-      meldung.textContent = "Echte Energiedaten werden geladen ...";
-      zuruecksetzen();
+      anzeigen("verbrauch", kwh(bilanz.verbrauch_kwh));
+      anzeigen("eigendeckung", kwh(bilanz.eigendeckung_kwh));
+      anzeigen("ueberschuss", kwh(bilanz.ueberschuss_kwh));
+      anzeigen("fehlmenge", kwh(bilanz.fehlmenge_kwh));
+      anzeigen("verbrauch-rest", kwh(bilanz.fehlmenge_kwh));
+      anzeigen("netto", kwh(bilanz.netto_kwh));
+      anzeigen("position", nettoPositionText[bilanz.position]);
+      document.getElementById("verbrauch-balken-deckung").style.flexGrow = Math.max(0, bilanz.eigendeckung_kwh);
+      document.getElementById("verbrauch-balken-rest").style.flexGrow = Math.max(0, bilanz.fehlmenge_kwh);
+      document.getElementById("tagesbilanz-ergebnis").hidden = false;
+    }
 
-      try {
-        const antwort = await fetch(
-          `/dashboard/api/uebersicht?datum=${encodeURIComponent(datum)}`,
-          { cache: "no-store" }
-        );
-
-        if (!antwort.ok) {
-          throw new Error(`API-Fehler: HTTP ${antwort.status}`);
+    function zeigeQualitaetsliste() {
+      const sichtbar = nurAuffaellige.checked ? messreihen.filter(reihe => reihe.status !== "vollstaendig") : messreihen;
+      const zeilen = document.getElementById("qualitaetsliste-zeilen");
+      zeilen.replaceChildren();
+      for (const reihe of sichtbar) {
+        const zeile = zeilen.insertRow();
+        zeile.insertCell().textContent = reihe.zaehlpunkt ?? reihe.zaehlpunktnummer ?? "–";
+        zeile.insertCell().textContent = reihe.obis_code;
+        zeile.insertCell().append(statusmarke(reihe.status));
+        if (reihe.status === "vollstaendig") {
+          zeile.insertCell().textContent = "–";
+          continue;
         }
+        const befunde = zeile.insertCell();
+        const q = reihe.datenqualitaet;
+        befunde.textContent = q
+          ? `${q.fehlende_intervalle} fehlend, ${q.doppelte_zeitstempel} doppelt, ${q.ungueltige_intervalle} ungültig`
+          : "Abruf oder Prüfung fehlgeschlagen";
+        const details = document.createElement("details");
+        details.className = "messreihen-details";
+        const titel = document.createElement("summary");
+        titel.textContent = "Messreihe und Intervalle";
+        const anker = document.createElement("p");
+        anker.textContent = `Messdaten-Anker: ${reihe.anker_id}`;
+        details.append(titel, anker);
+        if (q?.fehlende_zeitstempel?.length) {
+          const intervalle = document.createElement("p");
+          intervalle.textContent = `Fehlende Viertelstunden (Intervallende in UTC): ${q.fehlende_zeitstempel.join(", ")}`;
+          details.append(intervalle);
+        }
+        befunde.append(details);
+      }
+      document.getElementById("qualitaetsliste-tabelle").hidden = !sichtbar.length;
+      let meldung = `${sichtbar.length} von ${messreihen.length} Messreihen`;
+      if (!messreihen.length) meldung = "Für diesen Liefertag wurden keine Messreihen gefunden.";
+      else if (!sichtbar.length) meldung = "Für diesen Liefertag wurden keine Auffälligkeiten gefunden.";
+      anzeigen("qualitaetsliste-meldung", meldung);
+    }
 
-        const daten = await antwort.json();
-        const bilanz = daten.tagesbilanz;
-        const qualitaet = daten.datenqualitaet;
-        const zusammenfassung = qualitaet.zusammenfassung;
+    function gruppiereZaehlpunkte(reihen) {
+      const gruppen = new Map();
+      for (const reihe of reihen) {
+        const kennung = reihe.zaehlpunktnummer || reihe.zaehlpunkt;
+        if (!gruppen.has(kennung)) {
+          gruppen.set(kennung, { name: reihe.zaehlpunkt, nummer: reihe.zaehlpunktnummer, gesamt: 0, vollstaendig: 0, fehler: 0 });
+        }
+        const punkt = gruppen.get(kennung);
+        punkt.gesamt++;
+        if (reihe.status === "vollstaendig") punkt.vollstaendig++;
+        if (reihe.status === "fehler") punkt.fehler++;
+      }
+      return [...gruppen.values()].sort((a, b) =>
+        (a.name || a.nummer || "").localeCompare(b.name || b.nummer || "", "de-AT", { numeric: true })
+      );
+    }
 
-        anzeigen("zaehlpunkte", qualitaet.anzahl_zaehlpunkte);
-        anzeigen("anker", qualitaet.anzahl_anker);
+    function zeigeZaehlpunktliste() {
+      const suche = zaehlpunktSuche.value.trim().toLocaleLowerCase("de-AT");
+      const auswahl = zaehlpunkte.filter(punkt =>
+        [punkt.name, punkt.nummer].some(wert => wert?.toLocaleLowerCase("de-AT").includes(suche))
+      );
+      const zeilen = document.getElementById("zaehlpunktliste-zeilen");
+      zeilen.replaceChildren();
+      for (const punkt of auswahl) {
+        const zeile = zeilen.insertRow();
+        zeile.insertCell().textContent = punkt.name ?? "–";
+        zeile.insertCell().textContent = punkt.nummer ?? "–";
+        zeile.insertCell().textContent = `${punkt.vollstaendig} / ${punkt.gesamt}`;
+        const status = punkt.fehler ? "fehler" : punkt.vollstaendig < punkt.gesamt ? "unvollstaendig" : "vollstaendig";
+        zeile.insertCell().append(statusmarke(status));
+      }
+      document.getElementById("zaehlpunktliste-tabelle").hidden = !auswahl.length;
+      anzeigen("zaehlpunktliste-meldung", auswahl.length
+        ? `${auswahl.length} von ${zaehlpunkte.length} Zählpunkten`
+        : zaehlpunkte.length ? "Keine Zählpunkte für diesen Suchbegriff." : "Keine Zählpunkte mit zugeordneten Messreihen gefunden.");
+    }
+
+    async function ladeTagesansichten(initial = false) {
+      tagesAnfrage?.abort();
+      for (const id of tagesErgebnisIds) document.getElementById(id).hidden = true;
+      if (!initial && !tagesDatum.value) {
+        tagesStatus.textContent = "Bitte einen Liefertag auswählen.";
+        tagesLaden.disabled = false;
+        return;
+      }
+
+      const anfrage = new AbortController();
+      tagesAnfrage = anfrage;
+      const signal = anfrage.signal;
+      tagesLaden.disabled = true;
+      tagesStatus.className = "zeitraum statuszeile";
+      tagesStatus.textContent = "Tagesdaten aus OctoMesh werden geladen …";
+      try {
+        if (!tagesDatum.value) {
+          const stand = await ladeImportdaten(signal).then(importierterStand).catch(() => null);
+          if (signal.aborted) return;
+          setzeDatum(tagesDatum, stand || datumEingabe.value);
+        }
+        const datum = tagesDatum.value;
+        if (!datum) {
+          tagesStatus.textContent = "Bitte einen Liefertag auswählen.";
+          return;
+        }
+        schlageQualitaetszeitraumVor(datum);
+        const antwort = await fetch(`/dashboard/api/uebersicht?datum=${encodeURIComponent(datum)}`, { cache: "no-store", signal });
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        const { tagesbilanz, bilanzfehler, datenqualitaet } = await antwort.json();
+        if (signal.aborted) return;
+
+        zeigeEinzeltagesbilanz(tagesbilanz, bilanzfehler);
+        const zusammenfassung = datenqualitaet.zusammenfassung;
+        anzeigen("uebersicht-tag-netto", kwh(tagesbilanz?.netto_kwh));
+        anzeigen("uebersicht-tag-position", tagesbilanz ? nettoPositionText[tagesbilanz.position] : "Tagesbilanz nicht verfügbar");
+        anzeigen("uebersicht-tag-zaehlpunkte", datenqualitaet.anzahl_zaehlpunkte);
+        anzeigen("uebersicht-tag-messreihen", `${zusammenfassung.vollstaendig} / ${datenqualitaet.anzahl_anker}`);
+        anzeigen("uebersicht-tag-qualitaet", `${zusammenfassung.unvollstaendig} unvollständig · ${zusammenfassung.fehler} Abruffehler`);
+        anzeigen("anker", datenqualitaet.anzahl_anker);
         anzeigen("vollstaendig", zusammenfassung.vollstaendig);
         anzeigen("unvollstaendig", zusammenfassung.unvollstaendig);
         anzeigen("fehler", zusammenfassung.fehler);
-
-        for (const reihe of qualitaet.ergebnisse) {
-          if (reihe.status === "vollstaendig") continue;
-          const punkt = document.createElement("li");
-          const q = reihe.datenqualitaet;
-          const grund = q
-            ? `${q.fehlende_intervalle} fehlend, ${q.doppelte_zeitstempel} doppelt, ${q.ungueltige_intervalle} ungültig`
-            : "Abruf oder Prüfung fehlgeschlagen";
-          punkt.textContent = `${reihe.zaehlpunkt} · ${reihe.obis_code} · Anker ${reihe.anker_id} · ${grund}`;
-          if (q?.fehlende_zeitstempel.length) {
-            const details = document.createElement("details");
-            const titel = document.createElement("summary");
-            titel.textContent = "Fehlende Viertelstunden (Intervallende in UTC)";
-            details.append(titel, q.fehlende_zeitstempel.join(", "));
-            punkt.append(details);
-          }
-          document.getElementById("luecken").append(punkt);
+        messreihen = datenqualitaet.ergebnisse;
+        zaehlpunkte = gruppiereZaehlpunkte(messreihen);
+        zeigeQualitaetsliste();
+        zeigeZaehlpunktliste();
+        document.getElementById("datenqualitaet-ergebnis").hidden = false;
+        document.getElementById("zaehlpunkte-ergebnis").hidden = false;
+        document.getElementById("uebersicht-tag-ergebnis").hidden = false;
+        tagesStatus.textContent = `OctoMesh-Daten für ${liefertag(datum)} geladen.`;
+      } catch {
+        if (!signal.aborted) {
+          tagesStatus.className = "zeitraum statuszeile fehler";
+          tagesStatus.textContent = "Die Tagesdaten aus OctoMesh sind gerade nicht verfügbar.";
         }
-        if (!bilanz) {
-          meldung.className = "statuszeile fehler";
-          meldung.textContent = `Keine Tagesbilanz für ${datum}. ${daten.bilanzfehler}`;
-          return;
-        }
-
-        anzeigen("verbrauch", kwh(bilanz.verbrauch_kwh));
-        anzeigen("eigendeckung", kwh(bilanz.eigendeckung_kwh));
-        anzeigen("ueberschuss", kwh(bilanz.ueberschuss_kwh));
-        anzeigen("fehlmenge", kwh(bilanz.fehlmenge_kwh));
-        anzeigen("netto", kwh(bilanz.netto_kwh));
-        anzeigen("position", bilanz.position);
-
-        meldung.textContent =
-          `Echte Daten für ${datum} erfolgreich geladen.`;
-
-      } catch (fehler) {
-        meldung.className = "statuszeile fehler";
-        meldung.textContent =
-          "Daten konnten nicht geladen werden: " + fehler.message;
       } finally {
-        ladenButton.disabled = false;
+        if (!signal.aborted) tagesLaden.disabled = false;
       }
     }
 
-    ladenButton.addEventListener("click", ladeDaten);
-    ladeDaten();
-
-    const importstatusButton = document.getElementById("importstatus-laden");
-    const importstatusMeldung = document.getElementById("importstatus-meldung");
-    const importstatusAutomatik = document.getElementById("importstatus-automatik");
-    const importzeitFormat = new Intl.DateTimeFormat("de-AT", {
-      dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Vienna"
+    tagesSteuerung.addEventListener("submit", event => {
+      event.preventDefault();
+      ladeTagesansichten();
+    });
+    tagesDatum.addEventListener("change", () => ladeTagesansichten());
+    nurAuffaellige.addEventListener("change", zeigeQualitaetsliste);
+    zaehlpunktSuche.addEventListener("input", zeigeZaehlpunktliste);
+    document.getElementById("tagesbilanz-qualitaet").addEventListener("click", () => {
+      const tab = document.getElementById("tab-datenqualitaet");
+      zeigeAnsicht(tab);
+      tab.focus();
     });
 
-    async function ladeImportstatus() {
-      importstatusButton.disabled = true;
-      importstatusAutomatik.hidden = true;
-      importstatusMeldung.textContent = "Importstatus wird geladen …";
+    const qualitaetsVon = document.getElementById("qualitaetszeitraum-von");
+    const qualitaetsBis = document.getElementById("qualitaetszeitraum-bis");
+    const qualitaetsStart = document.getElementById("qualitaetszeitraum-start");
+    const qualitaetsStop = document.getElementById("qualitaetszeitraum-stop");
+    const qualitaetsStatus = document.getElementById("qualitaetszeitraum-status");
+    const qualitaetsZeilen = document.getElementById("qualitaetszeitraum-zeilen");
+    const qualitaetsTabelle = document.getElementById("qualitaetszeitraum-tabelle");
+    let qualitaetsAnfrage;
+
+    function schlageQualitaetszeitraumVor(datum) {
+      if (qualitaetsVon.value || qualitaetsBis.value) return;
+      const vorwoche = new Date(Math.max(Date.parse("0001-01-01"), Date.parse(datum) - 6 * 86400000));
+      setzeDatum(qualitaetsVon, vorwoche.toISOString().slice(0, 10));
+      setzeDatum(qualitaetsBis, datum);
+    }
+
+    function fuegeQualitaetstagEin(tag) {
+      const zeile = qualitaetsZeilen.insertRow();
+      const datumButton = document.createElement("button");
+      datumButton.type = "button";
+      datumButton.className = "sekundaer";
+      datumButton.textContent = deutschDatum(tag.datum);
+      datumButton.setAttribute("aria-label", `Messreihen für ${deutschDatum(tag.datum)} prüfen`);
+      datumButton.addEventListener("click", () => {
+        setzeDatum(tagesDatum, tag.datum);
+        ladeTagesansichten();
+        tagesSteuerung.scrollIntoView({ block: "nearest" });
+      });
+      zeile.insertCell().append(datumButton);
+      for (const wert of [`${tag.vollstaendig} / ${tag.messreihen}`, tag.fehlende_intervalle, tag.doppelte_zeitstempel, tag.ungueltige_intervalle]) {
+        zeile.insertCell().textContent = wert;
+      }
+    }
+
+    async function pruefeQualitaetszeitraum(event) {
+      event.preventDefault();
+      const von = qualitaetsVon.value;
+      const bis = qualitaetsBis.value;
+      qualitaetsStatus.className = "zeitraum statuszeile";
+      if (!von || !bis || von > bis || bis === "9999-12-31") {
+        qualitaetsStatus.textContent = "Bitte einen gültigen Zeitraum mit Startdatum vor oder am Enddatum eingeben.";
+        return;
+      }
+      const anfrage = new AbortController();
+      qualitaetsAnfrage = anfrage;
+      qualitaetsStart.disabled = true;
+      qualitaetsStop.hidden = false;
+      qualitaetsZeilen.replaceChildren();
+      qualitaetsTabelle.hidden = true;
+      qualitaetsStatus.textContent = "Zeitraum wird direkt bei OctoMesh geprüft …";
+      const angefragt = (Date.parse(bis) - Date.parse(von)) / 86400000 + 1;
+      let gelesen = 0;
+      let auffaellig = 0;
       try {
-        const antwort = await fetch("/dashboard/api/importstatus", { cache: "no-store" });
-        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const status = await antwort.json();
-        if (!status.letzter_erfolg) {
-          importstatusMeldung.textContent = "Es ist noch kein erfolgreicher Import protokolliert.";
+        const parameter = new URLSearchParams({ von, bis });
+        const antwort = await fetch(`/dashboard/api/datenqualitaet/zeitraum?${parameter}`, {
+          cache: "no-store", signal: anfrage.signal
+        });
+        if (!antwort.ok) throw new Error(`OctoMesh-Prüfung konnte nicht gestartet werden (HTTP ${antwort.status}).`);
+        const strom = antwort.body.getReader();
+        const decoder = new TextDecoder();
+        let puffer = "";
+        try {
+          while (true) {
+            const { value, done } = await strom.read();
+            puffer += decoder.decode(value, { stream: !done });
+            let zeilenende = puffer.indexOf("\n");
+            while (zeilenende >= 0) {
+              const tag = JSON.parse(puffer.slice(0, zeilenende));
+              puffer = puffer.slice(zeilenende + 1);
+              if (tag.fehler) throw new Error(`${deutschDatum(tag.datum)}: ${tag.fehler}`);
+              fuegeQualitaetstagEin(tag);
+              qualitaetsTabelle.hidden = false;
+              gelesen++;
+              if (tag.unvollstaendig) auffaellig++;
+              qualitaetsStatus.textContent = `${gelesen} / ${angefragt} Tage geprüft · ${auffaellig} mit Auffälligkeiten`;
+              zeilenende = puffer.indexOf("\n");
+            }
+            if (done) break;
+          }
+          if (gelesen !== angefragt || puffer.trim()) throw new Error("OctoMesh-Prüfung endete vor dem gewählten Enddatum.");
+        } finally {
+          await strom.cancel().catch(() => {});
+        }
+      } catch (fehler) {
+        qualitaetsStatus.classList.toggle("fehler", !anfrage.signal.aborted);
+        qualitaetsStatus.textContent = anfrage.signal.aborted
+          ? `Prüfung abgebrochen. ${gelesen} von ${angefragt} Tagen geprüft.`
+          : `${gelesen} von ${angefragt} Tagen geprüft. ${fehler.message}`;
+      } finally {
+        qualitaetsAnfrage = null;
+        qualitaetsStart.disabled = false;
+        qualitaetsStop.hidden = true;
+      }
+    }
+
+    document.getElementById("qualitaetszeitraum-formular").addEventListener("submit", pruefeQualitaetszeitraum);
+    qualitaetsStop.addEventListener("click", () => qualitaetsAnfrage?.abort());
+
+    const importstatusButton = document.getElementById("importstatus-laden");
+    const importzeitFormat = new Intl.DateTimeFormat("de-AT", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna"
+    });
+    const importdatumFormat = new Intl.DateTimeFormat("de-AT", {
+      dateStyle: "medium", timeZone: "Europe/Vienna"
+    });
+    const diagrammDatumFormat = new Intl.DateTimeFormat("de-AT", {
+      day: "2-digit", month: "2-digit", timeZone: "UTC"
+    });
+    const liefertagFormat = new Intl.DateTimeFormat("de-AT", {
+      dateStyle: "medium", timeZone: "UTC"
+    });
+    const liefertag = datum => liefertagFormat.format(new Date(datum));
+    const diagrammRahmen = document.getElementById("bilanzdiagramm-rahmen");
+    const diagrammStatus = document.getElementById("bilanzdiagramm-status");
+    const diagramm = document.getElementById("bilanzdiagramm");
+    const uebersichtTabelle = document.getElementById("uebersicht-tabelle");
+    const uebersichtZeilen = document.getElementById("uebersicht-zeilen");
+    const importstatusDetails = document.getElementById("importstatus-details");
+    let diagrammTage = [];
+
+    function svgElement(eltern, name, attribute, text) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+      for (const [attribut, wert] of Object.entries(attribute)) element.setAttribute(attribut, wert);
+      if (text) element.textContent = text;
+      eltern.append(element);
+      return element;
+    }
+
+    function zeichneBilanzdiagramm(rahmen, grafik, tage) {
+      const breite = rahmen.clientWidth;
+      if (!breite || !tage.length) return;
+
+      const hoehe = breite < 520 ? 225 : 265;
+      const links = breite < 420 ? 40 : 53;
+      const oben = 13;
+      const unten = hoehe - 32;
+      const spalte = (breite - links - 8) / tage.length;
+      let minimum = 0;
+      let maximum = 0;
+      for (const tag of tage) {
+        if (tag.status !== "vollstaendig") continue;
+        minimum = Math.min(minimum, tag.netto_kwh);
+        maximum = Math.max(maximum, tag.netto_kwh);
+      }
+      const groessterBetrag = Math.max(40, -minimum, maximum);
+      const groessenordnung = 10 ** Math.floor(Math.log10(groessterBetrag / 4));
+      const schritt = groessenordnung * [1, 2, 2.5, 5, 10].find(faktor => faktor * groessenordnung >= groessterBetrag / 4);
+      const obereGrenze = Math.max(schritt, Math.ceil(maximum / schritt) * schritt);
+      const untereGrenze = Math.min(-schritt, Math.floor(minimum / schritt) * schritt);
+      const y = wert => oben + (obereGrenze - wert) / (obereGrenze - untereGrenze) * (unten - oben);
+      const nullLinie = y(0);
+
+      grafik.replaceChildren();
+      grafik.setAttribute("viewBox", `0 0 ${breite} ${hoehe}`);
+      const svg = (name, attribute, text, eltern = grafik) => svgElement(eltern, name, attribute, text);
+
+      for (let wert = untereGrenze; wert <= obereGrenze; wert += schritt) {
+        svg("line", { x1: links, x2: breite - 8, y1: y(wert), y2: y(wert), class: wert === 0 ? "null" : "gitter" });
+        svg("text", { x: links - 7, y: y(wert) + 4, "text-anchor": "end" }, wert.toLocaleString("de-AT"));
+      }
+
+      const beschriftungsabstand = Math.max(1, Math.ceil(70 / spalte));
+      for (const [index, tag] of tage.entries()) {
+        const x = links + (index + .5) * spalte;
+        const balkenBreite = Math.min(20, spalte * .68);
+        const gruppe = svg("g", {});
+        const wert = tag.netto_kwh;
+        if (tag.status !== "vollstaendig") {
+          svg("rect", {
+            x: x - balkenBreite / 2, y: oben, width: balkenBreite, height: unten - oben,
+            rx: 2, class: "datenluecke"
+          }, null, gruppe);
+        } else if (wert === 0) {
+          svg("circle", { cx: x, cy: nullLinie, r: Math.min(2.5, spalte / 2), class: "ausgeglichen" }, null, gruppe);
+        } else {
+          svg("rect", {
+            x: x - balkenBreite / 2, y: Math.min(y(wert), nullLinie),
+            width: balkenBreite, height: Math.max(1, Math.abs(y(wert) - nullLinie)),
+            rx: 2, class: wert < 0 ? "bedarf" : "angebot"
+          }, null, gruppe);
+        }
+        svg("rect", { x: x - spalte / 2, y: oben, width: spalte, height: unten - oben, fill: "transparent" }, null, gruppe);
+        svg("title", {}, `${liefertag(tag.datum)} · ${nettoTagStatus(tag)}${wert === null ? "" : ` · ${kwh(wert)}`}`, gruppe);
+        const rest = tage.length - 1 - index;
+        if (!rest || (index % beschriftungsabstand === 0 && rest * spalte >= 54)) {
+          svg("text", { x: !rest ? breite - 8 : x, y: hoehe - 10, "text-anchor": !rest ? "end" : "middle" },
+            diagrammDatumFormat.format(new Date(tag.datum)));
+        }
+      }
+    }
+
+    new ResizeObserver(() => zeichneBilanzdiagramm(diagrammRahmen, diagramm, diagrammTage)).observe(diagrammRahmen);
+
+    function zeigeBilanzuebersicht(tage) {
+      const vollstaendig = tage.filter(tag => tag.status === "vollstaendig");
+      const netto = vollstaendig.reduce((summe, tag) => summe + tag.netto_kwh, 0);
+      anzeigen("uebersicht-netto", vollstaendig.length ? nettoText(netto) : "–");
+      document.getElementById("uebersicht-netto").title = vollstaendig.length ? kwh(netto) : "";
+      anzeigen("uebersicht-deckung", `${vollstaendig.length} von ${tage.length} Tagen vollständig`);
+      anzeigen("uebersicht-angebot", vollstaendig.filter(tag => tag.netto_kwh > 0).length);
+      anzeigen("uebersicht-bedarf", vollstaendig.filter(tag => tag.netto_kwh < 0).length);
+      anzeigen("uebersicht-ausgeglichen", vollstaendig.filter(tag => tag.netto_kwh === 0).length);
+      anzeigen("uebersicht-luecken", tage.length - vollstaendig.length);
+      anzeigen("bilanzdiagramm-zeitraum", `${liefertag(tage[0].datum)} bis ${liefertag(tage.at(-1).datum)}`);
+      fuelleNettoTabelle(uebersichtZeilen, tage);
+      uebersichtTabelle.hidden = false;
+      diagrammTage = tage;
+      diagramm.removeAttribute("hidden");
+      diagrammStatus.hidden = true;
+      zeichneBilanzdiagramm(diagrammRahmen, diagramm, diagrammTage);
+    }
+
+    async function ladeImportdaten(signal) {
+      const antwort = await fetch("/dashboard/api/importstatus", { cache: "no-store", signal });
+      if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+      return antwort.json();
+    }
+
+    function importierterStand(status) {
+      return Object.hasOwn(status, "daten_bis") ? status.daten_bis
+        : [status.letzter_liefertag, status.automatisch_bis].filter(Boolean).sort().at(-1);
+    }
+
+    async function ladeUebersicht() {
+      importstatusButton.disabled = true;
+      diagrammStatus.hidden = false;
+      diagrammStatus.textContent = "Tagessummen werden geladen …";
+      diagramm.setAttribute("hidden", "");
+      diagrammTage = [];
+      uebersichtTabelle.hidden = true;
+      importstatusDetails.hidden = true;
+      anzeigen("bilanzdiagramm-zeitraum", "");
+      for (const id of ["uebersicht-netto", "uebersicht-deckung", "uebersicht-datenstand", "importstatus-zeit",
+        "uebersicht-angebot", "uebersicht-bedarf", "uebersicht-ausgeglichen", "uebersicht-luecken"]) anzeigen(id, "–");
+      anzeigen("importstatus-meldung", "Importstatus wird geladen …");
+      anzeigen("uebersicht-datenbank", "Datenbank wird abgefragt …");
+      try {
+        const status = await ladeImportdaten();
+        anzeigen("uebersicht-datenbank", "Datenbank erreichbar · letzter importierter Liefertag");
+        if (status.letzter_erfolg) {
+          const zeit = new Date(status.letzter_erfolg);
+          anzeigen("importstatus-zeit", importzeitFormat.format(zeit));
+          anzeigen("importstatus-meldung", `${importdatumFormat.format(zeit)} · Wiener Zeit`);
+          anzeigen("importstatus-messwerte", `Liefertag ${liefertag(status.letzter_liefertag)} · ${status.gelesene_werte} Werte · ${status.fehlende_werte} fehlen`);
+          anzeigen("importstatus-automatik", status.automatisch_bis
+            ? `Automatischer Lauf bis ${liefertag(status.automatisch_bis)}`
+            : "Erster automatischer Lauf noch offen");
+          importstatusDetails.hidden = false;
+        } else {
+          anzeigen("importstatus-meldung", "Kein Import protokolliert");
+        }
+        const datenBis = importierterStand(status);
+        if (!datenBis) {
+          diagrammStatus.textContent = "Für EG-AA sind noch keine Tagessummen gespeichert.";
           return;
         }
-        const zeit = importzeitFormat.format(new Date(status.letzter_erfolg));
-        importstatusMeldung.textContent = `${zeit} Uhr (Wien) · Liefertag ${status.letzter_liefertag} · ${status.gelesene_werte} Werte · ${status.fehlende_werte} fehlen`;
-        importstatusAutomatik.textContent = status.automatisch_bis
-          ? `Automatischer Lauf abgeschlossen bis ${status.automatisch_bis}.`
-          : "Der erste automatische Lauf ist noch offen.";
-        importstatusAutomatik.hidden = false;
+        anzeigen("uebersicht-datenstand", liefertag(datenBis));
+        diagrammStatus.textContent = "Tagessummen werden geladen …";
+        try {
+          zeigeBilanzuebersicht(await ladeNettozeitraum(datenBis));
+        } catch {
+          diagrammStatus.textContent = "Der PostgreSQL-Verlauf ist gerade nicht verfügbar.";
+        }
       } catch {
-        importstatusMeldung.textContent = "Der lokale PostgreSQL-Importstatus ist gerade nicht verfügbar.";
+        anzeigen("uebersicht-datenbank", "Datenbankstatus gerade nicht verfügbar");
+        anzeigen("importstatus-meldung", "Der Importstatus ist gerade nicht verfügbar.");
+        diagrammStatus.textContent = "Der Datenstand ist gerade nicht verfügbar.";
       } finally {
         importstatusButton.disabled = false;
       }
     }
 
-    importstatusButton.addEventListener("click", ladeImportstatus);
-    ladeImportstatus();
-
-    const nettoButton = document.getElementById("nettoverlauf-laden");
-    const nettoStatus = document.getElementById("nettoverlauf-status");
-    const nettoTabelle = document.getElementById("nettoverlauf-tabelle");
+    const monatStatus = document.getElementById("monatsprofil-status");
     const nettoZeilen = document.getElementById("nettoverlauf-zeilen");
+    const monatZeilen = document.getElementById("monatsprofil-zeilen");
+    const nettoRahmen = document.getElementById("nettoverlauf-rahmen");
+    const nettoGrafik = document.getElementById("nettoverlauf-diagramm");
+    const energieRahmen = document.getElementById("monatsenergie-rahmen");
+    const quotenRahmen = document.getElementById("monatsquoten-rahmen");
+    const analyseAbrufe = new Map();
+    let nettoTage = [];
+    let monatswerte = [];
+
     const nettoStatusText = {
       nicht_importiert: "Import fehlt",
       unvollstaendig: "Messdaten unvollständig"
     };
     const nettoPositionText = { DEMAND: "Bedarf", OFFER: "Angebot", BALANCED: "Ausgeglichen" };
+    const nettoTagStatus = tag => nettoStatusText[tag.status] ?? nettoPositionText[tag.position];
+    const nettoText = netto => Math.abs(netto) >= 1000
+      ? (netto / 1000).toLocaleString("de-AT", { maximumFractionDigits: 2, signDisplay: "exceptZero" }) + " MWh"
+      : kwh(netto);
 
-    nettoButton.addEventListener("click", async () => {
-      const datum = datumEingabe.value;
-      nettoTabelle.hidden = true;
-      nettoStatus.className = "statuszeile";
-      if (!datum) {
-        nettoStatus.textContent = "Bitte einen Liefertag auswählen.";
-        return;
+    async function ladeNettozeitraum(datum, zeitraum = "30", signal) {
+      const parameter = new URLSearchParams({ datum, zeitraum });
+      const antwort = await fetch(`/dashboard/api/nettoverlauf?${parameter}`, { cache: "no-store", signal });
+      if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+      const { tage } = await antwort.json();
+      return tage;
+    }
+
+    function fuelleNettoTabelle(tabelle, tage) {
+      tabelle.replaceChildren();
+      for (const tag of tage) {
+        const zeile = tabelle.insertRow();
+        zeile.insertCell().textContent = liefertag(tag.datum);
+        zeile.insertCell().textContent = kwh(tag.netto_kwh);
+        zeile.insertCell().textContent = nettoTagStatus(tag);
       }
+    }
 
-      nettoButton.disabled = true;
-      nettoStatus.textContent = "Lade Tagessummen aus PostgreSQL …";
+    async function ladeAnalyse(name, datenLaden, ergebnisZeigen, fehlermeldung) {
+      analyseAbrufe.get(name)?.abort();
+      const anfrage = new AbortController();
+      analyseAbrufe.set(name, anfrage);
+      const signal = anfrage.signal;
+      const eingabe = document.getElementById(`${name}-bis`);
+      const status = document.getElementById(`${name}-status`);
+      const ergebnis = document.getElementById(`${name}-ergebnis`);
+      const aktualisieren = document.getElementById(`${name}-laden`);
+      if (!deutscheDatumsfelder.get(eingabe).reportValidity()) return;
+
+      aktualisieren.disabled = true;
+      ergebnis.hidden = true;
+      status.className = "zeitraum";
+      status.textContent = "Tagessummen werden geladen …";
       try {
-        const antwort = await fetch(
-          `/dashboard/api/nettoverlauf?datum=${encodeURIComponent(datum)}`,
-          { cache: "no-store" }
-        );
-        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const { tage } = await antwort.json();
-        const vollstaendig = tage.filter(tag => tag.status === "vollstaendig");
-        const groessterBetrag = Math.max(1, ...vollstaendig.map(tag => Math.abs(tag.netto_kwh)));
-        nettoZeilen.replaceChildren();
-
-        for (const tag of tage) {
-          const zeile = nettoZeilen.insertRow();
-          zeile.insertCell().textContent = tag.datum;
-          zeile.insertCell().textContent = kwh(tag.netto_kwh);
-          const achsenzelle = zeile.insertCell();
-          if (tag.status === "vollstaendig" && tag.netto_kwh !== 0) {
-            const achse = document.createElement("div");
-            achse.className = "netto-achse";
-            achse.setAttribute("aria-hidden", "true");
-            const balken = document.createElement("div");
-            balken.className = tag.netto_kwh < 0 ? "netto-balken netto-bedarf" : "netto-balken netto-angebot";
-            balken.style.width = `${100 * Math.abs(tag.netto_kwh) / groessterBetrag}%`;
-            achse.append(balken);
-            achsenzelle.append(achse);
+        if (!eingabe.value) {
+          const datenstand = importierterStand(await ladeImportdaten(signal));
+          if (signal.aborted) return;
+          if (!datenstand) {
+            status.textContent = "Für EG-AA sind noch keine Tagessummen gespeichert.";
+            return;
           }
-          zeile.insertCell().textContent = nettoStatusText[tag.status] ?? nettoPositionText[tag.position];
+          setzeDatum(eingabe, datenstand);
         }
-        nettoStatus.textContent = `${tage[0].datum} bis ${tage.at(-1).datum} · ${vollstaendig.length} von ${tage.length} Tagen vollständig.`;
-        nettoTabelle.hidden = false;
+        const daten = await datenLaden(eingabe.value, signal);
+        if (!signal.aborted) ergebnisZeigen(daten, status, ergebnis);
       } catch {
-        nettoStatus.className = "statuszeile fehler";
-        nettoStatus.textContent = "Der PostgreSQL-Verlauf ist gerade nicht verfügbar.";
+        if (!signal.aborted) {
+          status.className = "zeitraum fehler";
+          status.textContent = fehlermeldung;
+        }
       } finally {
-        nettoButton.disabled = false;
+        if (!signal.aborted) aktualisieren.disabled = false;
       }
-    });
+    }
 
-    const monatButton = document.getElementById("monatsprofil-laden");
-    const monatStatus = document.getElementById("monatsprofil-status");
-    const monatTabelle = document.getElementById("monatsprofil-tabelle");
-    const monatZeilen = document.getElementById("monatsprofil-zeilen");
+    function ladeTagesverlauf() {
+      const zeitraum = nettoZeitraum;
+      return ladeAnalyse("nettoverlauf", (datum, signal) => ladeNettozeitraum(datum, zeitraum, signal),
+        (tage, status, ergebnis) => {
+          if (!tage.length) {
+            status.textContent = "Bis zum gewählten Liefertag wurden keine Tagessummen importiert.";
+            return;
+          }
+          const vollstaendig = tage.filter(tag => tag.status === "vollstaendig");
+          status.textContent = `${liefertag(tage[0].datum)} bis ${liefertag(tage.at(-1).datum)} · ${vollstaendig.length} von ${tage.length} Tagen vollständig`;
+          const netto = vollstaendig.reduce((summe, tag) => summe + tag.netto_kwh, 0);
+          anzeigen("nettoverlauf-summe", vollstaendig.length ? `Netto ${nettoText(netto)}` : "Keine vollständigen Tage");
+          fuelleNettoTabelle(nettoZeilen, tage);
+          nettoTage = tage;
+          ergebnis.hidden = false;
+          zeichneBilanzdiagramm(nettoRahmen, nettoGrafik, nettoTage);
+        }, "Der PostgreSQL-Verlauf ist gerade nicht verfügbar.");
+    }
+
     const energieFelder = [
-      ["verbrauch_kwh", "Verbrauch", "monat-verbrauch"],
-      ["erzeugung_kwh", "Erzeugung", "monat-erzeugung"],
-      ["eigendeckung_kwh", "EG-Deckung", "monat-eigendeckung"]
+      ["verbrauch_kwh", "Verbrauch", "verbrauch"],
+      ["erzeugung_kwh", "Erzeugung", "erzeugung"],
+      ["eigendeckung_kwh", "EG-Deckung", "eigendeckung"]
+    ];
+    const quotenFelder = [
+      ["deckungsgrad_prozent", "Deckungsgrad", "eigendeckung"],
+      ["ueberschussquote_prozent", "Überschussquote", "ueberschuss"]
     ];
     const monatsformat = new Intl.DateTimeFormat("de-AT", { month: "long", year: "numeric", timeZone: "UTC" });
+    const monatsachse = new Intl.DateTimeFormat("de-AT", { month: "short", year: "2-digit", timeZone: "UTC" });
     const prozentformat = new Intl.NumberFormat("de-AT", { style: "percent", maximumFractionDigits: 1 });
-    const prozent = wert => wert === null ? "–" : prozentformat.format(wert / 100);
+    const prozent = wert => Number.isFinite(wert) ? prozentformat.format(wert / 100) : "–";
 
-    monatButton.addEventListener("click", async () => {
-      const datum = datumEingabe.value;
-      monatTabelle.hidden = true;
-      monatStatus.className = "statuszeile";
-      if (!datum) {
-        monatStatus.textContent = "Bitte einen Liefertag auswählen.";
-        return;
+    function mitFehlendenMonaten(monate, von, bis) {
+      const nachDatum = new Map(monate.map(monat => [monat.monat, monat]));
+      const raster = [];
+      const datum = new Date(von || monate[0].monat);
+      datum.setUTCDate(1);
+      const ende = new Date(bis);
+      while (datum <= ende) {
+        const monat = datum.toISOString().slice(0, 10);
+        datum.setUTCMonth(datum.getUTCMonth() + 1);
+        const kalendertage = new Date(datum.getTime() - 86400000).getUTCDate();
+        raster.push(nachDatum.get(monat) ?? { monat, tage_vollstaendig: 0, tage_importiert: 0, tage_kalender: kalendertage });
       }
-      monatButton.disabled = true;
-      monatStatus.textContent = "Lade Monatswerte aus PostgreSQL …";
-      try {
-        const antwort = await fetch(`/dashboard/api/monatsprofil?datum=${encodeURIComponent(datum)}`, { cache: "no-store" });
+      return raster;
+    }
+
+    function diagrammflaeche(rahmen, grafik, maximum, einheit, labels) {
+      const breite = rahmen.clientWidth;
+      if (!breite || !labels.length) return null;
+      const hoehe = breite < 520 ? 220 : 244;
+      const links = einheit === "%" ? 54 : 42;
+      const oben = 14;
+      const unten = hoehe - 32;
+      const spalte = (breite - links - 16) / labels.length;
+      const x = index => links + (index + .5) * spalte;
+      const y = wert => unten - wert / maximum * (unten - oben);
+      grafik.replaceChildren();
+      grafik.setAttribute("viewBox", `0 0 ${breite} ${hoehe}`);
+
+      for (let schritt = 0; schritt <= 4; schritt++) {
+        const wert = maximum * schritt / 4;
+        svgElement(grafik, "line", {
+          x1: links, x2: breite - 16, y1: y(wert), y2: y(wert), class: wert === 0 ? "null" : "gitter"
+        });
+        svgElement(grafik, "text", { x: links - 7, y: y(wert) + 4, "text-anchor": "end" },
+          wert.toLocaleString("de-AT", { maximumFractionDigits: 1 }) + einheit);
+      }
+      const abstand = Math.max(1, Math.ceil(63 / spalte));
+      for (const [index, label] of labels.entries()) {
+        if (index % abstand !== 0) continue;
+        svgElement(grafik, "text", { x: x(index), y: hoehe - 10, "text-anchor": "middle" }, label);
+      }
+      return { x, y, spalte, oben, unten };
+    }
+
+    function monatsgrafik(rahmen, grafik, maximum, einheit) {
+      const labels = monatswerte.map(monat => {
+        const teilmonat = monat.tage_vollstaendig > 0 && monat.tage_vollstaendig < monat.tage_kalender;
+        return monatsachse.format(new Date(monat.monat)) + (teilmonat ? " *" : "");
+      });
+      return diagrammflaeche(rahmen, grafik, maximum, einheit, labels);
+    }
+
+    function zeichneKurve(grafik, punkte, linienklasse, farbe) {
+      const pfad = punkte.map((punkt, index) => punkt
+        ? `${punkte[index - 1] ? "L" : "M"}${punkt.x} ${punkt.y}` : "").join(" ");
+      svgElement(grafik, "path", { d: pfad, class: linienklasse });
+      for (const punkt of punkte) {
+        if (!punkt) continue;
+        const markierung = svgElement(grafik, "circle", { cx: punkt.x, cy: punkt.y, r: 3.2, class: farbe });
+        svgElement(markierung, "title", {}, punkt.titel);
+      }
+    }
+
+    function zeichneMonatsenergie() {
+      const grafik = document.getElementById("monatsenergie-diagramm");
+      const maximum = Math.max(1, ...monatswerte.flatMap(monat => energieFelder.map(([feld]) => (monat[feld] ?? 0) / 1000)));
+      const einheit = 10 ** Math.floor(Math.log10(maximum / 4));
+      const schritt = einheit * [1, 2, 2.5, 5, 10].find(faktor => faktor * einheit >= maximum / 4);
+      const mass = monatsgrafik(energieRahmen, grafik, schritt * Math.ceil(maximum / schritt), "");
+      if (!mass) return;
+      const balkenBreite = Math.min(28, mass.spalte * .22);
+      for (const [index, monat] of monatswerte.entries()) {
+        const x = mass.x(index);
+        if (!monat.tage_vollstaendig) {
+          const luecke = svgElement(grafik, "rect", {
+            x: x - balkenBreite, y: mass.oben, width: balkenBreite * 2, height: mass.unten - mass.oben, class: "datenluecke"
+          });
+          svgElement(luecke, "title", {}, `${monatsformat.format(new Date(monat.monat))} · Keine vollständigen Tage`);
+          continue;
+        }
+        for (const [reihe, [feld, name, farbe]] of energieFelder.entries()) {
+          const wert = monat[feld] / 1000;
+          const balken = svgElement(grafik, "rect", {
+            x: x + (reihe - 1.5) * (balkenBreite + 2), y: mass.y(wert),
+            width: balkenBreite, height: Math.max(1, mass.y(0) - mass.y(wert)), rx: 2, class: farbe
+          });
+          svgElement(balken, "title", {}, `${monatsformat.format(new Date(monat.monat))} · ${name} · ${kwh(monat[feld])}`);
+        }
+      }
+    }
+
+    function zeichneMonatsquoten() {
+      const grafik = document.getElementById("monatsquoten-diagramm");
+      const maximum = Math.max(100, ...monatswerte.flatMap(monat => quotenFelder.map(([feld]) => monat[feld] ?? 0)));
+      const mass = monatsgrafik(quotenRahmen, grafik, Math.ceil(maximum / 20) * 20, "%");
+      if (!mass) return;
+      for (const [feld, name, farbe] of quotenFelder) {
+        const punkte = monatswerte.map((monat, index) => Number.isFinite(monat[feld]) ? {
+          x: mass.x(index), y: mass.y(monat[feld]),
+          titel: `${monatsformat.format(new Date(monat.monat))} · ${name} · ${prozent(monat[feld])}`
+        } : null);
+        zeichneKurve(grafik, punkte, `quotenlinie linie-${farbe}`, farbe);
+      }
+    }
+
+    function ladeMonatswerte() {
+      const zeitraum = monatZeitraum;
+      return ladeAnalyse("monatsprofil", async (datum, signal) => {
+        const parameter = new URLSearchParams({ datum, zeitraum });
+        const antwort = await fetch(`/dashboard/api/monatsprofil?${parameter}`, { cache: "no-store", signal });
         if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const { monate, bis } = await antwort.json();
+        return antwort.json();
+      }, ({ monate, von, bis, kennzahlen }, status, ergebnis) => {
         if (!monate.length) {
-          monatStatus.textContent = `Bis ${bis} sind für diesen Zeitraum keine Tage importiert.`;
+          status.textContent = `Bis ${liefertag(bis)} sind für diesen Zeitraum keine Tage importiert.`;
           return;
         }
-        const maximum = Math.max(1, ...monate.flatMap(monat => energieFelder.map(([feld]) => monat[feld] ?? 0)));
+        monatswerte = mitFehlendenMonaten(monate, von, bis);
+        anzeigen("monatsprofil-deckung", prozent(kennzahlen?.deckungsgrad_prozent));
+        anzeigen("monatsprofil-ueberschuss", prozent(kennzahlen?.ueberschussquote_prozent));
+        anzeigen("monatsprofil-vollstaendig", kennzahlen?.tage_vollstaendig);
         monatZeilen.replaceChildren();
-        for (const monat of monate) {
+        for (const monat of monatswerte) {
           const zeile = monatZeilen.insertRow();
           const titel = document.createElement("th");
           titel.scope = "row";
-          titel.textContent = monatsformat.format(new Date(monat.monat + "T00:00:00Z"));
+          titel.textContent = monatsformat.format(new Date(monat.monat));
           zeile.append(titel);
-          const energiezelle = zeile.insertCell();
-          energiezelle.className = "monatswerte";
-          for (const [feld, name, farbe] of energieFelder) {
-            const wert = document.createElement("div");
-            wert.className = "monatswert";
-            wert.textContent = `${name} · ${kwh(monat[feld])}`;
-            if (monat[feld] > 0) {
-              const balken = document.createElement("span");
-              balken.className = farbe;
-              balken.style.width = `${100 * monat[feld] / maximum}%`;
-              balken.setAttribute("aria-hidden", "true");
-              wert.append(balken);
-            }
-            energiezelle.append(wert);
-          }
-          zeile.insertCell().textContent = prozent(monat.deckungsgrad_prozent);
-          zeile.insertCell().textContent = prozent(monat.ueberschussquote_prozent);
+          for (const [feld] of energieFelder) zeile.insertCell().textContent = kwh(monat[feld]);
+          for (const [feld] of quotenFelder) zeile.insertCell().textContent = prozent(monat[feld]);
           const luecken = monat.tage_importiert - monat.tage_vollstaendig;
-          const teilmonat = monat.tage_vollstaendig < monat.tage_kalender ? " · Teilmonat" : "";
-          zeile.insertCell().textContent = `${monat.tage_vollstaendig} / ${monat.tage_kalender}${teilmonat}${luecken ? ` · ${luecken} mit Messlücken` : ""}`;
+          zeile.insertCell().textContent = `${monat.tage_vollstaendig} / ${monat.tage_kalender}${luecken ? ` · ${luecken} mit Messlücken` : ""}`;
         }
-        monatStatus.textContent = `Daten bis ${bis} · ${monate.length} Monate mit Importen.`;
-        monatTabelle.hidden = false;
-      } catch {
-        monatStatus.className = "statuszeile fehler";
-        monatStatus.textContent = "Die PostgreSQL-Monatswerte sind gerade nicht verfügbar.";
-      } finally {
-        monatButton.disabled = false;
+        status.textContent = `${liefertag(von || monate[0].monat)} bis ${liefertag(bis)} · ${monate.length} Monate mit importierten Daten`;
+        ergebnis.hidden = false;
+        zeichneMonatsenergie();
+        zeichneMonatsquoten();
+      }, "Die PostgreSQL-Monatswerte sind gerade nicht verfügbar.");
+    }
+
+    const resizeTagesverlauf = () => zeichneBilanzdiagramm(nettoRahmen, nettoGrafik, nettoTage);
+    new ResizeObserver(resizeTagesverlauf).observe(nettoRahmen);
+    new ResizeObserver(zeichneMonatsenergie).observe(energieRahmen);
+    new ResizeObserver(zeichneMonatsquoten).observe(quotenRahmen);
+    function zeitraumMenue(id, auswahl) {
+      const buttons = [...document.getElementById(id).querySelectorAll("[data-zeitraum]")];
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          for (const item of buttons) item.setAttribute("aria-pressed", String(item === button));
+          auswahl(button.dataset.zeitraum);
+        });
+      }
+    }
+    zeitraumMenue("tagesbilanz-menue", zeitraum => {
+      bilanzModus = zeitraum;
+      const einzelnerTag = zeitraum === "tag";
+      document.getElementById("tagesbilanz-einzeltag").hidden = !einzelnerTag;
+      document.getElementById("ansicht-nettoverlauf").hidden = einzelnerTag;
+      if (einzelnerTag) {
+        setzeTagessteuerung("platz-tagesbilanz");
+      } else {
+        nettoZeitraum = zeitraum;
+        ladeTagesverlauf();
       }
     });
+    zeitraumMenue("energieprofile-menue", zeitraum => {
+      monatZeitraum = zeitraum;
+      ladeMonatswerte();
+    });
+    document.getElementById("nettoverlauf-bis").addEventListener("change", ladeTagesverlauf);
+    document.getElementById("nettoverlauf-laden").addEventListener("click", ladeTagesverlauf);
+    document.getElementById("monatsprofil-bis").addEventListener("change", ladeMonatswerte);
+    document.getElementById("monatsprofil-laden").addEventListener("click", ladeMonatswerte);
+    importstatusButton.addEventListener("click", () => {
+      ladeUebersicht();
+      ladeTagesansichten(true);
+    });
+    ladeUebersicht();
+    setzeTagessteuerung("platz-uebersicht");
 
     const prognoseAnfragen = document.getElementById("prognose-anfragen");
     const prognoseAbrufen = document.getElementById("prognose-abrufen");
     const prognoseStatus = document.getElementById("prognose-status");
+    const prognoseDatumEingabe = document.getElementById("prognose-datum");
+    const prognoseDaten = document.getElementById("prognose-daten");
     const testpositionSenden = document.getElementById("testposition-senden");
     const testpositionStatus = document.getElementById("testposition-status");
+    let prognoseAnfrage;
     let prognoseDatum;
 
+    function aktivierePrognoseschritt(schritt) {
+      for (const id of ["auftrag", "ergebnis", "markt"]) {
+        document.getElementById(`prognose-schritt-${id}`).dataset.aktiv = String(schritt === id);
+      }
+    }
+
+    function leerePrognose() {
+      prognoseDatum = null;
+      prognoseDaten.hidden = true;
+      testpositionSenden.hidden = true;
+      testpositionStatus.textContent = "";
+      anzeigen("prognose-markt-hinweis", "Sobald ein Angebot oder Bedarf vorliegt, kannst du die Position im lokalen Testmarkt bestätigen.");
+    }
+
     async function ladePrognose(method) {
-      const datum = datumEingabe.value;
+      if (!deutscheDatumsfelder.get(prognoseDatumEingabe).reportValidity()) return;
+      const datum = prognoseDatumEingabe.value;
       if (!datum) {
         prognoseStatus.textContent = "Bitte einen Liefertag auswählen.";
         return;
       }
+      prognoseAnfrage?.abort();
+      const anfrage = new AbortController();
+      prognoseAnfrage = anfrage;
       prognoseAnfragen.disabled = true;
       prognoseAbrufen.disabled = true;
-      testpositionSenden.hidden = true;
-      testpositionStatus.textContent = "";
-      prognoseStatus.textContent = "Prognosedienst wird angefragt …";
+      leerePrognose();
+      aktivierePrognoseschritt(method === "POST" ? "auftrag" : "ergebnis");
+      prognoseStatus.textContent = method === "POST" ? "Prognoseauftrag wird gesendet …" : "Prognosestatus wird abgerufen …";
       prognoseStatus.className = "statuszeile";
       try {
         const antwort = await fetch(`/dashboard/api/prognose?datum=${encodeURIComponent(datum)}`, {
-          method, headers: { "X-EG-AA-Action": "1" }, cache: "no-store"
+          method, headers: { "X-EG-AA-Action": "1" }, cache: "no-store", signal: anfrage.signal
         });
         const daten = await antwort.json();
+        if (anfrage.signal.aborted) return;
         if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
         const { auftrag, position, lokaler_testmarkt } = daten;
         if (auftrag.status === "PENDING") {
-          prognoseStatus.textContent = `${datum} · Auftrag angenommen. Mit „Ergebnis abrufen“ weiterprüfen.`;
+          aktivierePrognoseschritt("ergebnis");
+          prognoseStatus.textContent = "Der Auftrag ist angenommen. Sobald das Ergebnis fertig ist, kannst du es über „Ergebnis abrufen“ laden.";
           return;
         }
         if (auftrag.status === "FAILED") {
-          prognoseStatus.textContent = `${datum} · Prognose fehlgeschlagen.`;
+          prognoseStatus.className = "statuszeile fehler";
+          prognoseStatus.textContent = `Für den ${liefertag(datum)} konnte keine Prognose erstellt werden. Prüfe den Liefertag und den verfügbaren Datenstand.`;
           return;
         }
         const typ = position?.type === "OFFER" ? "Angebot" : "Bedarf";
-        const handlung = position ? `${typ} ${kwh(position.quantityKwh)}` : "Keine Handelsposition";
-        prognoseStatus.textContent = `${datum} · Netto ${kwh(Number(auftrag.result.netKwh))} · ${handlung} · Daten bis ${auftrag.result.dataUntil} · ${auftrag.result.modelVersion}`;
+        anzeigen("prognose-netto", kwh(Number(auftrag.result.netKwh)));
+        anzeigen("prognose-position", position ? `${typ} · ${kwh(position.quantityKwh)}` : "Keine Position");
+        anzeigen("prognose-datenstand", liefertag(auftrag.result.dataUntil));
+        anzeigen("prognose-modell", lokaler_testmarkt ? "Lokale Testprognose" : auftrag.result.modelVersion);
+        prognoseDaten.hidden = false;
+        prognoseStatus.textContent = `Prognose für den ${liefertag(datum)} liegt vor.`;
         prognoseDatum = datum;
-        testpositionSenden.hidden = !(position && lokaler_testmarkt && datumEingabe.value === datum);
+        if (position && lokaler_testmarkt) {
+          anzeigen("prognose-markt-hinweis", `Position für den lokalen Testmarkt: ${typ} über ${kwh(position.quantityKwh)}.`);
+          aktivierePrognoseschritt("markt");
+          testpositionSenden.hidden = false;
+        } else {
+          anzeigen("prognose-markt-hinweis", position
+            ? "Der Positionsversand steht im lokalen Testbetrieb zur Verfügung."
+            : "Für die Prognose ergibt sich keine Handelsposition.");
+        }
       } catch (fehler) {
+        if (anfrage.signal.aborted) return;
         prognoseStatus.className = "statuszeile fehler";
-        prognoseStatus.textContent = fehler.message;
+        prognoseStatus.textContent = method === "GET" && fehler.message.includes("404")
+          ? "Für diesen Liefertag gibt es noch keinen Auftrag. Wähle zuerst „Prognose anfragen“."
+          : fehler.message;
       } finally {
-        prognoseAnfragen.disabled = false;
-        prognoseAbrufen.disabled = false;
+        if (!anfrage.signal.aborted) {
+          prognoseAnfragen.disabled = false;
+          prognoseAbrufen.disabled = false;
+        }
       }
+    }
+
+    function wechslePrognoseDatum() {
+      prognoseAnfrage?.abort();
+      prognoseAnfragen.disabled = false;
+      prognoseAbrufen.disabled = false;
+      leerePrognose();
+      aktivierePrognoseschritt("auftrag");
+      prognoseStatus.className = "statuszeile";
+      prognoseStatus.textContent = "";
     }
 
     prognoseAnfragen.addEventListener("click", () => ladePrognose("POST"));
     prognoseAbrufen.addEventListener("click", () => ladePrognose("GET"));
-    datumEingabe.addEventListener("change", () => { testpositionSenden.hidden = true; });
+    prognoseDatumEingabe.addEventListener("change", wechslePrognoseDatum);
+    document.getElementById("prognose-beispiel").addEventListener("click", () => {
+      setzeDatum(prognoseDatumEingabe, "2026-10-26");
+      wechslePrognoseDatum();
+    });
     testpositionSenden.addEventListener("click", async () => {
+      const datum = prognoseDatum;
+      if (!datum || datum !== prognoseDatumEingabe.value) return;
       testpositionSenden.disabled = true;
       testpositionStatus.className = "statuszeile";
       testpositionStatus.textContent = "Position wird an den lokalen Testmarkt gesendet …";
       try {
-        const antwort = await fetch(`/dashboard/api/testmarkt?datum=${encodeURIComponent(prognoseDatum)}`, {
+        const antwort = await fetch(`/dashboard/api/testmarkt?datum=${encodeURIComponent(datum)}`, {
           method: "POST", headers: { "X-EG-AA-Action": "1" }
         });
         const daten = await antwort.json();
+        if (datum !== prognoseDatum) return;
         if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
         testpositionStatus.textContent = `Lokaler Testmarkt bestätigt Position ${daten.position.id}.`;
       } catch (fehler) {
-        testpositionStatus.className = "statuszeile fehler";
-        testpositionStatus.textContent = fehler.message;
+        if (datum === prognoseDatum) {
+          testpositionStatus.className = "statuszeile fehler";
+          testpositionStatus.textContent = fehler.message;
+        }
       } finally {
         testpositionSenden.disabled = false;
       }
@@ -732,9 +1801,32 @@
     const abrechnungTarife = document.getElementById("abrechnung-tarife");
     const verlauf = document.getElementById("kundenverlauf");
     const verlaufStatus = document.getElementById("kundenverlauf-status");
-    const verlaufTabelle = document.getElementById("kundenverlauf-tabelle");
+    const verlaufTabelle = document.getElementById("kundenverlauf-tabellenbereich");
     const verlaufZeilen = document.getElementById("kundenverlauf-zeilen");
+    const verlaufGrafik = document.getElementById("kundenverlauf-grafik");
+    const verlaufRahmen = document.getElementById("kundenverlauf-rahmen");
+    const verlaufSvg = document.getElementById("kundenverlauf-diagramm");
+    const kundenFelder = [
+      ["gesamtverbrauch_kwh", "Gemessener Verbrauch (L1/L2)", "verbrauch"],
+      ["verbrauch_kwh", "Durch EG gedeckt", "eigendeckung"],
+      ["erzeugung_kwh", "Verteilte Erzeugung", "erzeugung"]
+    ];
     let verlaufAnfrage;
+    let kundenTage = [];
+
+    function zeichneKundenverlauf() {
+      const maximum = Math.max(1, ...kundenTage.flatMap(tag => kundenFelder.map(([feld]) => tag[feld] ?? 0)));
+      const labels = kundenTage.map(tag => diagrammDatumFormat.format(new Date(tag.datum)));
+      const mass = diagrammflaeche(verlaufRahmen, verlaufSvg, Math.ceil(maximum), "", labels);
+      if (!mass) return;
+      for (const [feld, name, farbe] of kundenFelder) {
+        const punkte = kundenTage.map((tag, index) => Number.isFinite(tag[feld]) ? {
+          x: mass.x(index), y: mass.y(tag[feld]), titel: `${liefertag(tag.datum)} · ${name} · ${kwh(tag[feld])}`
+        } : null);
+        zeichneKurve(verlaufSvg, punkte, `kundenlinie linie-${farbe}`, farbe);
+      }
+    }
+    new ResizeObserver(zeichneKundenverlauf).observe(verlaufRahmen);
 
     async function ladeKundenverlauf(kundennummer, datum) {
       verlaufAnfrage?.abort();
@@ -742,6 +1834,9 @@
       verlaufAnfrage = anfrage;
       verlauf.hidden = false;
       verlaufTabelle.hidden = true;
+      verlaufGrafik.hidden = true;
+      kundenTage = [];
+      anzeigen("kundenverlauf-titel", `30-Tage-Verlauf · Kunde ${kundennummer}`);
       verlaufStatus.className = "statuszeile";
       verlaufStatus.textContent = `Kunde ${kundennummer} · 30-Tage-Verlauf wird geladen …`;
       verlauf.scrollIntoView({ block: "nearest" });
@@ -757,14 +1852,17 @@
         for (const tag of tage) {
           const zeile = verlaufZeilen.insertRow();
           for (const wert of [
-            tag.datum, kwh(tag.gesamtverbrauch_kwh), kwh(tag.verbrauch_kwh),
+            liefertag(tag.datum), kwh(tag.gesamtverbrauch_kwh), kwh(tag.verbrauch_kwh),
             kwh(tag.erzeugung_kwh), tag.fehlend, tag.ausgeschlossen
           ]) {
             zeile.insertCell().textContent = wert;
           }
         }
-        verlaufStatus.textContent = `Kunde ${kundennummer} · ${tage[0].datum} bis ${tage.at(-1).datum}`;
+        verlaufStatus.textContent = `${liefertag(tage[0].datum)} bis ${liefertag(tage.at(-1).datum)}`;
+        kundenTage = tage;
+        verlaufGrafik.hidden = false;
         verlaufTabelle.hidden = false;
+        zeichneKundenverlauf();
       } catch (fehler) {
         if (anfrage.signal.aborted) return;
         verlaufStatus.className = "statuszeile fehler";
@@ -789,6 +1887,7 @@
     }
 
     abrechnungButton.addEventListener("click", async () => {
+      if (!deutscheDatumsfelder.get(datumEingabe).reportValidity()) return;
       const datum = datumEingabe.value;
       abrechnungTarife.hidden = true;
       verlaufAnfrage?.abort();
@@ -803,7 +1902,7 @@
       abrechnungTabelle.hidden = true;
       abrechnungZeilen.replaceChildren();
       abrechnungStatus.className = "statuszeile";
-      abrechnungStatus.textContent = `Grundabrechnung für ${datum} wird geladen …`;
+      abrechnungStatus.textContent = `Grundabrechnung für ${deutschDatum(datum)} wird geladen …`;
 
       try {
         const antwort = await fetch(
@@ -813,7 +1912,7 @@
         if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
         const { kunden, euro_vorschau } = await antwort.json();
         if (!kunden.length) {
-          abrechnungStatus.textContent = `Für ${datum} sind keine Kunden mit Zählpunkten vorhanden.`;
+          abrechnungStatus.textContent = `Für ${deutschDatum(datum)} sind keine Kunden mit Zählpunkten vorhanden.`;
           return;
         }
         for (const kunde of kunden) {
@@ -822,10 +1921,18 @@
           nummer.scope = "row";
           const verlaufButton = document.createElement("button");
           verlaufButton.type = "button";
+          verlaufButton.className = "kundenwahl";
           verlaufButton.textContent = kunde.kundennummer;
           verlaufButton.title = "30-Tage-Verlauf anzeigen";
           verlaufButton.setAttribute("aria-label", `30-Tage-Verlauf für Kunde ${kunde.kundennummer}`);
-          verlaufButton.addEventListener("click", () => ladeKundenverlauf(kunde.kundennummer, datum));
+          verlaufButton.setAttribute("aria-expanded", "false");
+          verlaufButton.setAttribute("aria-controls", "kundenverlauf");
+          verlaufButton.addEventListener("click", () => {
+            for (const button of abrechnungZeilen.querySelectorAll(".kundenwahl")) {
+              button.setAttribute("aria-expanded", String(button === verlaufButton));
+            }
+            ladeKundenverlauf(kunde.kundennummer, datum);
+          });
           nummer.append(verlaufButton);
           zeile.append(nummer);
           for (const [feld] of abrechnungFelder) {
@@ -844,12 +1951,12 @@
         abrechnungTarife.hidden = false;
         const unvollstaendig = kunden.some(kunde => kunde.fehlend || kunde.ausgeschlossen);
         abrechnungStatus.textContent = unvollstaendig
-          ? `${datum} · Teilsummen. Fehlende und ausgeschlossene Intervalle sind ausgewiesen.`
-          : `${datum} · ${kunden.length} Kunden mit Zählpunkten.`;
+          ? `${deutschDatum(datum)} · Teilsummen. Fehlende und ausgeschlossene Intervalle sind ausgewiesen.`
+          : `${deutschDatum(datum)} · ${kunden.length} Kunden mit Zählpunkten.`;
         abrechnungTabelle.hidden = false;
       } catch (fehler) {
         abrechnungStatus.className = "statuszeile fehler";
-        abrechnungStatus.textContent = `Grundabrechnung für ${datum} konnte nicht geladen werden (${fehler.message}).`;
+        abrechnungStatus.textContent = `Grundabrechnung für ${deutschDatum(datum)} konnte nicht geladen werden (${fehler.message}).`;
       } finally {
         abrechnungButton.disabled = false;
       }

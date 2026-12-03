@@ -1,11 +1,14 @@
 """Dashboard-Rechte und Qualitätsanzeige ohne externe Dienste prüfen."""
 
+import datetime as dt
+import json
 from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
 
 import main
+from eg_data_quality import pruefe_eg_zeitraumtag
 from permissions import Benutzer, Rolle
 from test_tagesbilanz_api import beispiel_qualitaet, beispiel_tagessummen
 
@@ -72,3 +75,36 @@ def test_ausfall_tagessummen(client, monkeypatch):
     assert daten["tagesbilanz"] is None
     assert "Tagessummen" in daten["bilanzfehler"]
     assert daten["datenqualitaet"]["anzahl_anker"] == 36
+
+
+def test_datenqualitaet_zeitraum_schuetzt_bereich_und_stream(client, monkeypatch):
+    von, bis = dt.date(2026, 10, 24), dt.date(2026, 10, 25)
+    ergebnisse = [{"datum": von.isoformat()}, {"datum": bis.isoformat()}]
+    stream = Mock(return_value=iter(json.dumps(tag) + "\n" for tag in ergebnisse))
+    monkeypatch.setattr(main, "datenqualitaet_zeitraum_stream", stream)
+    pfad = "/dashboard/api/datenqualitaet/zeitraum"
+    assert client.get(pfad, params={"von": von, "bis": bis}).status_code == 404
+    stream.assert_not_called()
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
+    assert client.get(pfad, params={"von": bis, "bis": von}).status_code == 422
+    antwort = client.get(pfad, params={"von": von, "bis": bis})
+    assert antwort.status_code == 200
+    assert antwort.headers["content-type"] == "application/x-ndjson"
+    assert [json.loads(zeile) for zeile in antwort.text.splitlines()] == ergebnisse
+    stream.assert_called_once_with(von, bis)
+
+
+def test_zeitraumtag_erfasst_zeitumstellung_und_duplikate():
+    zeile = {"rtId": "a", "timestamp": "2026-10-24T22:15:00Z"}
+
+    def abfrage(_, variablen):
+        erste_seite = variablen["nach"] is None
+        seite = {"hasNextPage": erste_seite, "endCursor": "naechste" if erste_seite else None}
+        return {"streamData": {"transientStreamDataQuery": {"simple": {"items": [
+            {"rows": {"totalCount": 2, "pageInfo": seite, "items": [zeile]}},
+        ]}}}}
+
+    ergebnis = pruefe_eg_zeitraumtag(abfrage, "archiv", ["a", "b"], dt.date(2026, 10, 25))
+    assert ergebnis["fehlende_intervalle"] == 199
+    assert ergebnis["doppelte_zeitstempel"] == 1
+    assert ergebnis["unvollstaendig"] == 2

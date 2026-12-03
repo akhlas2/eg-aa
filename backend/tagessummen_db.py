@@ -49,7 +49,15 @@ def verbinde_tagessummen():
 
 def lade_importstatus(mandant: str) -> dict:
     with verbinde_tagessummen() as db:
-        vorhanden = db.execute("SELECT to_regclass('importstatus')").fetchone()[0]
+        importtabelle, messwerttabelle = db.execute(
+            "SELECT to_regclass('importstatus'), to_regclass('tagessummen')"
+        ).fetchone()
+        daten_bis = (
+            db.execute(
+                "SELECT max(liefertag) FROM tagessummen WHERE mandant = %s", (mandant,)
+            ).fetchone()[0]
+            if messwerttabelle else None
+        )
         status = (
             db.execute(
                 """
@@ -59,12 +67,14 @@ def lade_importstatus(mandant: str) -> dict:
                 """,
                 (mandant,),
             ).fetchone()
-            if vorhanden else None
+            if importtabelle else None
         )
+    datenstand = {"daten_bis": daten_bis.isoformat() if daten_bis else None}
     if status is None:
-        return {"letzter_erfolg": None}
+        return {**datenstand, "letzter_erfolg": None}
     tag, erfolg, gelesen, fehlend, auto_bis = status
     return {
+        **datenstand,
         "letzter_liefertag": tag.isoformat(),
         "letzter_erfolg": erfolg.isoformat(),
         "gelesene_werte": gelesen,
@@ -101,17 +111,31 @@ def register_vollstaendig(register: dict, benoetigt: set[str]) -> bool:
     return benoetigt <= register.keys() and all(register[code]["vollstaendig"] for code in benoetigt)
 
 
-def lade_nettoverlauf(mandant: str, bis: dt.date) -> dict:
-    von = bis - dt.timedelta(days=29)
-    return nettoverlauf_aus_registern(mandant, von, lade_register(mandant, von, bis))
+def verlaufsgrenzen(mandant: str, bis: dt.date, anzahl_tage: int | None) -> tuple[dt.date | None, dt.date | None]:
+    if anzahl_tage is not None:
+        return bis - dt.timedelta(days=anzahl_tage - 1), bis
+    with verbinde_tagessummen() as db:
+        return db.execute(
+            "SELECT min(liefertag), max(liefertag) FROM tagessummen WHERE mandant = %s AND liefertag <= %s",
+            (mandant, bis),
+        ).fetchone()
 
 
-def nettoverlauf_aus_registern(mandant: str, von: dt.date, zeilen) -> dict:
-    """Unterscheidet Importlücken von Messlücken im 30-Tage-Raster."""
+def lade_nettoverlauf(mandant: str, bis: dt.date, anzahl_tage: int | None = 30) -> dict:
+    von, bis = verlaufsgrenzen(mandant, bis, anzahl_tage)
+    if von is None:
+        return {"tage": []}
+    if anzahl_tage is None:
+        anzahl_tage = (bis - von).days + 1
+    return nettoverlauf_aus_registern(mandant, von, lade_register(mandant, von, bis), anzahl_tage)
+
+
+def nettoverlauf_aus_registern(mandant: str, von: dt.date, zeilen, anzahl_tage: int = 30) -> dict:
+    """Unterscheidet Importlücken von Messlücken im gewählten Kalenderraster."""
     register_je_tag = register_pro_tag(zeilen)
     benoetigt = {GESAMTVERBRAUCH, VERBRAUCH, ANGEBOT, UEBERSCHUSS}
     tage = []
-    for offset in range(30):
+    for offset in range(anzahl_tage):
         datum = von + dt.timedelta(days=offset)
         register = register_je_tag.get(datum)
         tag = {"datum": datum.isoformat(), "status": "nicht_importiert", "netto_kwh": None}
@@ -127,11 +151,29 @@ def nettoverlauf_aus_registern(mandant: str, von: dt.date, zeilen) -> dict:
     return {"tage": tage}
 
 
-def lade_monatsprofil(mandant: str, bis: dt.date) -> dict:
-    monat_index = max(0, (bis.year - 1) * 12 + bis.month - 1 - 11)
-    jahr, monat = divmod(monat_index, 12)
-    von = dt.date(jahr + 1, monat + 1, 1)
-    return {"bis": bis.isoformat(), "monate": monatsprofil_aus_registern(lade_register(mandant, von, bis))}
+def lade_monatsprofil(mandant: str, bis: dt.date, zeitraum: str | None = None) -> dict:
+    stichtag = bis
+    if zeitraum is None:
+        monat_index = max(0, (bis.year - 1) * 12 + bis.month - 1 - 11)
+        jahr, monat = divmod(monat_index, 12)
+        von = dt.date(jahr + 1, monat + 1, 1)
+    else:
+        von, bis = verlaufsgrenzen(mandant, bis, None if zeitraum == "alle" else int(zeitraum))
+    monate = monatsprofil_aus_registern(lade_register(mandant, von, bis)) if von else []
+    verbrauch = sum(monat["verbrauch_kwh"] or 0 for monat in monate)
+    deckung = sum(monat["eigendeckung_kwh"] or 0 for monat in monate)
+    angebot = sum(monat["eingebracht_kwh"] or 0 for monat in monate)
+    ueberschuss = sum(monat["ueberschuss_kwh"] or 0 for monat in monate)
+    return {
+        "von": von.isoformat() if von else None,
+        "bis": (bis or stichtag).isoformat(),
+        "monate": monate,
+        "kennzahlen": {
+            "tage_vollstaendig": sum(monat["tage_vollstaendig"] for monat in monate),
+            "deckungsgrad_prozent": 100 * deckung / verbrauch if verbrauch else None,
+            "ueberschussquote_prozent": 100 * ueberschuss / angebot if angebot else None,
+        },
+    }
 
 
 def monatsprofil_aus_registern(zeilen) -> list[dict]:
@@ -164,6 +206,8 @@ def monatsprofil_aus_registern(zeilen) -> list[dict]:
             "verbrauch_kwh": verbrauch if voll else None,
             "erzeugung_kwh": summen[GESAMTERZEUGUNG] if voll else None,
             "eigendeckung_kwh": deckung if voll else None,
+            "eingebracht_kwh": angebot if voll else None,
+            "ueberschuss_kwh": summen[UEBERSCHUSS] if voll else None,
             "deckungsgrad_prozent": 100 * deckung / verbrauch if verbrauch else None,
             "ueberschussquote_prozent": 100 * summen[UEBERSCHUSS] / angebot if angebot else None,
         })

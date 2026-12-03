@@ -44,4 +44,10 @@ def test_nettoverlauf_verwendet_dashboard_zugriff(monkeypatch):
         abfrage.assert_not_called()
         monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
         assert http.get(url).json() == {"tage": []}
-    abfrage.assert_called_once_with("eg-aa", dt.date(2026, 10, 25))
+        abfrage.assert_called_once_with("eg-aa", dt.date(2026, 10, 25), 30)
+        assert http.get(url + "&zeitraum=90").status_code == 200
+        abfrage.assert_called_with("eg-aa", dt.date(2026, 10, 25), 90)
+        assert http.get(url + "&zeitraum=alle").status_code == 200
+        abfrage.assert_called_with("eg-aa", dt.date(2026, 10, 25), None)
+        assert http.get(url + "&zeitraum=31").status_code == 422
+        assert http.get("/dashboard/api/nettoverlauf?datum=0001-01-01&zeitraum=365").status_code == 422

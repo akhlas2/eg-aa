@@ -5,12 +5,17 @@ from zoneinfo import ZoneInfo
 ZEITZONE = ZoneInfo("Europe/Vienna")
 
 
-def erwartete_intervalle(datum: dt.date) -> int:
-    """Berechnet die erwarteten Viertelstunden eines Wiener Kalendertags."""
+def tagesfenster(datum: dt.date) -> tuple[dt.datetime, dt.datetime]:
+    """Gibt die Wiener Tagesgrenzen in UTC zurück."""
     beginn = dt.datetime.combine(datum, dt.time.min, ZEITZONE)
     ende = dt.datetime.combine(datum + dt.timedelta(days=1), dt.time.min, ZEITZONE)
+    return beginn.astimezone(dt.timezone.utc), ende.astimezone(dt.timezone.utc)
 
-    dauer = ende.astimezone(dt.timezone.utc) - beginn.astimezone(dt.timezone.utc)
+
+def erwartete_intervalle(datum: dt.date) -> int:
+    """Berechnet die erwarteten Viertelstunden eines Wiener Kalendertags."""
+    beginn, ende = tagesfenster(datum)
+    dauer = ende - beginn
     return int(dauer.total_seconds() / 900)
 
 
@@ -43,15 +48,7 @@ def pruefe_zeitstempel(
 ) -> dict:
     """Prüft 15-Minuten-Intervalle anhand ihrer UTC-Endzeitstempel."""
 
-    beginn = dt.datetime.combine(
-        datum, dt.time.min, ZEITZONE
-    ).astimezone(dt.timezone.utc)
-
-    ende = dt.datetime.combine(
-        datum + dt.timedelta(days=1),
-        dt.time.min,
-        ZEITZONE
-    ).astimezone(dt.timezone.utc)
+    beginn, ende = tagesfenster(datum)
 
     schritt = dt.timedelta(minutes=15)
 

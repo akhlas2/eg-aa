@@ -1,10 +1,12 @@
 import datetime as dt
-from unittest.mock import Mock
+from decimal import Decimal
+from unittest.mock import MagicMock, Mock
 
 from fastapi.testclient import TestClient
 
 import main
-from import_tagessummen import automatischer_zeitraum, letzter_abgeschlossener_liefertag
+import tagessummen_db
+from import_tagessummen import aggregierte_tagessummen, automatischer_zeitraum, letzter_abgeschlossener_liefertag
 
 
 def test_automatik_beruecksichtigt_verteilung_und_wiederanlauf():
@@ -33,3 +35,38 @@ def test_importstatus_verwendet_dashboard_zugriff(monkeypatch):
         monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
         assert http.get("/dashboard/api/importstatus").json() == {"letzter_erfolg": None}
     abfrage.assert_called_once_with("eg-aa")
+
+
+def test_datenstand_bleibt_nach_import_eines_aelteren_tages_aktuell(monkeypatch):
+    verbindung = MagicMock()
+    db = verbindung.__enter__.return_value
+    neuester_tag = dt.date(2026, 12, 1)
+    nachimportierter_tag = dt.date(2026, 10, 24)
+    db.execute.side_effect = [
+        Mock(**{"fetchone.return_value": ("importstatus", "tagessummen")}),
+        Mock(**{"fetchone.return_value": (neuester_tag,)}),
+        Mock(**{"fetchone.return_value": (
+            nachimportierter_tag, dt.datetime(2026, 12, 2, tzinfo=dt.timezone.utc), 3456, 0, neuester_tag,
+        )}),
+    ]
+    monkeypatch.setattr(tagessummen_db, "verbinde_tagessummen", lambda: verbindung)
+
+    status = tagessummen_db.lade_importstatus("eg-aa")
+
+    assert status["daten_bis"] == "2026-12-01"
+    assert status["letzter_liefertag"] == "2026-10-24"
+
+
+def test_historie_erhaelt_qualitaetsmengen_und_markiert_fehlende_register():
+    def gruppe(qualitaet, anzahl, summe):
+        werte = {
+            "rtId": "a", "ObisCode": "G.01", "DataQuality": qualitaet, "Amount.Unit": "KWh",
+            "amountvalue_count": anzahl, "amountvalue_sum": summe, "amountvalue_min": 0,
+        }
+        return {"cells": {"items": [{"attributePath": feld, "value": wert} for feld, wert in werte.items()]}}
+
+    datum = dt.date(2026, 10, 25)
+    anker = {"a": ("punkt-a", "G.01"), "b": ("punkt-b", "G.03")}
+    vorhandene, fehlende = aggregierte_tagessummen(datum, anker, [gruppe("L1", 99, "8.5"), gruppe("L3", 1, "1.5")])
+    assert vorhandene[5:] == (Decimal(10), Decimal("8.5"), 100, 0, 1)
+    assert fehlende[5:] == (None, Decimal(0), 0, 100, 0)

@@ -62,7 +62,7 @@ Tests aus dem Repository mit aktivierter `.venv`:
 PYTHONPATH=backend python -m pytest backend/ -q
 ```
 
-Zuletzt bestanden **79 Backend-Tests**.
+Zuletzt bestanden **84 Backend-Tests**.
 
 Backend lokal starten (mit Konfiguration aus `.env`):
 
@@ -96,6 +96,7 @@ In einem zweiten Terminal antworten `curl -fsS http://127.0.0.1:18080/healthz` u
 
 ## Dokumentation
 
+- [Dashboard-Rundgang](docs/dashboard.md) mit Screenshots aller Menüs und einer kurzen Erklärung zu jeder Ansicht.
 - [Gesamtstatus und Roadmap](EG_AA_Gesamtstatus_und_Roadmap_2026-12-02.md): Aktueller Gesamtstand, offene Arbeiten, Abhängigkeiten und Reihenfolge der nächsten Schritte.
 - [Projektübersicht](VSYS_Team_AA_Projektuebersicht.md): Projektauftrag, Architektur und fachliche Übersicht; veraltete Abschnitte werden noch aktualisiert.
 - [Technische Dokumentation](VSYS_Team_AA_Technische_Dokumentation.md): Implementierung, technische Übungen, Tests, Fehleranalyse und Wiederanlauf; veraltete Abschnitte werden noch aktualisiert.

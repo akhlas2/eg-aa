@@ -5,6 +5,7 @@ from unittest.mock import Mock
 from fastapi.testclient import TestClient
 
 import main
+import tagessummen_db
 from grundabrechnung import ANGEBOT, GESAMTVERBRAUCH, UEBERSCHUSS, VERBRAUCH
 from tagessummen_db import GESAMTERZEUGUNG, monatsprofil_aus_registern
 
@@ -40,4 +41,24 @@ def test_monatsprofil_reicht_datumsgrenze_und_mandant_an_postgres(monkeypatch):
         abfrage.assert_not_called()
         monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
         assert http.get(url).json() == {"monate": []}
-    abfrage.assert_called_once_with("eg-aa", dt.date(2026, 10, 31))
+        abfrage.assert_called_once_with("eg-aa", dt.date(2026, 10, 31), None)
+        assert http.get(url + "&zeitraum=alle").status_code == 200
+        abfrage.assert_called_with("eg-aa", dt.date(2026, 10, 31), "alle")
+
+
+def test_zeitraumquoten_aus_energiesummen_statt_monatsdurchschnitt(monkeypatch):
+    von, bis = dt.date(2026, 9, 2), dt.date(2026, 10, 1)
+    register = (GESAMTVERBRAUCH, GESAMTERZEUGUNG, VERBRAUCH, ANGEBOT, UEBERSCHUSS)
+    zeilen = [
+        (datum, code, Decimal(kwh), 0, True)
+        for datum, mengen in ((von, (10, 20, 10, 20, 10)), (bis, (90, 80, 40, 80, 20)))
+        for code, kwh in zip(register, mengen)
+    ]
+    abfrage = Mock(return_value=zeilen)
+    monkeypatch.setattr(tagessummen_db, "lade_register", abfrage)
+    profil = tagessummen_db.lade_monatsprofil("eg-aa", bis, "30")
+    abfrage.assert_called_once_with("eg-aa", von, bis)
+    assert profil["von"] == von.isoformat()
+    assert profil["kennzahlen"] == {
+        "tage_vollstaendig": 2, "deckungsgrad_prozent": 50, "ueberschussquote_prozent": 30,
+    }

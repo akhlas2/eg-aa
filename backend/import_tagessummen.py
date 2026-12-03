@@ -4,13 +4,15 @@ import argparse
 import datetime as dt
 import logging
 import time
+from decimal import Decimal
 from functools import partial
 
 import httpx
 import psycopg
 
-from data_quality import ZEITZONE
+from data_quality import erwartete_intervalle, tagesfenster
 from grundabrechnung import (
+    ABRECHENBAR,
     ANKER_ABFRAGE,
     einziger_verweis,
     lade_messreihe,
@@ -56,10 +58,29 @@ ON CONFLICT (mandant, liefertag, zaehlpunkt, register) DO UPDATE SET
 WHERE tagessummen IS DISTINCT FROM EXCLUDED
 """
 
+TAGESSUMMEN_ABFRAGE = """
+query($archiv: OctoObjectId!, $anker: [OctoObjectId!], $von: DateTime!, $bis: DateTime!) {
+  streamData { transientStreamDataQuery {
+    groupingAggregation(archiveRtId: $archiv, rtIds: $anker, first: 1,
+      groupByColumnPaths: ["rtId", "ObisCode", "DataQuality", "Amount.Unit"],
+      columnPaths: [
+        { attributePath: "Amount.Value", aggregationType: SUM },
+        { attributePath: "Amount.Value", aggregationType: COUNT },
+        { attributePath: "Amount.Value", aggregationType: MIN }
+      ],
+      arg: { from: $von, to: $bis, queryMode: DEFAULT }) {
+      items { rows(first: 250) {
+        totalCount pageInfo { hasNextPage }
+        items { cells(first: 10) { items { attributePath value } } }
+      } }
+    }
+  } }
+}
+"""
+
 
 def lade_tag(datum):
-    von = dt.datetime.combine(datum, dt.time.min, ZEITZONE).astimezone(dt.timezone.utc)
-    bis = dt.datetime.combine(datum + dt.timedelta(days=1), dt.time.min, ZEITZONE).astimezone(dt.timezone.utc)
+    von, bis = tagesfenster(datum)
     schritt = dt.timedelta(minutes=15)
     intervalle = {von + i * schritt for i in range(1, (bis - von) // schritt + 1)}
 
@@ -112,6 +133,95 @@ def importiere_zeitraum(von, bis, *, automatisch=False):
             print(f"{datum} · {len(datensaetze)} Registerreihen · {gelesen} Werte · {fehlend} fehlen · {geaendert} Zeilen geändert", flush=True)
 
 
+def aggregierte_tagessummen(datum, anker, gruppen):
+    erwartet = erwartete_intervalle(datum)
+    summen = {}
+    for zeile in gruppen:
+        gruppenwerte = {z["attributePath"]: z["value"] for z in zeile["cells"]["items"]}
+        nummer = gruppenwerte["rtId"]
+        if nummer not in anker or gruppenwerte["ObisCode"] != anker[nummer][1]:
+            raise ValueError("Abweichende Registerzuordnung im historischen Archiv")
+        anzahl = int(gruppenwerte["amountvalue_count"])
+        if not anzahl:
+            continue
+        summe = Decimal(str(gruppenwerte["amountvalue_sum"]))
+        minimum = Decimal(str(gruppenwerte["amountvalue_min"]))
+        if gruppenwerte["Amount.Unit"] != "KWh" or not summe.is_finite() or not minimum.is_finite() or minimum < 0:
+            raise ValueError("Ungültige Menge im historischen Archiv")
+        gesamt, abrechenbar, gelesen, ausgeschlossen = summen.get(nummer, (Decimal(0), Decimal(0), 0, 0))
+        if gruppenwerte["DataQuality"] in ABRECHENBAR:
+            abrechenbar += summe
+        else:
+            ausgeschlossen += anzahl
+        summen[nummer] = (gesamt + summe, abrechenbar, gelesen + anzahl, ausgeschlossen)
+
+    if not summen:
+        return []
+    datensaetze = []
+    for nummer, (punkt, register) in anker.items():
+        gesamt, abrechenbar, gelesen, ausgeschlossen = summen.get(nummer, (None, Decimal(0), 0, 0))
+        if gelesen > erwartet:
+            raise ValueError("Zu viele Messwerte für einen Liefertag")
+        datensaetze.append((
+            TENANT, datum, punkt, register, nummer, gesamt, abrechenbar, gelesen, erwartet - gelesen, ausgeschlossen,
+        ))
+    return datensaetze
+
+
+def importiere_historie(von, bis):
+    """Ergänzt Lücken mit serverseitig aggregierten Tageswerten aus dem Roharchiv."""
+    url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+    with httpx.Client(timeout=30, headers={"Authorization": f"Bearer {token()}"}) as client, verbinde_tagessummen() as db:
+        abfrage = partial(octomesh_abfrage, client, url)
+        daten = abfrage(ANKER_ABFRAGE)["runtime"]
+        anker = {
+            reihe["rtId"]: (einziger_verweis(reihe["parent"]), reihe["obisCode"])
+            for reihe in vollstaendige_liste(daten["basicEnergyEnergyMeasurement"])
+        }
+        if not anker or len(set(anker.values())) != len(anker) or any(not register for _, register in anker.values()):
+            raise ValueError("Ungültige Zählpunkt- oder Registerliste")
+        db.execute(SCHEMA)
+        db.execute(IMPORTSTATUS_SCHEMA)
+        bereits_vollstaendig = {
+            tag for (tag,) in db.execute(
+                """
+                SELECT liefertag FROM tagessummen
+                WHERE mandant = %s AND liefertag BETWEEN %s AND %s
+                GROUP BY liefertag
+                HAVING count(*) = %s AND bool_and(fehlend = 0 AND kwh IS NOT NULL)
+                """,
+                (TENANT, von, bis, len(anker)),
+            )
+        }
+        db.commit()
+        for offset in range((bis - von).days + 1):
+            datum = von + dt.timedelta(days=offset)
+            if datum in bereits_vollstaendig:
+                continue
+            beginn, ende = tagesfenster(datum)
+            variablen = {
+                "archiv": ARCHIVE_ID, "anker": list(anker), "von": beginn.isoformat(), "bis": ende.isoformat(),
+            }
+            daten = abfrage(TAGESSUMMEN_ABFRAGE, variablen)["streamData"]["transientStreamDataQuery"]
+            (ergebnis,) = daten["groupingAggregation"]["items"]
+            datensaetze = aggregierte_tagessummen(datum, anker, vollstaendige_liste(ergebnis["rows"]))
+            if not datensaetze:
+                print(f"{datum} · keine archivierten Messwerte", flush=True)
+                continue
+            gelesen = sum(zeile[7] for zeile in datensaetze)
+            fehlend = sum(zeile[8] for zeile in datensaetze)
+            with db.transaction():
+                db.execute("SELECT pg_advisory_xact_lock(hashtext('eg-aa-tagessummen'))")
+                with db.cursor() as cursor:
+                    cursor.executemany(
+                        UPSERT + " AND (tagessummen.fehlend <> 0 OR tagessummen.kwh IS NULL)", datensaetze,
+                    )
+                    geaendert = cursor.rowcount
+                if geaendert:
+                    db.execute(IMPORTSTATUS_SPEICHERN, (TENANT, datum, gelesen, fehlend))
+            print(f"{datum} · {len(datensaetze)} Registerreihen · {gelesen} Werte · {fehlend} fehlen", flush=True)
+
+
 def letzter_abgeschlossener_liefertag(jetzt):
     utc = jetzt.astimezone(dt.timezone.utc)
     return utc.date() - dt.timedelta(days=1 if utc.time() >= IMPORTZEIT_UTC else 2)
@@ -151,6 +261,7 @@ def main():
     parser.add_argument("liefertag", nargs="?", type=dt.date.fromisoformat, help="Liefertag als JJJJ-MM-TT")
     parser.add_argument("--bis", type=dt.date.fromisoformat, help="Letzter Liefertag einschließlich")
     parser.add_argument("--automatisch", action="store_true", help="Täglichen Nachimport als Dienst ausführen")
+    parser.add_argument("--historie", action="store_true", help="Fehlende Liefertage per Archivaggregation ergänzen")
     argumente = parser.parse_args()
     datum = argumente.liefertag
     bis = argumente.bis or datum
@@ -159,7 +270,7 @@ def main():
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if argumente.automatisch:
-        if datum is not None or argumente.bis is not None:
+        if datum is not None or argumente.bis is not None or argumente.historie:
             parser.error("--automatisch verwendet keine Datumsargumente")
         while True:
             try:
@@ -171,7 +282,10 @@ def main():
     if datum is None or bis < datum or bis == dt.date.max:
         parser.error("Ungültiger Liefertag oder Datumsbereich")
     try:
-        importiere_zeitraum(datum, bis)
+        if argumente.historie:
+            importiere_historie(datum, bis)
+        else:
+            importiere_zeitraum(datum, bis)
     except IMPORT_FEHLER as fehler:
         parser.exit(1, f"Import fehlgeschlagen ({type(fehler).__name__}). Eingaben und Verbindungen prüfen.\n")
 

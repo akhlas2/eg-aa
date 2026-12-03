@@ -16,11 +16,14 @@ Konfiguration nur über Umgebungsvariablen (im Cluster aus ConfigMap und Secret)
     ZEITZONE             Standard Europe/Vienna; legt fest, wann ein Tag beginnt
 """
 import datetime as dt
+import json
 import logging
 import os
 import secrets
 import socket
 import time
+from functools import partial
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -28,7 +31,7 @@ import psycopg
 from ait_tagessummen import router as ait_router
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
 from auth import authentifiziere_benutzer, authentifiziere_service
-from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung
+from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from tagessummen_db import lade_importstatus, lade_monatsprofil, lade_nettoverlauf
 from permissions import Benutzer, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
 from partner import handelsposition, prognose, sende_testposition
@@ -302,7 +305,7 @@ def qualitaet_eines_ankers(datum: dt.date, anker_id: str):
 
 
 
-from eg_data_quality import pruefe_eg_datenqualitaet
+from eg_data_quality import pruefe_eg_datenqualitaet, pruefe_eg_zeitraumtag
 
 
 @app.get("/eg/datenqualitaet/gesamt")
@@ -334,7 +337,7 @@ def gesamtqualitaet(datum: dt.date):
 
 
 from pathlib import Path
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 
 def benutzer_der_eg(
@@ -434,6 +437,43 @@ def pruefe_dashboard_zugriff(
         )
 
 
+def datenqualitaet_zeitraum_stream(von: dt.date, bis: dt.date):
+    """Liefert je abgeschlossenem Prüftag eine JSON-Zeile."""
+    datum = von
+    try:
+        anker_ids = [reihe["rtId"] for reihe in lade_messdaten_anker()]
+        if not anker_ids or len(set(anker_ids)) != len(anker_ids):
+            raise ValueError("Keine eindeutigen Messreihen für den Mandanten")
+        url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+        with httpx.Client(timeout=30) as client:
+            abfrage = partial(octomesh_abfrage, client, url)
+            for offset in range((bis - von).days + 1):
+                datum = von + dt.timedelta(days=offset)
+                client.headers["Authorization"] = f"Bearer {token()}"
+                ergebnis = pruefe_eg_zeitraumtag(abfrage, ARCHIVE_ID, anker_ids, datum)
+                yield json.dumps(ergebnis) + "\n"
+    except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError) as fehler:
+        log.warning("Datenqualitätsprüfung für %s fehlgeschlagen (%s)", datum, type(fehler).__name__)
+        yield json.dumps({"datum": datum.isoformat(), "fehler": "OctoMesh-Prüfung wurde unterbrochen."}) + "\n"
+
+
+@app.get("/dashboard/api/datenqualitaet/zeitraum", include_in_schema=False)
+def dashboard_datenqualitaet_zeitraum(
+    request: Request,
+    von: dt.date,
+    bis: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if von > bis or bis == dt.date.max:
+        raise HTTPException(status_code=422, detail="Ungültiger Zeitraum. Der Endtag muss am oder nach dem Starttag liegen.")
+    return StreamingResponse(
+        datenqualitaet_zeitraum_stream(von, bis),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.post("/dashboard/api/prognose", tags=["EG-AA · Prognose und Handel"])
 @app.get("/dashboard/api/prognose", tags=["EG-AA · Prognose und Handel"])
 def dashboard_prognose(
@@ -489,11 +529,14 @@ def dashboard_importstatus(
 def dashboard_monatsprofil(
     request: Request,
     datum: dt.date,
+    zeitraum: Literal["30", "90", "365", "alle"] | None = None,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
+    if zeitraum not in (None, "alle") and datum.toordinal() < int(zeitraum):
+        raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
     try:
-        return lade_monatsprofil(TENANT, datum)
+        return lade_monatsprofil(TENANT, datum, zeitraum)
     except (RuntimeError, psycopg.Error) as fehler:
         raise HTTPException(status_code=503, detail="Lokale PostgreSQL-Tagessummen nicht verfügbar") from fehler
 
@@ -502,13 +545,15 @@ def dashboard_monatsprofil(
 def dashboard_nettoverlauf(
     request: Request,
     datum: dt.date,
+    zeitraum: Literal["30", "90", "365", "alle"] = "30",
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
-    if datum < dt.date.min + dt.timedelta(days=29):
+    tage = None if zeitraum == "alle" else int(zeitraum)
+    if tage is not None and datum.toordinal() < tage:
         raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
     try:
-        return lade_nettoverlauf(TENANT, datum)
+        return lade_nettoverlauf(TENANT, datum, tage)
     except (RuntimeError, psycopg.Error) as fehler:
         raise HTTPException(status_code=503, detail="Lokale PostgreSQL-Tagessummen nicht verfügbar") from fehler
 

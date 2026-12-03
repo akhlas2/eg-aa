@@ -6,8 +6,24 @@ import datetime as dt
 from octomesh_client import (
     lade_messdaten_anker,
     lade_zeitstempel,
+    lade_zeitstempel_mehrerer_anker,
 )
 from data_quality import pruefe_zeitstempel
+
+
+def pruefe_eg_zeitraumtag(abfrage, archiv, anker_ids, datum: dt.date) -> dict:
+    zeitstempel = lade_zeitstempel_mehrerer_anker(abfrage, archiv, anker_ids, datum)
+    pruefungen = [pruefe_zeitstempel(datum, werte) for werte in zeitstempel.values()]
+    vollstaendig = sum(pruefung["vollstaendig"] for pruefung in pruefungen)
+    return {
+        "datum": datum.isoformat(),
+        "messreihen": len(pruefungen),
+        "vollstaendig": vollstaendig,
+        "unvollstaendig": len(pruefungen) - vollstaendig,
+        "fehlende_intervalle": sum(pruefung["fehlende_intervalle"] for pruefung in pruefungen),
+        "doppelte_zeitstempel": sum(pruefung["doppelte_zeitstempel"] for pruefung in pruefungen),
+        "ungueltige_intervalle": sum(pruefung["ungueltige_intervalle"] for pruefung in pruefungen),
+    }
 
 
 def pruefe_eg_datenqualitaet(datum: dt.date) -> dict:

@@ -6,10 +6,55 @@ import os
 
 import httpx
 
-from zoneinfo import ZoneInfo
+from data_quality import tagesfenster
 
 ARCHIVE_ID = "ec0000000000000000000a01"
-ZEITZONE = ZoneInfo("Europe/Vienna")
+
+ZEITSTEMPEL_MEHRERE_ANKER = """
+query($archiv: OctoObjectId!, $anker: [OctoObjectId!], $von: DateTime!, $bis: DateTime!, $nach: String) {
+  streamData { transientStreamDataQuery {
+    simple(archiveRtId: $archiv, rtIds: $anker, first: 1, columnPaths: ["rtId"],
+      sortOrder: [{ attributePath: "window_start", sortOrder: ASCENDING },
+                  { attributePath: "rtId", sortOrder: ASCENDING }],
+      arg: { from: $von, to: $bis, queryMode: DEFAULT }) {
+      items { rows(first: 1000, after: $nach) {
+        totalCount pageInfo { hasNextPage endCursor }
+        items { rtId timestamp }
+      } }
+    }
+  } }
+}
+"""
+
+
+def lade_zeitstempel_mehrerer_anker(abfrage, archiv, anker_ids, datum):
+    """Liest die Zeitstempel sämtlicher angegebener Reihen eines Tages seitenweise."""
+    von, bis = tagesfenster(datum)
+    zeitstempel = {nummer: [] for nummer in anker_ids}
+    variablen = {
+        "archiv": archiv, "anker": list(zeitstempel),
+        "von": von.isoformat(), "bis": bis.isoformat(),
+    }
+    cursor = None
+    gelesen = 0
+    while True:
+        daten = abfrage(ZEITSTEMPEL_MEHRERE_ANKER, {**variablen, "nach": cursor})
+        ergebnisse = daten["streamData"]["transientStreamDataQuery"]["simple"]["items"]
+        if not ergebnisse and cursor is None:
+            return zeitstempel
+        (ergebnis,) = ergebnisse
+        zeilen = ergebnis["rows"]
+        for zeile in zeilen["items"]:
+            zeitstempel[zeile["rtId"]].append(zeile["timestamp"])
+        gelesen += len(zeilen["items"])
+        seite = zeilen["pageInfo"]
+        if not seite["hasNextPage"]:
+            if gelesen != zeilen["totalCount"]:
+                raise ValueError("Unvollständige OctoMesh-Zeitstempelliste")
+            return zeitstempel
+        if not zeilen["items"] or not seite["endCursor"] or cursor == seite["endCursor"]:
+            raise ValueError("OctoMesh-Seitennavigation ohne Fortschritt")
+        cursor = seite["endCursor"]
 
 
 def lade_zeitstempel(
@@ -41,15 +86,7 @@ def lade_zeitstempel(
         access_token = token_antwort.json()["access_token"]
 
         # Österreichische Tagesgrenzen in UTC umrechnen
-        beginn = dt.datetime.combine(
-            datum, dt.time.min, ZEITZONE
-        ).astimezone(dt.timezone.utc)
-
-        ende = dt.datetime.combine(
-            datum + dt.timedelta(days=1),
-            dt.time.min,
-            ZEITZONE
-        ).astimezone(dt.timezone.utc)
+        beginn, ende = tagesfenster(datum)
 
         query = """
         query($archive: OctoObjectId!, $anker: [OctoObjectId!],
