@@ -20,7 +20,8 @@
 | OctoMesh-Datenqualität | **16 Zählpunkte, 36 Messreihen**. Vom 24. bis 26.10.2026 waren 36 von 36 Messreihen pro Tag vollständig. Damit ist der Zeitumstellungstag mit 100 Viertelstunden enthalten. |
 | Fachliche Referenzbilanz | Am **24.10.2026** betrugen der Verbrauch **1.438,391 kWh**, die Eigendeckung **816,124 kWh**, der Überschuss **146,002 kWh** und die Fehlmenge **622,267 kWh**. Die Ist-Nettoenergie ergibt **−476,265 kWh**. |
 | Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
-| Tests | **84 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Datenqualität, Dashboard-Zugriff, JWT/RBAC und die Partner-Clients. |
+| Tests | **95 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Datenqualität, Dashboard-Zugriff, JWT/RBAC, OpenAPI und die Partner-Clients. |
+| FH-Vorbereitung | EG-AA-Image lokal gebaut. Manifeste für Backend, Importer, PostgreSQL und optionalen Ingress im bestehenden lokalen kind-Cluster per Dry-Run geprüft. |
 
 Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Testdienst verwendet für seine Prognose reproduzierbare historische Daten, sodass die Beispielwerte übereinstimmen.
 
@@ -39,15 +40,15 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 
 ## FH-Bereitstellung
 
-Der nächste Arbeitsschritt ist ein versioniertes **eigenes EG-AA-Deployment** für `cloud-lab / grp-eg-aa`. Der bestehende Lehrdienst dient weiter als technische Referenz.
+Die Manifeste für das **eigene EG-AA-Deployment** in `cloud-lab / grp-eg-aa` sind lokal vorbereitet. Der frühere Lehrdienst ist aus dem Namespace entfernt. Das eigene Backend bezieht Tagessummen direkt aus OctoMesh.
 
 1. Mit INFRA die zugelassene Registry, Namenskonventionen, Ingress, Secret-Provisionierung und Speicheroptionen abgleichen.
-2. Einen reproduzierbaren Build und eigene, nicht geheime Manifeste für Deployment, Service und Ingress vorbereiten. PostgreSQL-Persistenz, Historienübernahme und Importer-Betrieb klären.
+2. Die geprüften Manifeste mit dem freigegebenen Image und der Speicherklasse konfigurieren. Die FH-Historie nach der Bereitstellung aus OctoMesh nachimportieren.
 3. Fachbackend mit dem vereinbarten Sicherheitskontext, Health/Readiness und Logs im Zielnamespace prüfen. Die Benutzer- und Dienstzugänge getrennt absichern.
 4. Mit INFRA die OIDC-Client-ID, Redirect-URIs, Issuer/JWKS, Audience, Rollen und die Zählpunktzuordnung verifizieren. Danach den Browser- und Benutzerzugriff im FH-Cluster testen.
 5. Für den gemeinsamen Partnerlauf AIT- und IMC-URLs sowie Dienstberechtigungen abstimmen. Den geschützten Historienabruf, die Prognose und die freigegebene Marktposition als zusammenhängenden Test ausführen.
 
-[Betriebsanleitung](betrieb.md#container-und-kubernetes) · [Verträge und Zugriffe](schnittstellen.md)
+[FH-Bereitstellungsplan](fh-deployment.md) · [Betriebsanleitung](betrieb.md#container-und-kubernetes) · [Verträge und Zugriffe](schnittstellen.md)
 
 ## Historische Nachweise
 

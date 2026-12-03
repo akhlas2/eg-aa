@@ -16,7 +16,11 @@ from grundabrechnung import ANGEBOT, GESAMTVERBRAUCH, UEBERSCHUSS, VERBRAUCH
 from tagessummen_db import GESAMTERZEUGUNG, lade_register, register_pro_tag, register_vollstaendig
 
 router = APIRouter(tags=["AIT · EG-AA"])
-ait_bearer = HTTPBearer(auto_error=False, scheme_name="AITTagessummen")
+ait_bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="AITTagessummen",
+    description="Separater Schlüssel für AIT zum Lesen vollständiger historischer EG-Tagessummen.",
+)
 log = logging.getLogger(__name__)
 REGISTER = {GESAMTVERBRAUCH, GESAMTERZEUGUNG, VERBRAUCH, ANGEBOT, UEBERSCHUSS}
 
@@ -95,7 +99,7 @@ def bilde_ait_aggregate(mandant: str, von: dt.date, bis: dt.date, zeilen) -> AIT
     )
 
 
-@router.get("/ait/v1/tagessummen", response_model=AITHistorie)
+@router.get("/ait/v1/tagessummen", response_model=AITHistorie, summary="Historische EG-Tagessummen für AIT abrufen")
 def ait_tagessummen(
     response: Response,
     von: dt.date,

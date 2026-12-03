@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
 
-Die Screenshots zeigen die lokale EG-AA-Anwendung mit Messdaten aus der Laborumgebung. Zählpunkt- und Kundenkennungen sind in den Bildern anonymisiert. Der Handelsablauf verwendet den lokalen Testmarkt.
+Die Screenshots zeigen die lokale EG-AA-Anwendung mit Messdaten aus der Laborumgebung. Zählpunkt-, Kunden- und Positionskennungen sind in den Bildern anonymisiert. Der Handelsablauf verwendet den lokalen Testmarkt.
 
 ## Inhaltsverzeichnis
 
@@ -60,6 +60,6 @@ Die Kundenauswahl öffnet den **30-Tage-Verlauf**. Das Diagramm zeigt die Energi
 
 ## Prognose und Handel
 
-Die Ansicht führt vom Prognoseauftrag über das Ergebnis zur abgeleiteten Position. Im lokalen Beispiel für den **26.10.2026** bestätigt der Testmarkt eine Bedarfsposition.
+Die Ansicht führt vom Prognoseauftrag über das Ergebnis zur abgeleiteten Position. Im lokalen Beispiel für den **26.10.2026** zeigt die grüne Bestätigungskarte den Liefertag, die Bedarfsmenge, den Positionsstatus und die Positions-ID.
 
 ![Prognoseauftrag, Ergebnis und Bestätigung durch den lokalen Testmarkt](screenshots/09-prognose-und-handel.png)

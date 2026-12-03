@@ -1,0 +1,44 @@
+# FH-Bereitstellung vorbereiten
+
+[Start](../README.md) · [Betrieb](betrieb.md) · [Projektstand](projektstand.md) · [Schnittstellen](schnittstellen.md)
+
+Das Ziel ist `cloud-lab / grp-eg-aa`. Das eigene Backend liest OctoMesh direkt. Der frühere Dienst `tagessummen` war eine Übungsanwendung und ist aus dem Namespace entfernt.
+
+## Manifeste
+
+| Datei | Aufgabe |
+| --- | --- |
+| [kustomization.yaml](../deploy/fh/kustomization.yaml) | Setzt den Zielnamespace, erzeugt die nicht geheime Konfiguration und legt das Image für Backend und Importer zentral fest |
+| [backend.yaml](../deploy/fh/backend.yaml) | FastAPI und Dashboard auf Container-Port 8080, interner Service auf Port 80, Start-, Liveness- und Readiness-Prüfungen |
+| [importer.yaml](../deploy/fh/importer.yaml) | Ein Importer mit dem bestehenden automatischen Nachimport. Bei Updates wird die alte Instanz vor der neuen beendet. |
+| [postgres.yaml](../deploy/fh/postgres.yaml) | PostgreSQL 16 mit persistenter Speichernachfrage von 2 GiB. Zugriff über den internen Service `eg-aa-postgres`. Die NetworkPolicy erlaubt eingehend Port 5432 von Backend und Importer im Teamnamespace, sofern das FH-Netzwerk sie durchsetzt. |
+| [ingress.yaml](../deploy/fh/ingress.yaml) | Separater Entwurf für den Zugang über den vorgeschlagenen Host `eg-aa-backend.machasing.com` mit der im Labor verwendeten Klasse `nginx` |
+
+`kubectl kustomize deploy/fh` rendert nur die internen Ressourcen. Der Ingress ist separat, damit der Zugang von außen erst nach Abstimmung eingerichtet wird. Die Ressourcengrenzen liegen mit 1,5 CPU, 1,5 GiB RAM und 2 GiB persistentem Speicher für den Einzelbetrieb unter dem geprüften Teamkontingent von 4 CPU, 8 GiB RAM und 20 GiB Speicher. [INFRA-Vorgaben](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/07-team-infrastruktur.md) · [Ingress-Beispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/cluster/ingress.yaml)
+
+## Jetzt in WSL prüfen
+
+```bash
+cd ~/projekte/eg-aa
+kubectl kustomize deploy/fh
+docker build -f backend/Dockerfile -t eg-aa:fh-vorbereitung --build-arg APP_VERSION=fh-vorbereitung .
+PYTHONPATH=backend .venv/bin/python -m pytest backend/ -q
+```
+
+Diese Befehle rendern YAML, bauen ein lokales Docker-Image und führen die Backend-Tests aus. Der Manifest-Satz und der Ingress wurden zusätzlich per Server-Dry-Run im vorhandenen lokalen kind-Cluster geprüft. Der lokale Containertest umfasste PostgreSQL, `/healthz`, `/readyz` mit OctoMesh und den geschützten Tagessummenabruf. Bei deaktiviertem Entwicklungsmodus blieb die Dashboard-Datenroute ohne Anmeldung gesperrt. Der Importer schrieb den Testtag 23.10.2026 mit 36 vollständigen Tagesaggregaten in eine leere temporäre PostgreSQL-Datenbank.
+
+## Vor der späteren Freigabe
+
+1. **Registry und CI/CD.** Den von INFRA freigegebenen Registry-Pfad und die CI/CD-Vorlage übernehmen. Das getestete Image einem Release-Commit zuordnen und in `deploy/fh/kustomization.yaml` `registry.invalid/eg-aa/backend` sowie den Vorbereitungstag durch das veröffentlichte Image ersetzen. Backend und Importer verwenden dadurch denselben Stand.
+2. **Speicher.** INFRA soll die Standard-StorageClass und `ReadWriteOnce` für PostgreSQL bestätigen. Der Teamaccount kann StorageClasses nicht auflisten. Wenn es keine passende Standardklasse gibt, vorab `storageClassName` unter `volumeClaimTemplates` eintragen. Prüfen, ob die FH-Plattform die PostgreSQL-NetworkPolicy durchsetzt.
+3. **Zugangsdaten.** Drei eigene Secrets im Zielnamespace bereitstellen. Die Werte kommen aus geschützter Konfiguration und gehören weder in die Manifeste noch in die Registry. Der vorbereitete Build-Kontext enthält keine `.env`.
+
+   | Secret im FH-Cluster | Schlüssel |
+   | --- | --- |
+   | `eg-aa-octomesh` | `OCTO_CLIENT_ID`, `OCTO_CLIENT_SECRET`. Der OctoMesh-Mandant `eg-aa` steht in der ConfigMap. |
+   | `eg-aa-postgres` | `EG_POSTGRES_PASSWORT` als separates Passwort für die FH-Datenbank |
+   | `eg-aa-api` | `API_KEY` für die technische EG-API. `EG_AIT_TAGESSUMMEN_KEY` kommt erst für den abgestimmten historischen AIT-Abruf hinzu. |
+
+4. **Interner Smoke-Test nach der Freigabe.** Zuerst auf den PostgreSQL-Pod und den gebundenen Speicher warten. Danach Backend, Importer-Logs und Service-Erreichbarkeit prüfen. Einen Port-Forward zum eigenen `svc/eg-aa-backend` verwenden und `/healthz`, `/readyz` sowie die technische Tagesbilanz für einen bekannten Liefertag prüfen. `/readyz` bestätigt den OctoMesh-Zugang. Den Datenbankpfad zusätzlich über den Importstatus oder die geschützte AIT-Datenroute testen.
+5. **Historie.** Der neue FH-Speicher startet leer. Den vorhandenen Archivimport im FH-Importer für den gewünschten Zeitraum ausführen, zum Beispiel `python backend/import_tagessummen.py 2024-12-02 --bis 2026-12-01 --historie`, sobald Speicher und OctoMesh-Zugang verfügbar sind. Der Import überspringt bereits vollständige Tage. Nach dem Import die Abdeckung und den jüngsten gespeicherten Liefertag prüfen. Der automatische Import ergänzt laufend neu abgeschlossene Tage.
+6. **Externer Zugriff.** Hostname, Wildcard-Zertifikat und Browser-Anmeldung mit INFRA bestätigen, bevor der Ingress freigegeben wird. Die Dashboard-HTML-Seite und die geschützten Datenschnittstellen benötigen für einen nutzbaren Browserbetrieb die echte OIDC-Anbindung. Die Manifeste setzen `DASHBOARD_DEV_MODE=0` und `EG_PARTNER_TEST=0`. AIT-Dienstzugang und IMC-Testmarkt sind nach dem internen Betrieb separat abzustimmen. Der IMC-Versand außerhalb des lokalen Testmodus ist im Backend noch nicht freigeschaltet. Dash0 für den Team-Namespace mit INFRA prüfen. [Zugänge und Partnerverträge](schnittstellen.md)

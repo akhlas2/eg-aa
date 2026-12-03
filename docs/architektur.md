@@ -17,7 +17,7 @@
 | Lokale Datenbank | Docker Compose, PostgreSQL auf `127.0.0.1:55432` | Importierte Tagessummen für Historie und AIT |
 | Lokaler Partner-Testdienst | WSL, `127.0.0.1:8001` | Simuliert AIT und den IMC-Testmarkt |
 | Lokale Kubernetes-Übung | kind-Cluster `vsct`, Kontext `kind-vsct`, Namespace `grp-uebung` | Lehr-Referenzdienst und Ausfallübungen |
-| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Lehr-Referenzdienst `tagessummen` und Ziel für das eigene Deployment |
+| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Ziel für das eigene Deployment. Der frühere Lehrdienst ist entfernt. |
 | OctoMesh | Mandant `eg-aa` | Fachliche Stammdaten und Viertelstundenwerte |
 
 Die WSL-App und die kind-Übung laufen getrennt. Das Lehrprojekt befindet sich in `~/projekte/vsct-lab-studierende/beispiele/tagessummen`. Der vorübergehende Testnamespace `eg-aa-local` samt Datenbankkopie wurde zurückgebaut. Die Entwicklung verwendet die bestehende Compose-Datenbank. [Betrieb der lokalen App](betrieb.md#lokal-starten)
@@ -39,6 +39,7 @@ flowchart LR
 | Funktion | Datenquelle |
 |---|---|
 | Gewählter Liefertag, Einzeltagsbilanz und Einzeltags-Datenqualität | Direktes OctoMesh-Lesen |
+| Technische API-Routen `/eg/tagessummen` und `/eg/tagesbilanz` | Dieselben OctoMesh-Tagessummen wie im Dashboard |
 | Datenqualität von–bis | Zeitstempel aller erfassten Messreihen direkt aus OctoMesh, nacheinander je Liefertag |
 | Zählpunktliste | Zählpunkte mit zugeordneten OctoMesh-Messreihen und Prüfstatus für den gewählten Tag |
 | Nettoverlauf, Monatsprofile und Importstatus | Lokales PostgreSQL |

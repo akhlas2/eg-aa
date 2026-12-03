@@ -23,7 +23,6 @@ def client(monkeypatch):
     monkeypatch.setenv("DASHBOARD_DEV_MODE", "0")
     monkeypatch.setattr(main, "pruefe_eg_datenqualitaet", Mock(return_value=beispiel_qualitaet()))
     monkeypatch.setattr(main, "summen_eines_tags", Mock(return_value=beispiel_tagessummen()["tage"][0]))
-    monkeypatch.setattr(main, "lade_tagessummen", Mock(side_effect=AssertionError("Port-Forward darf nicht benutzt werden")))
     with TestClient(main.app, base_url="http://localhost", client=("127.0.0.1", 50000)) as local:
         yield local
 
@@ -65,7 +64,6 @@ def test_luecken_bleiben_sichtbar(client, monkeypatch):
     assert response.json()["tagesbilanz"] is None
     assert response.json()["datenqualitaet"]["ergebnisse"] == qualitaet["ergebnisse"]
     main.summen_eines_tags.assert_not_called()
-    main.lade_tagessummen.assert_not_called()
 
 
 def test_ausfall_tagessummen(client, monkeypatch):

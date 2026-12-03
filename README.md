@@ -10,9 +10,9 @@ EG-AA ist die Anwendung von Team AA im Labor **Verteilte Systeme und Cloud-Techn
 
 ## Projektstand
 
-Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Sie bietet Tagesbilanzen, Energieprofile, Datenqualität und eine Grundabrechnung mit 30-Tage-Kundenverlauf. PostgreSQL enthält **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **84 Backend-Tests** und der lokale Ablauf mit AIT- und IMC-Testdiensten sind geprüft.
+Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Sie bietet Tagesbilanzen, Energieprofile, Datenqualität und eine Grundabrechnung mit 30-Tage-Kundenverlauf. PostgreSQL enthält **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **95 Backend-Tests** und der lokale Ablauf mit AIT- und IMC-Testdiensten sind geprüft.
 
-Im FH-Namespace `grp-eg-aa` ist der **Lehr-Referenzdienst `tagessummen`** nachgewiesen. Das Deployment der eigenen Anwendung und der gemeinsame Test mit den bereitgestellten AIT- und IMC-Diensten stehen aus. [Nachweise und nächste Schritte](docs/projektstand.md)
+Die Bereitstellung des eigenen Backends in `grp-eg-aa` ist lokal vorbereitet. Das FH-Deployment und der gemeinsame Test mit AIT und IMC stehen aus. [FH-Bereitstellung](docs/fh-deployment.md) · [Projektstand](docs/projektstand.md)
 
 ## Schnellstart
 
@@ -42,6 +42,7 @@ bash scripts/test-lokal.sh
 | [Dashboard-Rundgang](docs/dashboard.md) | Alle sieben Menüs, Screenshots und das lokale Prognosebeispiel |
 | [Architektur und Daten](docs/architektur.md) | Umgebungen, Datenquellen, Zeitregeln und Kennzahlen |
 | [Betrieb und Tests](docs/betrieb.md) | WSL-Start, Konfiguration, Datenimport, Diagnose und Git-Workflow |
+| [FH-Bereitstellung](docs/fh-deployment.md) | Manifeste, lokale Prüfung, Registry, Speicher und Zugänge |
 | [Schnittstellen und Zugriffe](docs/schnittstellen.md) | EG-AA-API, Rollen, AIT-Datenabruf und IMC-Testmarkt |
 | [Projektstand und nächste Schritte](docs/projektstand.md) | Geprüfte Ergebnisse, Meilensteine, FH-Vorbereitung und bisherige Nachweise |
 

@@ -9,14 +9,25 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import jwt
-from fastapi import Depends, Header, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from jwt.exceptions import PyJWKClientConnectionError, PyJWTError
 
 from permissions import Benutzer, Rolle
 
 
-bearer = HTTPBearer(auto_error=False)
+bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="EGAAUserToken",
+    bearerFormat="JWT",
+    description="Persönliches EG-AA-Zugriffstoken vom registrierten OIDC-Client.",
+)
+service_key = APIKeyHeader(
+    name="X-API-Key",
+    auto_error=False,
+    scheme_name="EGAAApiKey",
+    description="Technischer EG-AA-Schlüssel (API_KEY in der lokalen .env).",
+)
 
 
 @lru_cache(maxsize=1)
@@ -109,7 +120,7 @@ def authentifiziere_benutzer(
 
 
 def authentifiziere_service(
-    x_api_key: str | None = Header(default=None),
+    x_api_key: str | None = Depends(service_key),
 ) -> str:
     """Prüft den technischen API-Key.
 

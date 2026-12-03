@@ -254,6 +254,47 @@
     .prognose-schritte p { margin: 8px 0 0; }
     .prognose-schritte p + button { margin-top: 12px; }
     .prognose-daten { margin-top: 16px; }
+    .positionsbestaetigung {
+      margin-top: 16px;
+      padding: clamp(16px, 2.5vw, 24px);
+      border: 1px solid #a9d7c6;
+      border-left: 4px solid #147c65;
+      border-radius: 14px;
+      background: #eef9f4;
+      color: #174b3c;
+    }
+    .positionsbestaetigung h2 { margin: 0 0 3px; }
+    .positionskopf { display: flex; gap: 12px 20px; align-items: start; justify-content: space-between; flex-wrap: wrap; }
+    .positionskopf p { margin: 0; }
+    .positionsstatus {
+      display: inline-block;
+      border-radius: 7px;
+      padding: 5px 9px;
+      background: #dbf0e6;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .positionsdaten {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+      gap: 10px 16px;
+      margin: 16px 0 0;
+    }
+    .positionsdaten dt { font-size: 13px; }
+    .positionsdaten dd { margin: 3px 0 0; font-size: 19px; font-weight: 700; }
+    .positionskennung {
+      display: block;
+      width: fit-content;
+      max-width: 100%;
+      margin-top: 4px;
+      padding: 5px 9px;
+      border: 1px solid #c1e0d3;
+      border-radius: 7px;
+      background: #fff;
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+    .positionskennung-titel { margin: 13px 0 0; font-size: 13px; font-weight: 650; }
     .kundenwahl[aria-expanded="true"] { background: #482d91; }
     .analyse-summe { padding: 8px 12px; border-radius: 9px; background: #eee8fb; color: #442581; }
     .diagramm-legende .verbrauch, .bilanzdiagramm .verbrauch { background: #704dc6; fill: #704dc6; }
@@ -781,6 +822,22 @@
           <div class="kennzahl"><dt>Messdaten bis</dt><dd class="kennzahl-wert" id="prognose-datenstand">–</dd><dd class="hinweis" id="prognose-modell"></dd></div>
         </dl>
         <p id="testposition-status" class="statuszeile" role="status"></p>
+        <section id="testposition-bestaetigung" class="positionsbestaetigung" aria-labelledby="testposition-titel" hidden>
+          <div class="positionskopf">
+            <div>
+              <h2 id="testposition-titel" tabindex="-1">Position bestätigt</h2>
+              <p>Lokaler IMC-Testmarkt</p>
+            </div>
+            <span class="positionsstatus" id="testposition-marktstatus"></span>
+          </div>
+          <dl class="positionsdaten">
+            <div><dt>Liefertag</dt><dd id="testposition-datum"></dd></div>
+            <div><dt>Positionstyp</dt><dd id="testposition-typ"></dd></div>
+            <div><dt>Menge</dt><dd id="testposition-menge"></dd></div>
+          </dl>
+          <p class="positionskennung-titel" id="testposition-id-titel">Positions-ID</p>
+          <code class="positionskennung" id="testposition-id" aria-labelledby="testposition-id-titel"></code>
+        </section>
       </section>
     </section>
   </main>
@@ -1671,6 +1728,7 @@
     const prognoseDaten = document.getElementById("prognose-daten");
     const testpositionSenden = document.getElementById("testposition-senden");
     const testpositionStatus = document.getElementById("testposition-status");
+    const testpositionBestaetigung = document.getElementById("testposition-bestaetigung");
     let prognoseAnfrage;
     let prognoseDatum;
 
@@ -1685,6 +1743,7 @@
       prognoseDaten.hidden = true;
       testpositionSenden.hidden = true;
       testpositionStatus.textContent = "";
+      testpositionBestaetigung.hidden = true;
       anzeigen("prognose-markt-hinweis", "Sobald ein Angebot oder Bedarf vorliegt, kannst du die Position im lokalen Testmarkt bestätigen.");
     }
 
@@ -1774,6 +1833,7 @@
       const datum = prognoseDatum;
       if (!datum || datum !== prognoseDatumEingabe.value) return;
       testpositionSenden.disabled = true;
+      testpositionBestaetigung.hidden = true;
       testpositionStatus.className = "statuszeile";
       testpositionStatus.textContent = "Position wird an den lokalen Testmarkt gesendet …";
       try {
@@ -1783,7 +1843,22 @@
         const daten = await antwort.json();
         if (datum !== prognoseDatum) return;
         if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
-        testpositionStatus.textContent = `Lokaler Testmarkt bestätigt Position ${daten.position.id}.`;
+        const { position } = daten;
+        if (!position) {
+          testpositionStatus.textContent = "Für diese Prognose ergibt sich keine Handelsposition.";
+          return;
+        }
+        anzeigen("testposition-marktstatus", position.status === "OPEN" ? "Positionsstatus · Offen" : position.status);
+        anzeigen("testposition-datum", liefertag(position.deliveryDate));
+        anzeigen("testposition-typ", position.type === "OFFER" ? "Angebot" : "Bedarf");
+        anzeigen("testposition-menge", kwh(position.quantityKwh));
+        anzeigen("testposition-id", position.id);
+        testpositionStatus.textContent = "";
+        testpositionBestaetigung.hidden = false;
+        if (!document.getElementById("ansicht-prognose").hidden) {
+          testpositionBestaetigung.scrollIntoView({ block: "nearest" });
+          document.getElementById("testposition-titel").focus({ preventScroll: true });
+        }
       } catch (fehler) {
         if (datum === prognoseDatum) {
           testpositionStatus.className = "statuszeile fehler";

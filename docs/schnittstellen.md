@@ -12,17 +12,26 @@
 
 ## EG-AA-API
 
-Im lokalen Lauf beschreiben [Swagger UI](http://127.0.0.1:8000/docs) und [OpenAPI](http://127.0.0.1:8000/openapi.json) die veröffentlichten Routen. Datumsparameter verwenden ISO `JJJJ-MM-TT`. Die lokale Oberfläche stellt sie deutsch dar.
+Die [interaktive API-Dokumentation](http://127.0.0.1:8000/docs) zeigt Routen, Eingaben, Zugriff und Antworten. Mit **Try it out** und **Execute** kannst du eine echte Anfrage an die laufende App schicken. [OpenAPI als JSON](http://127.0.0.1:8000/openapi.json) enthält dieselbe Beschreibung in maschinenlesbarer Form für andere Teams und deren Testwerkzeuge. Datumsparameter verwenden ISO `JJJJ-MM-TT`.
 
 | Route | Zweck und Datenquelle | Zugriff |
 |---|---|---|
-| `GET /healthz`, `GET /readyz` | Prozessstatus und OctoMesh-Bereitschaft | Ohne Dienstschlüssel |
-| `GET /tagessummen?von=…&bis=…` | Technische Registersumme aus OctoMesh für bis zu 31 Tage | `X-API-Key` |
-| `GET /eg/tagessummen?datum=…`, `GET /eg/tagesbilanz?datum=…` | Referenz-Tagessummen und daraus berechnete Ist-Bilanz mit Qualitätsprüfung | `X-API-Key` |
-| `GET /eg/datenqualitaet?datum=…&anker_id=…`, `GET /eg/datenqualitaet/gesamt?datum=…` | OctoMesh-Zeitstempel für einen oder alle Anker | `X-API-Key` |
+| `GET /healthz` | Prüft, ob der Prozess antwortet. | Ohne Dienstschlüssel |
+| `GET /readyz` | Prüft die OctoMesh-Konfiguration und den Tokenabruf. | Ohne Dienstschlüssel |
+| `GET /eg/tagessummen` | kWh und Anzahl der Viertelstundenwerte je Register aus OctoMesh. Entweder `datum` oder `von` und `bis` für bis zu 31 Tage eingeben. | `X-API-Key` |
+| `GET /eg/tagesbilanz` | Liefert Überschuss, Bedarf und Nettoenergie für einen Liefertag bei vollständigen Messreihen. | `X-API-Key` |
+| `GET /eg/datenqualitaet` | Prüft die Viertelstunden einer einzelnen Messreihe über `anker_id`. | `X-API-Key` |
+| `GET /eg/datenqualitaet/gesamt` | Prüft alle Messreihen für einen Liefertag. | `X-API-Key` |
 | `GET /eg/benutzer/datenqualitaet/gesamt` | Gesamtprüfung für einen Liefertag | Bearer-Token mit Adminrolle |
 | `GET /eg/benutzer/datenqualitaet` | Einzelner Messdaten-Anker für einen Liefertag | Bearer-Token und serverseitig geprüfte Zählpunktzuordnung |
 | `GET /ait/v1/tagessummen` | Vollständige historische EG-Aggregate aus PostgreSQL | Eigener AIT-Bearer-Schlüssel |
+| `POST /dashboard/api/prognose` | Startet eine Prognose für den Liefertag und liefert den Auftragsstatus. | Admin-Token oder lokaler Entwicklungsmodus, mit `X-EG-AA-Action: 1` |
+| `GET /dashboard/api/prognose` | Ruft Status und gegebenenfalls Ergebnis desselben Auftrags ab. | Admin-Token oder lokaler Entwicklungsmodus |
+| `POST /dashboard/api/testmarkt` | Sendet die aus der Prognose abgeleitete Position an den lokalen Testmarkt. | Admin-Token oder lokaler Entwicklungsmodus, mit `X-EG-AA-Action: 1` |
+
+Der frühere Pfad `/tagessummen?von=…&bis=…` bleibt für bestehende Aufrufe erreichbar. In Swagger steht die zusammengeführte Funktion unter `/eg/tagessummen`.
+
+Unter **Schemas** zeigt `AITHistorie` den Aufbau der Antwort für einen ganzen Zeitraum und `AITTag` die Daten eines einzelnen historischen Liefertags. `HTTPValidationError` und `ValidationError` beschreiben die Fehlermeldungen bei ungültigen Eingaben und das jeweils betroffene Feld.
 
 `GET /dashboard` liefert die HTML-Oberfläche. Die Datenseiten unter `/dashboard/api/` sind geschützt. Ihre wichtigsten Datenpfade sind:
 
@@ -33,6 +42,8 @@ Im lokalen Lauf beschreiben [Swagger UI](http://127.0.0.1:8000/docs) und [OpenAP
 - `prognose` nimmt mit `POST` einen Auftrag an beziehungsweise liest mit `GET` den Status. `POST /dashboard/api/testmarkt` sendet eine Position an den lokalen Testmarkt. Beide POST-Aufrufe erfordern zusätzlich `X-EG-AA-Action: 1`.
 
 ## Benutzer und Dienstzugriffe
+
+**Authorize** hinterlegt die Zugangsdaten für die nachfolgenden Swagger-Aufrufe. `EGAAApiKey` verwendet den lokalen `API_KEY` als Header `X-API-Key`. `EGAAUserToken` verwendet ein persönliches OIDC-Zugriffstoken und `AITTagessummen` den separaten `EG_AIT_TAGESSUMMEN_KEY`. Bei den beiden Bearer-Feldern nur den Tokenwert eingeben. Swagger ergänzt `Bearer` im HTTP-Header.
 
 Die Dashboard-Daten verlangen die Adminrolle für EG-AA. Für die Entwicklung ermöglicht `DASHBOARD_DEV_MODE=1` direkten Loopback-Zugriff über `localhost` oder `127.0.0.1` ohne Authentifizierungsheader. Für die FH-Bereitstellung erfolgt die Authentifizierung über den abgestimmten OIDC-Zugang.
 

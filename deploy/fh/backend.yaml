@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eg-aa-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eg-aa-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eg-aa-backend
+        app.kubernetes.io/part-of: eg-aa
+        eg-aa-db-client: "true"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: eg-aa-backend
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: eg-aa-config
+          env:
+            - name: OCTO_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-octomesh
+                  key: OCTO_CLIENT_ID
+            - name: OCTO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-octomesh
+                  key: OCTO_CLIENT_SECRET
+            - name: EG_POSTGRES_PASSWORT
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-postgres
+                  key: EG_POSTGRES_PASSWORT
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-api
+                  key: API_KEY
+            - name: EG_AIT_TAGESSUMMEN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-api
+                  key: EG_AIT_TAGESSUMMEN_KEY
+                  optional: true
+            - name: DASHBOARD_DEV_MODE
+              value: "0"
+            - name: EG_PARTNER_TEST
+              value: "0"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 17
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eg-aa-backend
+spec:
+  selector:
+    app.kubernetes.io/name: eg-aa-backend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

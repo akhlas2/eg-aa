@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eg-aa-importer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eg-aa-importer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eg-aa-importer
+        app.kubernetes.io/part-of: eg-aa
+        eg-aa-db-client: "true"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: importer
+          image: eg-aa-backend
+          args: ["python", "backend/import_tagessummen.py", "--automatisch"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          envFrom:
+            - configMapRef:
+                name: eg-aa-config
+          env:
+            - name: OCTO_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-octomesh
+                  key: OCTO_CLIENT_ID
+            - name: OCTO_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-octomesh
+                  key: OCTO_CLIENT_SECRET
+            - name: EG_POSTGRES_PASSWORT
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-postgres
+                  key: EG_POSTGRES_PASSWORT
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

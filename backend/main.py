@@ -1,12 +1,8 @@
-"""Tagessummen-Dienst: Beispiel für das Labor am 11.11.2026.
-
-Liest die 15-Minuten-Werte einer Energiegemeinschaft über die GraphQL-API von OctoMesh
-und liefert je Kalendertag die Summe pro Register. Ein Vorschlag als Startpunkt für die
-Schnittstelle „Tagessummen/Tagesprofil“ an AIT, kein Vertrag.
+"""Backend der Energiegemeinschaft EG-AA mit Dashboard, Daten- und Partner-APIs.
 
 Konfiguration nur über Umgebungsvariablen (im Cluster aus ConfigMap und Secret):
 
-    OCTO_TENANT          Mandant, z. B. eg-lehrende
+    OCTO_TENANT          Mandant, z. B. eg-aa
     OCTO_CLIENT_ID       Client-Credentials-Client mit Rolle StreamDataReader   (Secret)
     OCTO_CLIENT_SECRET   dessen Secret                                          (Secret)
     API_KEY              Schlüssel, den Aufrufer im Header X-API-Key mitschicken (Secret)
@@ -19,7 +15,6 @@ import datetime as dt
 import json
 import logging
 import os
-import secrets
 import socket
 import time
 from functools import partial
@@ -29,7 +24,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import psycopg
 from ait_tagessummen import router as ait_router
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from auth import authentifiziere_benutzer, authentifiziere_service
 from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from tagessummen_db import lade_importstatus, lade_monatsprofil, lade_nettoverlauf
@@ -60,7 +55,18 @@ MAX_TAGE = 31
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("tagessummen")
 
-app = FastAPI(title="Tagessummen", version=VERSION)
+app = FastAPI(
+    title="EG-AA API",
+    version=VERSION,
+    description="Energiedaten, Datenqualität und Partner-Schnittstellen der Energiegemeinschaft EG-AA.",
+    openapi_tags=[
+        {"name": "Betrieb", "description": "Prozessstatus und OctoMesh-Bereitschaft."},
+        {"name": "EG-AA · Energiedaten", "description": "Messdaten und Auswertungen für technische Clients."},
+        {"name": "EG-AA · Benutzerzugriff", "description": "Datenqualität mit persönlichem Token und Rollenprüfung."},
+        {"name": "AIT · EG-AA", "description": "Historische Tageswerte für den AIT-Prognosedienst."},
+        {"name": "EG-AA · Prognose und Handel", "description": "Prognoseauftrag, Ergebnis und separater Positionsversand."},
+    ],
+)
 app.include_router(ait_router)
 
 # Das Token liegt nur im Arbeitsspeicher dieses Pods und wird nie ausgegeben.
@@ -120,36 +126,42 @@ def summen_eines_tags(tag: dt.date) -> dict:
     return {"datum": tag.isoformat(), "viertelstunden": int((bis - von).total_seconds() // 900), "register": register}
 
 
-def pruefe_schluessel(x_api_key: str | None):
-    if not API_KEY or not x_api_key or not secrets.compare_digest(x_api_key, API_KEY):
-        raise HTTPException(status_code=401, detail="X-API-Key fehlt oder ist falsch")
-
-
-@app.get("/tagessummen")
-def tagessummen(response: Response,
-                von: dt.date = Query(description="erster Tag, z. B. 2026-10-24"),
-                bis: dt.date = Query(description="letzter Tag (inklusive)"),
-                x_api_key: str | None = Header(default=None)):
-    pruefe_schluessel(x_api_key)
-    if bis < von or (bis - von).days >= MAX_TAGE:
-        raise HTTPException(status_code=400, detail=f"Zeitraum: von <= bis, höchstens {MAX_TAGE} Tage")
-    response.headers["X-Pod"] = POD
-    try:
-        tage = [summen_eines_tags(von + dt.timedelta(days=i)) for i in range((bis - von).days + 1)]
-    except (httpx.HTTPError, RuntimeError) as e:
-        log.error("OctoMesh-Abfrage fehlgeschlagen: %s", e)
-        raise HTTPException(status_code=502, detail="OctoMesh nicht erreichbar oder Abfrage abgelehnt")
-    log.info("tagessummen %s..%s, %d Tage", von, bis, len(tage))
+def tagessummen_daten(von: dt.date, bis: dt.date) -> dict:
+    tage = [summen_eines_tags(von + dt.timedelta(days=i)) for i in range((bis - von).days + 1)]
     return {"mandant": TENANT, "zeitzone": str(ZEITZONE), "version": VERSION, "tage": tage}
 
 
-@app.get("/healthz")
+def tagessummen_antwort(response: Response, von: dt.date, bis: dt.date) -> dict:
+    if bis < von or (bis - von).days >= MAX_TAGE:
+        raise HTTPException(status_code=400, detail=f"Zeitraum: von <= bis, höchstens {MAX_TAGE} Tage")
+    if von == dt.date.min or bis == dt.date.max:
+        raise HTTPException(status_code=400, detail="Datumsgrenze für den Wiener Liefertag überschritten")
+    response.headers["X-Pod"] = POD
+    try:
+        daten = tagessummen_daten(von, bis)
+    except (httpx.HTTPError, RuntimeError) as fehler:
+        log.error("OctoMesh-Abfrage für Tagessummen fehlgeschlagen")
+        raise HTTPException(
+            status_code=502,
+            detail="Tagessummen konnten nicht aus OctoMesh geladen werden.",
+        ) from fehler
+    log.info("tagessummen %s..%s, %d Tage", von, bis, len(daten["tage"]))
+    return daten
+
+
+@app.get("/tagessummen", include_in_schema=False, dependencies=[Depends(authentifiziere_service)])
+def tagessummen(response: Response, von: dt.date, bis: dt.date):
+    """Kompatibilitätsroute für frühere Clients mit einem Datumsbereich."""
+    return tagessummen_antwort(response, von, bis)
+
+
+@app.get("/healthz", tags=["Betrieb"], summary="Prozessstatus prüfen")
 def healthz():
     """Liveness: Der Prozess antwortet."""
     return {"status": "ok", "pod": POD, "version": VERSION}
 
 
-@app.get("/readyz")
+@app.get("/readyz", tags=["Betrieb"], summary="OctoMesh-Bereitschaft prüfen")
 def readyz():
     """Readiness: Konfiguration vollständig und ein Token von OctoMesh zu bekommen."""
     fehlt = [n for n, v in [("OCTO_TENANT", TENANT), ("OCTO_CLIENT_ID", CLIENT_ID),
@@ -166,7 +178,7 @@ def readyz():
 from data_quality import pruefe_vollstaendigkeit
 
 
-@app.get("/datenqualitaet/test")
+@app.get("/datenqualitaet/test", include_in_schema=False)
 def datenqualitaet_test(
     datum: dt.date,
     anzahl_werte: int
@@ -177,41 +189,41 @@ def datenqualitaet_test(
 
 
 
-from tagessummen_client import lade_tagessummen
 from tagesbilanz import berechne_tagesbilanz
 
 
-@app.get("/eg/tagessummen")
+@app.get(
+    "/eg/tagessummen",
+    tags=["EG-AA · Energiedaten"],
+    summary="Tagessummen für einen Tag oder Zeitraum abrufen",
+    dependencies=[Depends(authentifiziere_service)],
+)
 def eg_tagessummen(
-    datum: dt.date,
-    x_api_key: str | None = Header(default=None)
+    response: Response,
+    datum: dt.date | None = Query(default=None, description="Ein einzelner Wiener Liefertag."),
+    von: dt.date | None = Query(default=None, description="Erster Tag des Zeitraums."),
+    bis: dt.date | None = Query(default=None, description="Letzter Tag des Zeitraums, einschließlich."),
 ):
-    """Lädt die Tagessummen unserer Energiegemeinschaft."""
+    """Lädt kWh und Anzahl der Viertelstundenwerte je Register direkt aus OctoMesh.
 
-    # Zugriff nur mit gültigem API-Key erlauben
-    pruefe_schluessel(x_api_key)
-
-    try:
-        return lade_tagessummen(datum)
-
-    except httpx.HTTPError:
-        raise HTTPException(
-            status_code=502,
-            detail="Tagessummen-Dienst nicht erreichbar"
-        )
+    Verwende entweder `datum` oder `von` und `bis` für bis zu 31 Tage.
+    """
+    if datum is not None and von is None and bis is None:
+        return tagessummen_antwort(response, datum, datum)
+    if datum is None and von is not None and bis is not None:
+        return tagessummen_antwort(response, von, bis)
+    raise HTTPException(status_code=422, detail="Entweder datum oder von und bis angeben")
 
 
-@app.get("/eg/tagesbilanz")
-def eg_tagesbilanz(
-    datum: dt.date,
-    x_api_key: str | None = Header(default=None)
-):
+@app.get(
+    "/eg/tagesbilanz",
+    tags=["EG-AA · Energiedaten"],
+    summary="Ist-Tagesbilanz mit Datenqualitätsprüfung abrufen",
+    dependencies=[Depends(authentifiziere_service)],
+)
+def eg_tagesbilanz(datum: dt.date):
     """Berechnet die Ist-Tagesbilanz nur bei vollständigen Messdaten."""
 
-    # 1. Zugriff prüfen
-    pruefe_schluessel(x_api_key)
-
-    # 2. Datenqualität aller Messdaten-Anker überprüfen
     try:
         qualitaet = pruefe_eg_datenqualitaet(datum)
     except Exception as fehler:
@@ -223,7 +235,7 @@ def eg_tagesbilanz(
     return bilanz_mit_qualitaet(datum, qualitaet)
 
 
-def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict, tagessummen_laden=None):
+def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict):
     zusammenfassung = qualitaet["zusammenfassung"]
 
     if (
@@ -241,14 +253,13 @@ def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict, tagessummen_laden=None
 
     # 3. Tagessummen abrufen und Tagesbilanz berechnen
     try:
-        abruf = tagessummen_laden or lade_tagessummen
-        tagessummen = abruf(datum)
+        tagessummen = tagessummen_daten(datum, datum)
         bilanz = berechne_tagesbilanz(tagessummen)
 
     except (httpx.HTTPError, RuntimeError) as fehler:
         raise HTTPException(
             status_code=502,
-            detail="Tagessummen-Dienst nicht erreichbar"
+            detail="Tagessummen konnten nicht aus OctoMesh geladen werden."
         ) from fehler
 
     except ValueError as fehler:
@@ -273,15 +284,15 @@ from octomesh_client import lade_messdaten_anker, lade_zeitstempel
 from data_quality import pruefe_zeitstempel
 
 
-@app.get("/eg/datenqualitaet")
-def eg_datenqualitaet(
-    datum: dt.date,
-    anker_id: str,
-    x_api_key: str | None = Header(default=None)
-):
+@app.get(
+    "/eg/datenqualitaet",
+    tags=["EG-AA · Energiedaten"],
+    summary="Datenqualität einer Messreihe prüfen",
+    dependencies=[Depends(authentifiziere_service)],
+)
+def eg_datenqualitaet(datum: dt.date, anker_id: str):
     """Prüft die Datenqualität eines Messdaten-Ankers."""
 
-    pruefe_schluessel(x_api_key)
     return qualitaet_eines_ankers(datum, anker_id)
 
 
@@ -308,11 +319,13 @@ def qualitaet_eines_ankers(datum: dt.date, anker_id: str):
 from eg_data_quality import pruefe_eg_datenqualitaet, pruefe_eg_zeitraumtag
 
 
-@app.get("/eg/datenqualitaet/gesamt")
-def eg_datenqualitaet_gesamt(
-    datum: dt.date,
-    service_id: str = Depends(authentifiziere_service),
-):
+@app.get(
+    "/eg/datenqualitaet/gesamt",
+    tags=["EG-AA · Energiedaten"],
+    summary="Datenqualität aller EG-Messreihen prüfen",
+    dependencies=[Depends(authentifiziere_service)],
+)
+def eg_datenqualitaet_gesamt(datum: dt.date):
     """Prüft die Datenqualität aller EG-Messdaten-Anker."""
     return gesamtqualitaet(datum)
 
@@ -357,7 +370,11 @@ def pruefe_gesamtzugriff(benutzer: Benutzer):
         raise HTTPException(status_code=403, detail="Zugriff verweigert")
 
 
-@app.get("/eg/benutzer/datenqualitaet/gesamt")
+@app.get(
+    "/eg/benutzer/datenqualitaet/gesamt",
+    tags=["EG-AA · Benutzerzugriff"],
+    summary="Datenqualität der Gemeinschaft als Admin prüfen",
+)
 def benutzer_gesamtqualitaet(
     datum: dt.date, benutzer: Benutzer = Depends(benutzer_der_eg)
 ):
@@ -365,7 +382,11 @@ def benutzer_gesamtqualitaet(
     return gesamtqualitaet(datum)
 
 
-@app.get("/eg/benutzer/datenqualitaet")
+@app.get(
+    "/eg/benutzer/datenqualitaet",
+    tags=["EG-AA · Benutzerzugriff"],
+    summary="Datenqualität einer berechtigten Messreihe prüfen",
+)
 def benutzer_ankerqualitaet(
     datum: dt.date, anker_id: str, benutzer: Benutzer = Depends(benutzer_der_eg)
 ):
@@ -429,7 +450,8 @@ def pruefe_dashboard_zugriff(
         and "authorization" not in request.headers
         and "x-api-key" not in request.headers
     ):
-        pruefe_schluessel(API_KEY)
+        if not API_KEY:
+            raise HTTPException(status_code=401, detail="X-API-Key fehlt oder ist falsch")
     else:
         raise HTTPException(
             status_code=404,
@@ -474,8 +496,26 @@ def dashboard_datenqualitaet_zeitraum(
     )
 
 
-@app.post("/dashboard/api/prognose", tags=["EG-AA · Prognose und Handel"])
-@app.get("/dashboard/api/prognose", tags=["EG-AA · Prognose und Handel"])
+AKTIONSHEADER_DOKU = {"parameters": [{
+    "name": "X-EG-AA-Action",
+    "in": "header",
+    "required": True,
+    "schema": {"type": "string", "enum": ["1"]},
+    "description": "Mit 1 bestätigst du die Aktion ausdrücklich.",
+}]}
+
+
+@app.post(
+    "/dashboard/api/prognose",
+    tags=["EG-AA · Prognose und Handel"],
+    summary="Prognose für den Liefertag anfragen",
+    openapi_extra=AKTIONSHEADER_DOKU,
+)
+@app.get(
+    "/dashboard/api/prognose",
+    tags=["EG-AA · Prognose und Handel"],
+    summary="Status und Ergebnis eines Prognoseauftrags abrufen",
+)
 def dashboard_prognose(
     request: Request, datum: dt.date,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
@@ -496,7 +536,12 @@ def dashboard_prognose(
         raise HTTPException(502, "Prognosedienst nicht erreichbar oder Antwort ungültig") from fehler
 
 
-@app.post("/dashboard/api/testmarkt", tags=["EG-AA · Prognose und Handel"])
+@app.post(
+    "/dashboard/api/testmarkt",
+    tags=["EG-AA · Prognose und Handel"],
+    summary="Position an den lokalen Testmarkt senden",
+    openapi_extra=AKTIONSHEADER_DOKU,
+)
 def dashboard_testmarkt(
     request: Request, datum: dt.date,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
@@ -593,7 +638,7 @@ def dashboard_uebersicht(
     qualitaet = gesamtqualitaet(datum)
     bilanzfehler = None
     try:
-        bilanz = bilanz_mit_qualitaet(datum, qualitaet, lade_dashboard_tagessummen)
+        bilanz = bilanz_mit_qualitaet(datum, qualitaet)
     except HTTPException as fehler:
         if fehler.status_code not in (422, 502):
             raise
@@ -611,8 +656,3 @@ def dashboard_uebersicht(
         "bilanzfehler": bilanzfehler,
         "datenqualitaet": qualitaet,
     }
-
-
-def lade_dashboard_tagessummen(datum: dt.date) -> dict:
-    """Aggregiert die Tagessummen direkt im OctoMesh-Mandanten."""
-    return {"mandant": TENANT, "tage": [summen_eines_tags(datum)]}
