@@ -23,6 +23,7 @@ Arbeite in WSL unter `~/projekte/eg-aa`. Python 3.12 läuft in `.venv`. Docker C
 | `EG_POSTGRES_PASSWORT` | Passwort der Datenbank `eg_aa` |
 | `EG_POSTGRES_HOST`, `EG_POSTGRES_PORT` | Im WSL-Backend standardmäßig `127.0.0.1:55432`, im Compose-Importer `postgres:5432` |
 | `EG_AIT_TAGESSUMMEN_KEY` | Separater Bearer-Schlüssel für die EG-Historie. Der Schlüssel muss von `API_KEY` verschieden sein. |
+| `EG_DASHBOARD_DEMO_ZAEHLPUNKT` | Lokale OctoMesh-Zählpunkt-ID für die Mitgliederansicht der Rollen-Demo. Die Zuordnung wird nur im lokalen Entwicklungsmodus verwendet. |
 
 Die zulässigen OIDC-Einstellungen und Partnerzugänge stehen bei den [Schnittstellen](schnittstellen.md). Zugangsdaten, private kubeconfigs, personenbezogene Zählpunktzuordnungen und Datenbankkopien gehören in geschützte lokale Ablagen.
 

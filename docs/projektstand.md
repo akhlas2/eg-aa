@@ -20,7 +20,8 @@
 | OctoMesh-Datenqualität | **16 Zählpunkte, 36 Messreihen**. Vom 24. bis 26.10.2026 waren 36 von 36 Messreihen pro Tag vollständig. Damit ist der Zeitumstellungstag mit 100 Viertelstunden enthalten. |
 | Fachliche Referenzbilanz | Am **24.10.2026** betrugen der Verbrauch **1.438,391 kWh**, die Eigendeckung **816,124 kWh**, der Überschuss **146,002 kWh** und die Fehlmenge **622,267 kWh**. Die Ist-Nettoenergie ergibt **−476,265 kWh**. |
 | Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
-| Tests | **95 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Datenqualität, Dashboard-Zugriff, JWT/RBAC, OpenAPI und die Partner-Clients. |
+| Lokale Rollen-Demo | Admin und Mitglied-Demo im Browser geprüft. Das Demo-Mitglied sah am 23.10.2026 zwei vollständige eigene Messreihen. Eine fremde Reihe und die EG-Gesamtsicht wurden mit HTTP 403 abgewiesen. |
+| Tests | **98 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Datenqualität, Dashboard-Zugriff, JWT/RBAC, OpenAPI und die Partner-Clients. |
 | FH-Vorbereitung | EG-AA-Image lokal gebaut. Manifeste für Backend, Importer, PostgreSQL und optionalen Ingress im bestehenden lokalen kind-Cluster per Dry-Run geprüft. |
 
 Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Testdienst verwendet für seine Prognose reproduzierbare historische Daten, sodass die Beispielwerte übereinstimmen.

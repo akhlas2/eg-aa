@@ -10,7 +10,7 @@ EG-AA ist die Anwendung von Team AA im Labor **Verteilte Systeme und Cloud-Techn
 
 ## Projektstand
 
-Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Sie bietet Tagesbilanzen, Energieprofile, Datenqualität und eine Grundabrechnung mit 30-Tage-Kundenverlauf. PostgreSQL enthält **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **95 Backend-Tests** und der lokale Ablauf mit AIT- und IMC-Testdiensten sind geprüft.
+Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Sie bietet Tagesbilanzen, Energieprofile, Datenqualität und eine Grundabrechnung mit 30-Tage-Kundenverlauf. PostgreSQL enthält **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **98 Backend-Tests** und der lokale Ablauf mit AIT- und IMC-Testdiensten sind geprüft.
 
 Die Bereitstellung des eigenen Backends in `grp-eg-aa` ist lokal vorbereitet. Das FH-Deployment und der gemeinsame Test mit AIT und IMC stehen aus. [FH-Bereitstellung](docs/fh-deployment.md) · [Projektstand](docs/projektstand.md)
 

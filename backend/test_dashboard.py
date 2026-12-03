@@ -66,6 +66,68 @@ def test_luecken_bleiben_sichtbar(client, monkeypatch):
     main.summen_eines_tags.assert_not_called()
 
 
+def test_demo_rollenwechsel_begrenzt_datenzugriff(client, monkeypatch):
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
+    monkeypatch.setenv("EG_DASHBOARD_DEMO_ZAEHLPUNKT", "demo-z1")
+    monkeypatch.setattr(main, "lade_messdaten_anker", Mock(return_value=[
+        {"rtId": "demo-a1", "obisCode": "G.01", "parent": {"items": [{"rtId": "demo-z1"}]}},
+        {"rtId": "fremd-a2", "obisCode": "G.03", "parent": {"items": [{"rtId": "fremd-z2"}]}},
+    ]))
+    monkeypatch.setattr(main, "lade_zeitstempel", Mock(return_value=[]))
+    rolle = "/dashboard/api/demo/rolle"
+    aktion = {"X-EG-AA-Action": "1"}
+    gesamt = "/eg/benutzer/datenqualitaet/gesamt?datum=2026-10-23"
+    einzel = "/eg/benutzer/datenqualitaet?datum=2026-10-23&anker_id="
+
+    assert client.get(rolle).json()["rolle"] == "admin"
+    assert client.post(rolle, params={"rolle": "mitglied"}).status_code == 403
+    wechsel = client.post(rolle, params={"rolle": "mitglied"}, headers=aktion)
+    assert wechsel.status_code == 204
+    assert "HttpOnly" in wechsel.headers["Set-Cookie"]
+    assert "SameSite=strict" in wechsel.headers["Set-Cookie"]
+    assert client.get(rolle).json()["rolle"] == "mitglied"
+    assert client.get("/dashboard/api/demo/messreihen").json() == {
+        "messreihen": [{"anker_id": "demo-a1", "obis_code": "G.01"}],
+    }
+    assert client.get(einzel + "demo-a1").status_code == 200
+    assert client.get(einzel + "fremd-a2").status_code == 403
+    assert client.get(gesamt).status_code == 403
+    assert client.get(URL).status_code == 403
+    assert client.get("/dashboard/api/grundabrechnung?datum=2026-10-23").status_code == 403
+    main.lade_zeitstempel.assert_called_once_with(dt.date(2026, 10, 23), "demo-a1")
+    main.pruefe_eg_datenqualitaet.assert_not_called()
+
+    assert client.post(rolle, params={"rolle": "admin"}, headers=aktion).status_code == 204
+    assert client.get(rolle).json()["rolle"] == "admin"
+    assert client.get(URL).status_code == 200
+    assert client.get(gesamt).status_code == 200
+
+
+def test_demo_sitzung_gilt_nur_lokal_im_entwicklungsmodus(client, monkeypatch):
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
+    monkeypatch.setenv("EG_DASHBOARD_DEMO_ZAEHLPUNKT", "demo-z1")
+    rolle = "/dashboard/api/demo/rolle"
+    aktion = {"X-EG-AA-Action": "1"}
+    assert client.post(rolle, params={"rolle": "mitglied"}, headers=aktion).status_code == 204
+    assert client.get(rolle, headers={"Host": "extern.example"}).status_code == 404
+    with TestClient(main.app, base_url="http://localhost", client=("192.0.2.1", 50000)) as extern:
+        assert extern.post(rolle, params={"rolle": "admin"}, headers=aktion).status_code == 404
+
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "0")
+    assert client.get(rolle).status_code == 404
+    assert client.get("/dashboard/api/demo/messreihen").status_code == 404
+    assert client.get("/eg/benutzer/datenqualitaet/gesamt?datum=2026-10-23").status_code == 401
+    assert client.get(URL).status_code == 404
+
+
+def test_abgelaufene_demo_sitzung_waehlt_nicht_automatisch_admin(client, monkeypatch):
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
+    client.cookies.set("eg_aa_demo", "ungueltig")
+    assert client.get("/dashboard/api/demo/rolle").json()["rolle"] is None
+    assert client.get(URL).status_code == 401
+    main.pruefe_eg_datenqualitaet.assert_not_called()
+
+
 def test_ausfall_tagessummen(client, monkeypatch):
     monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
     main.summen_eines_tags.side_effect = RuntimeError("Testausfall")

@@ -51,6 +51,11 @@
     }
     .marke strong { display: block; font-size: 18px; line-height: 1.15; }
     .marke small { display: block; color: var(--muted); font-size: 12px; }
+    .demo-rollen { margin-inline-start: auto; }
+    .demo-auswahl { display: flex; flex-wrap: wrap; gap: 6px; }
+    .demo-auswahl button { padding: 6px 10px; font-size: 13px; }
+    .demo-auswahl button[aria-pressed="false"] { color: #4a2d8d; background: #f1ebfa; }
+    .demo-status { margin: 6px 0 0; font-size: 13px; }
     main { padding-block: clamp(24px, 4vw, 40px) 20px; }
     h1, h2, h3 { line-height: 1.2; margin-top: 0; }
     h1 { font-size: clamp(31px, 4vw, 43px); letter-spacing: -.045em; margin-bottom: 6px; }
@@ -379,6 +384,8 @@
       .prognose-schritte { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 520px) {
+      .marke { flex-wrap: wrap; }
+      .demo-rollen { flex-basis: 100%; }
       .karten { grid-template-columns: 1fr; }
       .qualitaetswerte { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       .stammdatentabelle { min-width: 510px; }
@@ -397,8 +404,15 @@
       <div class="marke">
         <span class="marke-symbol" aria-hidden="true"></span>
         <div><strong>EG-AA</strong><small>Energiemonitor</small></div>
+        <div class="demo-rollen" id="demo-rollen" hidden>
+          <div class="demo-auswahl" role="group" aria-label="Lokale Demo-Ansicht">
+            <button type="button" data-demo-rolle="admin" aria-pressed="false">Admin</button>
+            <button type="button" data-demo-rolle="mitglied" aria-pressed="false">Mitglied-Demo</button>
+          </div>
+          <p class="demo-status" id="demo-rollen-status" role="status" hidden></p>
+        </div>
       </div>
-      <nav aria-label="Dashboard">
+      <nav id="admin-navigation" aria-label="Dashboard" hidden>
         <div class="dashboard-tabs" role="tablist" aria-label="Dashboard-Ansichten">
           <button id="tab-uebersicht" type="button" role="tab" aria-selected="true" aria-controls="ansicht-uebersicht">Übersicht</button>
           <button id="tab-tagesbilanz" type="button" role="tab" aria-selected="false" aria-controls="ansicht-tagesbilanz" tabindex="-1">Tagesbilanz</button>
@@ -412,7 +426,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="admin-dashboard" hidden>
     <div class="bereich" id="datumsleiste"></div>
 
     <section id="ansicht-monatsprofil" role="tabpanel" aria-labelledby="tab-monatsprofil" hidden>
@@ -839,6 +853,32 @@
           <code class="positionskennung" id="testposition-id" aria-labelledby="testposition-id-titel"></code>
         </section>
       </section>
+    </section>
+  </main>
+
+  <main id="mitglied-dashboard" hidden>
+    <header class="seitenkopf">
+      <div>
+        <h1>Meine Messreihen</h1>
+        <p class="hinweis">Datenqualität für den Zählpunkt des Demo-Haushalts.</p>
+      </div>
+    </header>
+    <section class="bereich" aria-labelledby="mitglied-pruefung">
+      <h2 id="mitglied-pruefung">Viertelstunden prüfen</h2>
+      <form class="steuerung" id="mitglied-formular">
+        <div>
+          <label for="mitglied-datum">Liefertag</label>
+          <input type="date" id="mitglied-datum" value="2026-10-23" required>
+        </div>
+        <button type="submit" id="mitglied-laden">Messreihen prüfen</button>
+      </form>
+      <p class="statuszeile" id="mitglied-status" role="status"></p>
+      <div class="tabellenbereich" id="mitglied-tabelle" hidden>
+        <table class="abrechnung" aria-label="Datenqualität der eigenen Messreihen">
+          <thead><tr><th scope="col">Register</th><th scope="col">Prüfstatus</th><th scope="col">Werte / erwartet</th><th scope="col">Fehlend</th><th scope="col">Doppelt</th><th scope="col">Ungültig</th></tr></thead>
+          <tbody id="mitglied-zeilen"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 
@@ -1718,9 +1758,6 @@
       ladeUebersicht();
       ladeTagesansichten(true);
     });
-    ladeUebersicht();
-    setzeTagessteuerung("platz-uebersicht");
-
     const prognoseAnfragen = document.getElementById("prognose-anfragen");
     const prognoseAbrufen = document.getElementById("prognose-abrufen");
     const prognoseStatus = document.getElementById("prognose-status");
@@ -2036,6 +2073,118 @@
         abrechnungButton.disabled = false;
       }
     });
+    const demoRollen = document.getElementById("demo-rollen");
+    const demoButtons = [...demoRollen.querySelectorAll("[data-demo-rolle]")];
+    const demoStatus = document.getElementById("demo-rollen-status");
+    const mitgliedDatum = document.getElementById("mitglied-datum");
+    const mitgliedLaden = document.getElementById("mitglied-laden");
+    const mitgliedStatus = document.getElementById("mitglied-status");
+    const mitgliedTabelle = document.getElementById("mitglied-tabelle");
+    const mitgliedZeilen = document.getElementById("mitglied-zeilen");
+
+    async function demoDaten(pfad, optionen) {
+      const antwort = await fetch(pfad, { cache: "no-store", ...optionen });
+      if (antwort.status === 204) return null;
+      const daten = await antwort.json();
+      if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
+      return daten;
+    }
+
+    async function ladeMitgliedsqualitaet() {
+      const datum = mitgliedDatum.value;
+      mitgliedLaden.disabled = true;
+      mitgliedTabelle.hidden = true;
+      mitgliedZeilen.replaceChildren();
+      mitgliedStatus.className = "statuszeile";
+      mitgliedStatus.textContent = `Messreihen für ${deutschDatum(datum)} werden geprüft …`;
+      try {
+        const { messreihen } = await demoDaten("/dashboard/api/demo/messreihen");
+        if (!messreihen.length) {
+          mitgliedStatus.textContent = "Für den Demo-Zählpunkt sind keine Messreihen vorhanden.";
+          return;
+        }
+        const antworten = await Promise.allSettled(messreihen.map(({ anker_id }) =>
+          demoDaten(`/eg/benutzer/datenqualitaet?${new URLSearchParams({ datum, anker_id })}`)
+        ));
+        for (const [index, { obis_code }] of messreihen.entries()) {
+          const antwort = antworten[index];
+          const pruefung = antwort.status === "fulfilled" ? antwort.value.datenqualitaet : null;
+          const zeile = mitgliedZeilen.insertRow();
+          zeile.insertCell().textContent = obis_code;
+          const status = pruefung ? (pruefung.vollstaendig ? "vollstaendig" : "unvollstaendig") : "fehler";
+          zeile.insertCell().append(statusmarke(status));
+          for (const wert of [
+            pruefung && `${pruefung.vorhandene_werte} / ${pruefung.erwartete_intervalle}`,
+            pruefung?.fehlende_intervalle, pruefung?.doppelte_zeitstempel, pruefung?.ungueltige_intervalle
+          ]) zeile.insertCell().textContent = wert ?? "–";
+        }
+        const abrufFehlgeschlagen = antworten.filter(antwort => antwort.status === "rejected").length;
+        mitgliedStatus.textContent = `${deutschDatum(datum)} · ${messreihen.length} eigene Messreihen`
+          + (abrufFehlgeschlagen ? ` · ${abrufFehlgeschlagen} Abruffehler.` : ".");
+        mitgliedTabelle.hidden = false;
+      } catch (fehler) {
+        mitgliedStatus.classList.add("fehler");
+        mitgliedStatus.textContent = fehler.message;
+      } finally {
+        mitgliedLaden.disabled = false;
+      }
+    }
+
+    document.getElementById("mitglied-formular").addEventListener("submit", event => {
+      event.preventDefault();
+      if (mitgliedDatum.value) ladeMitgliedsqualitaet();
+    });
+
+    for (const button of demoButtons) {
+      button.addEventListener("click", async () => {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        const vorher = demoButtons.map(aktion => aktion.disabled);
+        for (const aktion of demoButtons) aktion.disabled = true;
+        try {
+          const rolle = new URLSearchParams({ rolle: button.dataset.demoRolle });
+          await demoDaten(`/dashboard/api/demo/rolle?${rolle}`, {
+            method: "POST", headers: { "X-EG-AA-Action": "1" }
+          });
+          window.location.reload();
+        } catch (fehler) {
+          demoStatus.hidden = false;
+          demoStatus.textContent = fehler.message;
+          demoButtons.forEach((aktion, index) => { aktion.disabled = vorher[index]; });
+        }
+      });
+    }
+
+    async function starteDashboard() {
+      try {
+        const antwort = await fetch("/dashboard/api/demo/rolle", { cache: "no-store" });
+        if (antwort.ok) {
+          const { rolle, mitglied_verfuegbar } = await antwort.json();
+          demoRollen.hidden = false;
+          for (const button of demoButtons) {
+            button.setAttribute("aria-pressed", String(button.dataset.demoRolle === rolle));
+            button.disabled = button.dataset.demoRolle === "mitglied" && !mitglied_verfuegbar;
+          }
+          if (!rolle || !mitglied_verfuegbar) {
+            demoStatus.hidden = false;
+            demoStatus.textContent = !rolle ? "Bitte eine Demo-Ansicht wählen." : "Demo-Zählpunkt noch nicht eingerichtet.";
+          }
+          if (!rolle) return;
+          if (rolle === "mitglied") {
+            document.getElementById("mitglied-dashboard").hidden = false;
+            ladeMitgliedsqualitaet();
+            return;
+          }
+        }
+      } catch {
+        // Die normale Ansicht kann ihre Daten auch unabhängig vom Demo-Endpunkt laden.
+      }
+      document.getElementById("admin-navigation").hidden = false;
+      document.getElementById("admin-dashboard").hidden = false;
+      ladeUebersicht();
+      setzeTagessteuerung("platz-uebersicht");
+    }
+
+    starteDashboard();
   </script>
 </body>
 </html>

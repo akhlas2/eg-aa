@@ -24,11 +24,12 @@ from zoneinfo import ZoneInfo
 import httpx
 import psycopg
 from ait_tagessummen import router as ait_router
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from auth import authentifiziere_benutzer, authentifiziere_service
+from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
 from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from tagessummen_db import lade_importstatus, lade_monatsprofil, lade_nettoverlauf
-from permissions import Benutzer, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
+from permissions import Benutzer, Rolle, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
 from partner import handelsposition, prognose, sende_testposition
 
 from pathlib import Path
@@ -354,8 +355,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 
 def benutzer_der_eg(
+    request: Request,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ) -> Benutzer:
+    if benutzer is None:
+        benutzer = demo_benutzer(request, TENANT)
     if benutzer is None:
         raise HTTPException(status_code=401, detail="Benutzeranmeldung erforderlich")
     if not TENANT or benutzer.mandant != TENANT or not benutzer.benutzer_id:
@@ -432,24 +436,15 @@ def dashboard():
 # Dashboard-Daten
 # --------------------------------------------------
 
-from fastapi import Request
-
-
 def pruefe_dashboard_zugriff(
     request: Request,
     benutzer: Benutzer | None,
 ):
     """Gesamtübersicht für EG-Admins oder explizite lokale Entwicklung."""
-    if benutzer is not None:
-        pruefe_gesamtzugriff(benutzer_der_eg(benutzer))
-    elif (
-        os.environ.get("DASHBOARD_DEV_MODE") == "1"
-        and request.client is not None
-        and request.client.host in ("127.0.0.1", "::1")
-        and request.url.hostname in ("localhost", "127.0.0.1", "::1")
-        and "authorization" not in request.headers
-        and "x-api-key" not in request.headers
-    ):
+    lokal = lokales_dashboard(request)
+    if benutzer is not None or (lokal and DEMO_COOKIE in request.cookies):
+        pruefe_gesamtzugriff(benutzer_der_eg(request, benutzer))
+    elif lokal:
         if not API_KEY:
             raise HTTPException(status_code=401, detail="X-API-Key fehlt oder ist falsch")
     else:
@@ -457,6 +452,46 @@ def pruefe_dashboard_zugriff(
             status_code=404,
             detail="Nicht verfügbar",
         )
+
+
+def pruefe_dashboard_demo(request: Request):
+    if not lokales_dashboard(request):
+        raise HTTPException(404, "Nicht verfügbar")
+
+
+@app.get("/dashboard/api/demo/rolle", include_in_schema=False, dependencies=[Depends(pruefe_dashboard_demo)])
+def dashboard_demo_rolle(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    rolle = demo_rolle(request) if DEMO_COOKIE in request.cookies else Rolle.ADMIN
+    return {"rolle": rolle, "mitglied_verfuegbar": bool(demo_zaehlpunkt())}
+
+
+@app.post("/dashboard/api/demo/rolle", include_in_schema=False, dependencies=[Depends(pruefe_dashboard_demo)])
+def dashboard_demo_rolle_wechseln(request: Request, rolle: Rolle):
+    if request.headers.get("X-EG-AA-Action") != "1":
+        raise HTTPException(403, "Aktion muss ausdrücklich bestätigt werden")
+    if rolle == Rolle.MITGLIED and not demo_zaehlpunkt():
+        raise HTTPException(503, "Der Demo-Zählpunkt ist noch nicht konfiguriert")
+    antwort = Response(status_code=204, headers={"Cache-Control": "no-store"})
+    setze_demo_sitzung(antwort, rolle)
+    return antwort
+
+
+@app.get("/dashboard/api/demo/messreihen", include_in_schema=False, dependencies=[Depends(pruefe_dashboard_demo)])
+def dashboard_demo_messreihen(request: Request, response: Response):
+    benutzer = benutzer_der_eg(request, None)
+    if benutzer.rolle != Rolle.MITGLIED:
+        raise HTTPException(403, "Die Messreihen gehören zur Mitglied-Demo")
+    try:
+        messreihen = [
+            {"anker_id": reihe["rtId"], "obis_code": reihe["obisCode"]}
+            for reihe in lade_messdaten_anker()
+            if darf_zaehlpunkt_sehen(benutzer, reihe["parent"]["items"][0]["rtId"])
+        ]
+    except (httpx.HTTPError, RuntimeError, KeyError, TypeError, IndexError) as fehler:
+        raise HTTPException(502, "Demo-Messreihen konnten nicht geladen werden") from fehler
+    response.headers["Cache-Control"] = "no-store"
+    return {"messreihen": sorted(messreihen, key=lambda reihe: reihe["obis_code"])}
 
 
 def datenqualitaet_zeitraum_stream(von: dt.date, bis: dt.date):

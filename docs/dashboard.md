@@ -6,6 +6,7 @@ Die Screenshots zeigen die lokale EG-AA-Anwendung mit Messdaten aus der Laborumg
 
 ## Inhaltsverzeichnis
 
+- [Lokale Rollen-Demo](#lokale-rollen-demo)
 - [Übersicht](#übersicht)
 - [Tagesbilanz](#tagesbilanz)
 - [Energieprofile](#energieprofile)
@@ -13,6 +14,12 @@ Die Screenshots zeigen die lokale EG-AA-Anwendung mit Messdaten aus der Laborumg
 - [Zählpunkte](#zählpunkte)
 - [Grundabrechnung](#grundabrechnung)
 - [Prognose und Handel](#prognose-und-handel)
+
+## Lokale Rollen-Demo
+
+Im [lokalen Dashboard](http://127.0.0.1:8000/dashboard) öffnet **Admin** die vollständige Betreiberansicht. **Mitglied-Demo** öffnet **Meine Messreihen** mit der Viertelstundenprüfung für einen fest zugeordneten Demo-Haushalt. Beim Start ist der Testtag **23.10.2026** ausgewählt. Über **Messreihen prüfen** lässt sich auch ein anderer Liefertag prüfen.
+
+Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Die Rollenwahl steht nur im lokalen Entwicklungsmodus zur Verfügung. [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
 
 ## Übersicht
 
