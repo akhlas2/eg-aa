@@ -1,0 +1,84 @@
+import datetime as dt
+from decimal import Decimal
+from unittest.mock import Mock
+
+from fastapi.testclient import TestClient
+
+import main
+from grundabrechnung import berechne_euro_vorschau, summiere_intervalle
+from permissions import Benutzer, Rolle
+
+
+URL = "/dashboard/api/grundabrechnung?datum=2026-10-24"
+
+
+def test_erzeugungsregister_werden_je_intervall_gepaart():
+    zeiten = [dt.datetime(2026, 10, 24, 8, i, tzinfo=dt.timezone.utc) for i in (0, 15, 30, 45)]
+    angebot = dict(zip(zeiten, [(Decimal("2.3"), "L1")] * 4))
+    ueberschuss = {
+        zeiten[0]: (Decimal("0.5"), "L2"),
+        zeiten[1]: (Decimal("0.5"), "L3"),
+        zeiten[3]: (Decimal("0.5"), "L1"),
+    }
+    assert summiere_intervalle(zeiten, [angebot, ueberschuss]) == {
+        "kwh": Decimal("3.6"),
+        "beruecksichtigt": 2,
+        "fehlend": 1,
+        "ausgeschlossen": 1,
+    }
+
+
+def test_fehlende_werte_ergeben_keine_nullmenge():
+    zeiten = [dt.datetime(2026, 10, 24, 8, tzinfo=dt.timezone.utc)]
+    ergebnis = summiere_intervalle(zeiten, [{}])
+    assert ergebnis["kwh"] is None
+    assert ergebnis["fehlend"] == 1
+
+
+def test_euro_vorschau_addiert_die_gerundeten_kundenbetraege():
+    kunden = [
+        {"verbrauch_kwh": Decimal("0.25"), "erzeugung_kwh": None},
+        {"verbrauch_kwh": Decimal("0.25"), "erzeugung_kwh": Decimal("1.234")},
+    ]
+    preise = [
+        {"rtWellKnownName": "demo-energy-price-consumption", "price": Decimal("0.18"), "currency": "EUR"},
+        {"rtWellKnownName": "demo-energy-price-feed-in", "price": Decimal("0.10"), "currency": "EUR"},
+    ]
+    vorschau = berechne_euro_vorschau(kunden, preise)
+    assert kunden[0]["verbrauch_eur"] == Decimal("0.05")
+    assert kunden[0]["erzeugung_eur"] is None
+    assert kunden[1]["erzeugung_eur"] == Decimal("0.12")
+    assert vorschau["summen_eur"] == {"verbrauch": Decimal("0.10"), "erzeugung": Decimal("0.12")}
+
+
+def test_fehlende_oder_mehrdeutige_preise_lassen_betraege_offen():
+    kunden = [{"verbrauch_kwh": Decimal(5), "erzeugung_kwh": Decimal(2)}]
+    tarif = {"rtWellKnownName": "demo-energy-price-consumption", "price": Decimal("0.18"), "currency": "EUR"}
+    vorschau = berechne_euro_vorschau(kunden, [tarif, tarif])
+    assert kunden[0]["verbrauch_eur"] is None and kunden[0]["erzeugung_eur"] is None
+    assert vorschau["summen_eur"] == {"verbrauch": None, "erzeugung": None}
+
+
+def test_grundabrechnung_teilt_dashboard_zugriff(monkeypatch):
+    abrechnung = Mock(return_value={"datum": "2026-10-24", "kunden": [{"kundennummer": "DEMO"}]})
+    monkeypatch.setattr(main, "lade_grundabrechnung", abrechnung)
+    monkeypatch.setattr(main, "TENANT", "eg-aa")
+    monkeypatch.setattr(main, "CLIENT_ID", "test")
+    monkeypatch.setattr(main, "CLIENT_SECRET", "test")
+    monkeypatch.setattr(main, "token", lambda: "test")
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "0")
+
+    with TestClient(main.app) as client:
+        assert client.get(URL).status_code == 404
+        monkeypatch.setitem(
+            main.app.dependency_overrides, main.authentifiziere_benutzer,
+            lambda: Benutzer("mitglied", Rolle.MITGLIED, set(), "eg-aa"),
+        )
+        assert client.get(URL).status_code == 403
+        abrechnung.assert_not_called()
+        monkeypatch.setitem(
+            main.app.dependency_overrides, main.authentifiziere_benutzer,
+            lambda: Benutzer("admin", Rolle.ADMIN, set(), "eg-aa"),
+        )
+        assert client.get(URL).json()["kunden"] == [{"kundennummer": "DEMO"}]
+        abrechnung.assert_called_once()
