@@ -15,6 +15,7 @@ class Benutzer:
     benutzer_id: str
     rolle: Rolle
     erlaubte_zaehlpunkte: set[str]
+    mandant: str | None = None
 
 
 def darf_gesamtuebersicht_sehen(

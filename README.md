@@ -47,15 +47,22 @@ eg-aa/
 
 ## Lokal prüfen
 
-Unter WSL2/Ubuntu im Projektordner:
+Einmalige Einrichtung unter WSL2/Ubuntu im Projektordner:
 
 ```bash
 cd ~/projekte/eg-aa
+python3.12 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r backend/requirements-dev.txt
+```
+
+Tests aus dem Repository mit aktivierter `.venv`:
+
+```bash
 PYTHONPATH=backend python -m pytest backend/ -q
 ```
 
-**Zuletzt bestätigter Stand: 26 Tests bestanden.** Eine erfolgreiche lokale Prüfung ist keine vollständige Sicherheits- oder Produktionsabnahme.
+Zuletzt bestanden **79 Backend-Tests**.
 
 Backend lokal starten (mit Konfiguration aus `.env`):
 
@@ -64,6 +71,28 @@ python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
 Für die **ausschließlich lokale Dashboard-Entwicklung** kann der Backend-Prozess mit `DASHBOARD_DEV_MODE=1` gestartet werden. Diesen Modus **nicht** als Ersatz für die OIDC-Anmeldung in der FH-Cloud verwenden. Für die eigenen Endpunkte, die den FH-Tagessummen-Dienst aufrufen, muss dieser Dienst erreichbar sein (bei unseren Tests über einen separaten Port-Forward auf `127.0.0.1:8082`). Hinweise zum Wiederanlauf stehen in der technischen Dokumentation; die aktuellen Fortschritte sind in der Gesamtstatusdatei festgehalten.
+
+### Dashboard und Partnerdienste lokal testen
+
+```bash
+cd ~/projekte/eg-aa
+bash scripts/start-lokal.sh
+```
+
+Das Skript verwendet die bestehende PostgreSQL-Datenbank aus Docker Compose und startet FastAPI direkt in WSL. Das Dashboard ist unter `http://127.0.0.1:8000/dashboard` erreichbar. Der lokale AIT-/IMC-Testdienst läuft auf Port 8001. Der Start benötigt die vorhandene lokale Konfiguration aus `.env`, einschließlich `EG_POSTGRES_PASSWORT` und `EG_AIT_TAGESSUMMEN_KEY`.
+
+In einem zweiten Terminal im Projektordner prüft `bash scripts/test-lokal.sh` den Zugriff auf die historischen Tagessummen, den AIT-Testauftrag und die Bestätigung durch den IMC-Testmarkt. Für den Liefertag 26.10.2026 nutzt der Test bereits importierte OctoMesh-Daten vom 24.10.2026.
+
+### Eigenes Container-Image lokal prüfen
+
+Der Build-Kontext ist der Repository-Stamm. Das Image enthält Backend und Dashboard. Die `.dockerignore` lässt nur die Build- und Laufzeitdateien in den Docker-Kontext.
+
+```bash
+docker build -f backend/Dockerfile -t eg-aa:local .
+docker run --rm -p 127.0.0.1:18080:8080 eg-aa:local
+```
+
+In einem zweiten Terminal antworten `curl -fsS http://127.0.0.1:18080/healthz` und `curl -fsS http://127.0.0.1:18080/dashboard`. Ohne OctoMesh-Konfiguration liefert `/readyz` erwartungsgemäß HTTP 503. Das Dashboard liefert in diesem Startmodus die HTML-Oberfläche. Seine Daten-API bleibt deaktiviert.
 
 ## Dokumentation
 

@@ -78,6 +78,72 @@
     .statuszeile { margin: 15px 0 0; }
     .fehler { color: #b42318; }
     .hinweis { color: #63738b; font-size: 14px; }
+    .dashboard-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: #e3ebf4;
+      border-radius: 12px;
+      padding: 6px;
+      margin-bottom: 20px;
+    }
+    .dashboard-tabs button {
+      background: transparent;
+      color: #203047;
+      font-weight: bold;
+    }
+    .dashboard-tabs button[aria-selected="true"] {
+      background: #152b45;
+      color: white;
+    }
+    .dashboard-tabs button:focus-visible { outline: 2px solid #1768a6; outline-offset: 2px; }
+    .importstatus {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .importstatus p { margin: 6px 0 0; }
+    .tabellenbereich { overflow-x: auto; }
+    .abrechnung { width: 100%; border-collapse: collapse; }
+    .abrechnung th, .abrechnung td {
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 1px solid #dfe6ee;
+    }
+    .abrechnung th:first-child { text-align: left; }
+    .netto-achse {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      min-width: 90px;
+      height: 12px;
+      background: linear-gradient(90deg, transparent calc(50% - .5px), #708198 50%, transparent calc(50% + .5px));
+    }
+    .netto-balken { border-radius: 2px; }
+    .netto-bedarf { grid-column: 1; justify-self: end; background: #1768a6; }
+    .netto-angebot { grid-column: 2; background: #bd530c; }
+    .monatswerte {
+      display: grid;
+      gap: 5px;
+      min-width: 140px;
+    }
+    .monatswert {
+      position: relative;
+      isolation: isolate;
+      padding: 3px 6px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .monatswert span {
+      position: absolute;
+      inset: 0 auto 0 0;
+      z-index: -1;
+      border-radius: 4px;
+    }
+    .monat-verbrauch { background: #c8dff8; }
+    .monat-erzeugung { background: #ffe0bb; }
+    .monat-eigendeckung { background: #bde8d4; }
     footer {
       text-align: center;
       color: #758397;
@@ -98,7 +164,13 @@
   </header>
 
   <main>
-    <h2>Übersicht</h2>
+    <div class="dashboard-tabs" role="tablist" aria-label="Dashboard-Ansichten">
+      <button id="tab-uebersicht" type="button" role="tab" aria-selected="true" aria-controls="ansicht-uebersicht">Übersicht</button>
+      <button id="tab-nettoverlauf" type="button" role="tab" aria-selected="false" aria-controls="ansicht-nettoverlauf" tabindex="-1">Nettoverlauf</button>
+      <button id="tab-monatsprofil" type="button" role="tab" aria-selected="false" aria-controls="ansicht-monatsprofil" tabindex="-1">Monatsübersicht</button>
+      <button id="tab-abrechnung" type="button" role="tab" aria-selected="false" aria-controls="ansicht-abrechnung" tabindex="-1">Grundabrechnung</button>
+      <button id="tab-prognose" type="button" role="tab" aria-selected="false" aria-controls="ansicht-prognose" tabindex="-1">Prognose und Handel</button>
+    </div>
 
     <section class="bereich">
       <div class="steuerung">
@@ -106,17 +178,63 @@
           <label for="datum">Liefertag auswählen</label>
           <input type="date" id="datum" value="2026-10-23">
         </div>
-        <button id="laden">Daten laden</button>
       </div>
-      <p class="statuszeile" id="meldung" role="status" aria-live="polite">
-        Daten werden geladen ...
-      </p>
-      <p class="hinweis">
-        Historische Ist-Daten der Energiegemeinschaft EG-AA.
-        Keine Live-Momentanwerte und keine Prognose.
-      </p>
     </section>
 
+    <section class="bereich" id="ansicht-nettoverlauf" role="tabpanel" aria-labelledby="tab-nettoverlauf" hidden>
+      <h2 id="nettoverlauf-titel">30-Tage-Nettoverlauf der EG</h2>
+      <p class="hinweis">Gespeicherte Tagessummen aus PostgreSQL bis zum gewählten Liefertag.</p>
+      <button id="nettoverlauf-laden" type="button">Nettoverlauf laden</button>
+      <p id="nettoverlauf-status" class="statuszeile" role="status"></p>
+      <div id="nettoverlauf-tabelle" class="tabellenbereich" hidden>
+        <table class="abrechnung" aria-labelledby="nettoverlauf-titel">
+          <thead>
+            <tr>
+              <th scope="col">Liefertag</th>
+              <th scope="col">Nettoenergie</th>
+              <th scope="col">Bedarf ← 0 → Angebot</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="nettoverlauf-zeilen"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bereich" id="ansicht-monatsprofil" role="tabpanel" aria-labelledby="tab-monatsprofil" hidden>
+      <h2>Energieprofile je Monat</h2>
+      <p class="hinweis">Importierte Monate im letzten Jahr bis zum gewählten Liefertag. Die Kennzahlen verwenden die vollständigen Datentage je Monat.</p>
+      <button id="monatsprofil-laden" type="button">Monatsübersicht laden</button>
+      <p id="monatsprofil-status" class="statuszeile" role="status"></p>
+      <div id="monatsprofil-tabelle" class="tabellenbereich" hidden>
+        <table class="abrechnung" aria-label="Monatliche Energieprofile und Kennzahlen">
+          <thead>
+            <tr>
+              <th scope="col">Monat</th>
+              <th scope="col">Energieprofil</th>
+              <th scope="col">Deckungsgrad</th>
+              <th scope="col">Überschussquote</th>
+              <th scope="col">Vollständige Tage</th>
+            </tr>
+          </thead>
+          <tbody id="monatsprofil-zeilen"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ansicht-uebersicht" role="tabpanel" aria-labelledby="tab-uebersicht">
+    <div class="bereich importstatus">
+      <div>
+        <strong>Letzter erfolgreicher PostgreSQL-Import</strong>
+        <p id="importstatus-meldung" class="hinweis" role="status">Importstatus wird geladen …</p>
+        <p id="importstatus-automatik" class="hinweis" hidden></p>
+      </div>
+      <button id="importstatus-laden" type="button">Importstatus aktualisieren</button>
+    </div>
+    <div class="bereich">
+      <button id="laden" type="button">Daten laden</button>
+      <p class="statuszeile" id="meldung" role="status" aria-live="polite">Daten werden geladen …</p>
+    </div>
     <h2>Tagesbilanz</h2>
     <section class="karten">
       <div class="karte">
@@ -168,6 +286,73 @@
         <div class="zahl" id="fehler">–</div>
       </div>
     </section>
+    <ul id="luecken" aria-label="Auffällige Messreihen" style="overflow-wrap: anywhere"></ul>
+    </section>
+    <section class="bereich" id="ansicht-abrechnung" role="tabpanel" aria-labelledby="tab-abrechnung" hidden>
+      <h2 id="abrechnung-titel">Grundabrechnung je Kunde</h2>
+      <p class="hinweis">Energiemengen in kWh. Berücksichtigt werden Viertelstundenwerte mit Qualität L1 oder L2. Für Erzeuger zählt die innerhalb der EG verteilte Erzeugung.</p>
+      <button id="abrechnung-laden" type="button">Grundabrechnung laden</button>
+      <p id="abrechnung-status" class="statuszeile" role="status"></p>
+      <p class="hinweis">Kundennummer anklicken, um die letzten 30 Tage bis zum gewählten Liefertag zu sehen.</p>
+      <p id="abrechnung-tarife" class="hinweis" hidden></p>
+      <div id="abrechnung-tabelle" class="tabellenbereich" hidden>
+        <table class="abrechnung" aria-labelledby="abrechnung-titel">
+          <thead>
+            <tr>
+              <th scope="col">Kundennummer</th>
+              <th scope="col">Gedeckter Verbrauch</th>
+              <th scope="col">Verteilte Erzeugung</th>
+              <th scope="col">Verbrauchskosten</th>
+              <th scope="col">Erzeugergutschrift</th>
+              <th scope="col">Berücksichtigte Intervalle</th>
+              <th scope="col">Fehlende Intervalle</th>
+              <th scope="col">Wegen Qualität ausgeschlossen</th>
+            </tr>
+          </thead>
+          <tbody id="abrechnung-zeilen"></tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Gesamt</th>
+              <td id="abrechnung-verbrauch"></td>
+              <td id="abrechnung-erzeugung"></td>
+              <td id="abrechnung-verbrauch-eur"></td>
+              <td id="abrechnung-erzeugung-eur"></td>
+              <td id="abrechnung-beruecksichtigt"></td>
+              <td id="abrechnung-fehlend"></td>
+              <td id="abrechnung-ausgeschlossen"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div id="kundenverlauf" class="tabellenbereich" hidden>
+        <h3 id="kundenverlauf-titel">30-Tage-Verlauf</h3>
+        <p id="kundenverlauf-status" role="status"></p>
+        <table class="abrechnung" aria-labelledby="kundenverlauf-titel" id="kundenverlauf-tabelle" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Liefertag</th>
+              <th scope="col">Gemessener Verbrauch (L1/L2)</th>
+              <th scope="col">Gedeckter Verbrauch</th>
+              <th scope="col">Verteilte Erzeugung</th>
+              <th scope="col">Fehlende Intervalle</th>
+              <th scope="col">Wegen Qualität ausgeschlossen</th>
+            </tr>
+          </thead>
+          <tbody id="kundenverlauf-zeilen"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="bereich" id="ansicht-prognose" role="tabpanel" aria-labelledby="tab-prognose" hidden>
+      <h2>Prognose und Handel</h2>
+      <p class="hinweis">Für den oben ausgewählten Liefertag.</p>
+      <div class="steuerung">
+        <button id="prognose-anfragen" type="button">Prognose anfragen</button>
+        <button id="prognose-abrufen" type="button">Ergebnis abrufen</button>
+        <button id="testposition-senden" type="button" hidden>Position an lokalen Testmarkt senden</button>
+      </div>
+      <p id="prognose-status" class="statuszeile" role="status"></p>
+      <p id="testposition-status" class="statuszeile" role="status"></p>
+    </section>
   </main>
 
   <footer>
@@ -175,6 +360,30 @@
   </footer>
 
   <script>
+    const tabs = Array.from(document.querySelectorAll(".dashboard-tabs [role='tab']"));
+    function zeigeAnsicht(aktiv) {
+      for (const tab of tabs) {
+        const ausgewaehlt = tab === aktiv;
+        tab.setAttribute("aria-selected", String(ausgewaehlt));
+        tab.tabIndex = ausgewaehlt ? 0 : -1;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !ausgewaehlt;
+      }
+    }
+    for (const [index, tab] of tabs.entries()) {
+      tab.addEventListener("click", () => zeigeAnsicht(tab));
+      tab.addEventListener("keydown", event => {
+        let ziel;
+        if (event.key === "ArrowRight") ziel = tabs[(index + 1) % tabs.length];
+        if (event.key === "ArrowLeft") ziel = tabs[(index - 1 + tabs.length) % tabs.length];
+        if (event.key === "Home") ziel = tabs[0];
+        if (event.key === "End") ziel = tabs.at(-1);
+        if (!ziel) return;
+        event.preventDefault();
+        zeigeAnsicht(ziel);
+        ziel.focus();
+      });
+    }
+
     const datumEingabe = document.getElementById("datum");
     const ladenButton = document.getElementById("laden");
     const meldung = document.getElementById("meldung");
@@ -192,6 +401,7 @@
     }
 
     function zuruecksetzen() {
+      document.getElementById("luecken").replaceChildren();
       for (const id of [
         "verbrauch", "eigendeckung", "ueberschuss",
         "fehlmenge", "netto", "position",
@@ -230,19 +440,41 @@
         const qualitaet = daten.datenqualitaet;
         const zusammenfassung = qualitaet.zusammenfassung;
 
+        anzeigen("zaehlpunkte", qualitaet.anzahl_zaehlpunkte);
+        anzeigen("anker", qualitaet.anzahl_anker);
+        anzeigen("vollstaendig", zusammenfassung.vollstaendig);
+        anzeigen("unvollstaendig", zusammenfassung.unvollstaendig);
+        anzeigen("fehler", zusammenfassung.fehler);
+
+        for (const reihe of qualitaet.ergebnisse) {
+          if (reihe.status === "vollstaendig") continue;
+          const punkt = document.createElement("li");
+          const q = reihe.datenqualitaet;
+          const grund = q
+            ? `${q.fehlende_intervalle} fehlend, ${q.doppelte_zeitstempel} doppelt, ${q.ungueltige_intervalle} ungültig`
+            : "Abruf oder Prüfung fehlgeschlagen";
+          punkt.textContent = `${reihe.zaehlpunkt} · ${reihe.obis_code} · Anker ${reihe.anker_id} · ${grund}`;
+          if (q?.fehlende_zeitstempel.length) {
+            const details = document.createElement("details");
+            const titel = document.createElement("summary");
+            titel.textContent = "Fehlende Viertelstunden (Intervallende in UTC)";
+            details.append(titel, q.fehlende_zeitstempel.join(", "));
+            punkt.append(details);
+          }
+          document.getElementById("luecken").append(punkt);
+        }
+        if (!bilanz) {
+          meldung.className = "statuszeile fehler";
+          meldung.textContent = `Keine Tagesbilanz für ${datum}. ${daten.bilanzfehler}`;
+          return;
+        }
+
         anzeigen("verbrauch", kwh(bilanz.verbrauch_kwh));
         anzeigen("eigendeckung", kwh(bilanz.eigendeckung_kwh));
         anzeigen("ueberschuss", kwh(bilanz.ueberschuss_kwh));
         anzeigen("fehlmenge", kwh(bilanz.fehlmenge_kwh));
         anzeigen("netto", kwh(bilanz.netto_kwh));
         anzeigen("position", bilanz.position);
-
-        // Feldnamen an die tatsächliche API-Antwort anpassen.
-        anzeigen("zaehlpunkte", qualitaet.anzahl_zaehlpunkte);
-        anzeigen("anker", qualitaet.anzahl_anker);
-        anzeigen("vollstaendig", zusammenfassung.vollstaendig);
-        anzeigen("unvollstaendig", zusammenfassung.unvollstaendig);
-        anzeigen("fehler", zusammenfassung.fehler);
 
         meldung.textContent =
           `Echte Daten für ${datum} erfolgreich geladen.`;
@@ -258,6 +490,370 @@
 
     ladenButton.addEventListener("click", ladeDaten);
     ladeDaten();
+
+    const importstatusButton = document.getElementById("importstatus-laden");
+    const importstatusMeldung = document.getElementById("importstatus-meldung");
+    const importstatusAutomatik = document.getElementById("importstatus-automatik");
+    const importzeitFormat = new Intl.DateTimeFormat("de-AT", {
+      dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Vienna"
+    });
+
+    async function ladeImportstatus() {
+      importstatusButton.disabled = true;
+      importstatusAutomatik.hidden = true;
+      importstatusMeldung.textContent = "Importstatus wird geladen …";
+      try {
+        const antwort = await fetch("/dashboard/api/importstatus", { cache: "no-store" });
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        const status = await antwort.json();
+        if (!status.letzter_erfolg) {
+          importstatusMeldung.textContent = "Es ist noch kein erfolgreicher Import protokolliert.";
+          return;
+        }
+        const zeit = importzeitFormat.format(new Date(status.letzter_erfolg));
+        importstatusMeldung.textContent = `${zeit} Uhr (Wien) · Liefertag ${status.letzter_liefertag} · ${status.gelesene_werte} Werte · ${status.fehlende_werte} fehlen`;
+        importstatusAutomatik.textContent = status.automatisch_bis
+          ? `Automatischer Lauf abgeschlossen bis ${status.automatisch_bis}.`
+          : "Der erste automatische Lauf ist noch offen.";
+        importstatusAutomatik.hidden = false;
+      } catch {
+        importstatusMeldung.textContent = "Der lokale PostgreSQL-Importstatus ist gerade nicht verfügbar.";
+      } finally {
+        importstatusButton.disabled = false;
+      }
+    }
+
+    importstatusButton.addEventListener("click", ladeImportstatus);
+    ladeImportstatus();
+
+    const nettoButton = document.getElementById("nettoverlauf-laden");
+    const nettoStatus = document.getElementById("nettoverlauf-status");
+    const nettoTabelle = document.getElementById("nettoverlauf-tabelle");
+    const nettoZeilen = document.getElementById("nettoverlauf-zeilen");
+    const nettoStatusText = {
+      nicht_importiert: "Import fehlt",
+      unvollstaendig: "Messdaten unvollständig"
+    };
+    const nettoPositionText = { DEMAND: "Bedarf", OFFER: "Angebot", BALANCED: "Ausgeglichen" };
+
+    nettoButton.addEventListener("click", async () => {
+      const datum = datumEingabe.value;
+      nettoTabelle.hidden = true;
+      nettoStatus.className = "statuszeile";
+      if (!datum) {
+        nettoStatus.textContent = "Bitte einen Liefertag auswählen.";
+        return;
+      }
+
+      nettoButton.disabled = true;
+      nettoStatus.textContent = "Lade Tagessummen aus PostgreSQL …";
+      try {
+        const antwort = await fetch(
+          `/dashboard/api/nettoverlauf?datum=${encodeURIComponent(datum)}`,
+          { cache: "no-store" }
+        );
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        const { tage } = await antwort.json();
+        const vollstaendig = tage.filter(tag => tag.status === "vollstaendig");
+        const groessterBetrag = Math.max(1, ...vollstaendig.map(tag => Math.abs(tag.netto_kwh)));
+        nettoZeilen.replaceChildren();
+
+        for (const tag of tage) {
+          const zeile = nettoZeilen.insertRow();
+          zeile.insertCell().textContent = tag.datum;
+          zeile.insertCell().textContent = kwh(tag.netto_kwh);
+          const achsenzelle = zeile.insertCell();
+          if (tag.status === "vollstaendig" && tag.netto_kwh !== 0) {
+            const achse = document.createElement("div");
+            achse.className = "netto-achse";
+            achse.setAttribute("aria-hidden", "true");
+            const balken = document.createElement("div");
+            balken.className = tag.netto_kwh < 0 ? "netto-balken netto-bedarf" : "netto-balken netto-angebot";
+            balken.style.width = `${100 * Math.abs(tag.netto_kwh) / groessterBetrag}%`;
+            achse.append(balken);
+            achsenzelle.append(achse);
+          }
+          zeile.insertCell().textContent = nettoStatusText[tag.status] ?? nettoPositionText[tag.position];
+        }
+        nettoStatus.textContent = `${tage[0].datum} bis ${tage.at(-1).datum} · ${vollstaendig.length} von ${tage.length} Tagen vollständig.`;
+        nettoTabelle.hidden = false;
+      } catch {
+        nettoStatus.className = "statuszeile fehler";
+        nettoStatus.textContent = "Der PostgreSQL-Verlauf ist gerade nicht verfügbar.";
+      } finally {
+        nettoButton.disabled = false;
+      }
+    });
+
+    const monatButton = document.getElementById("monatsprofil-laden");
+    const monatStatus = document.getElementById("monatsprofil-status");
+    const monatTabelle = document.getElementById("monatsprofil-tabelle");
+    const monatZeilen = document.getElementById("monatsprofil-zeilen");
+    const energieFelder = [
+      ["verbrauch_kwh", "Verbrauch", "monat-verbrauch"],
+      ["erzeugung_kwh", "Erzeugung", "monat-erzeugung"],
+      ["eigendeckung_kwh", "EG-Deckung", "monat-eigendeckung"]
+    ];
+    const monatsformat = new Intl.DateTimeFormat("de-AT", { month: "long", year: "numeric", timeZone: "UTC" });
+    const prozentformat = new Intl.NumberFormat("de-AT", { style: "percent", maximumFractionDigits: 1 });
+    const prozent = wert => wert === null ? "–" : prozentformat.format(wert / 100);
+
+    monatButton.addEventListener("click", async () => {
+      const datum = datumEingabe.value;
+      monatTabelle.hidden = true;
+      monatStatus.className = "statuszeile";
+      if (!datum) {
+        monatStatus.textContent = "Bitte einen Liefertag auswählen.";
+        return;
+      }
+      monatButton.disabled = true;
+      monatStatus.textContent = "Lade Monatswerte aus PostgreSQL …";
+      try {
+        const antwort = await fetch(`/dashboard/api/monatsprofil?datum=${encodeURIComponent(datum)}`, { cache: "no-store" });
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        const { monate, bis } = await antwort.json();
+        if (!monate.length) {
+          monatStatus.textContent = `Bis ${bis} sind für diesen Zeitraum keine Tage importiert.`;
+          return;
+        }
+        const maximum = Math.max(1, ...monate.flatMap(monat => energieFelder.map(([feld]) => monat[feld] ?? 0)));
+        monatZeilen.replaceChildren();
+        for (const monat of monate) {
+          const zeile = monatZeilen.insertRow();
+          const titel = document.createElement("th");
+          titel.scope = "row";
+          titel.textContent = monatsformat.format(new Date(monat.monat + "T00:00:00Z"));
+          zeile.append(titel);
+          const energiezelle = zeile.insertCell();
+          energiezelle.className = "monatswerte";
+          for (const [feld, name, farbe] of energieFelder) {
+            const wert = document.createElement("div");
+            wert.className = "monatswert";
+            wert.textContent = `${name} · ${kwh(monat[feld])}`;
+            if (monat[feld] > 0) {
+              const balken = document.createElement("span");
+              balken.className = farbe;
+              balken.style.width = `${100 * monat[feld] / maximum}%`;
+              balken.setAttribute("aria-hidden", "true");
+              wert.append(balken);
+            }
+            energiezelle.append(wert);
+          }
+          zeile.insertCell().textContent = prozent(monat.deckungsgrad_prozent);
+          zeile.insertCell().textContent = prozent(monat.ueberschussquote_prozent);
+          const luecken = monat.tage_importiert - monat.tage_vollstaendig;
+          const teilmonat = monat.tage_vollstaendig < monat.tage_kalender ? " · Teilmonat" : "";
+          zeile.insertCell().textContent = `${monat.tage_vollstaendig} / ${monat.tage_kalender}${teilmonat}${luecken ? ` · ${luecken} mit Messlücken` : ""}`;
+        }
+        monatStatus.textContent = `Daten bis ${bis} · ${monate.length} Monate mit Importen.`;
+        monatTabelle.hidden = false;
+      } catch {
+        monatStatus.className = "statuszeile fehler";
+        monatStatus.textContent = "Die PostgreSQL-Monatswerte sind gerade nicht verfügbar.";
+      } finally {
+        monatButton.disabled = false;
+      }
+    });
+
+    const prognoseAnfragen = document.getElementById("prognose-anfragen");
+    const prognoseAbrufen = document.getElementById("prognose-abrufen");
+    const prognoseStatus = document.getElementById("prognose-status");
+    const testpositionSenden = document.getElementById("testposition-senden");
+    const testpositionStatus = document.getElementById("testposition-status");
+    let prognoseDatum;
+
+    async function ladePrognose(method) {
+      const datum = datumEingabe.value;
+      if (!datum) {
+        prognoseStatus.textContent = "Bitte einen Liefertag auswählen.";
+        return;
+      }
+      prognoseAnfragen.disabled = true;
+      prognoseAbrufen.disabled = true;
+      testpositionSenden.hidden = true;
+      testpositionStatus.textContent = "";
+      prognoseStatus.textContent = "Prognosedienst wird angefragt …";
+      prognoseStatus.className = "statuszeile";
+      try {
+        const antwort = await fetch(`/dashboard/api/prognose?datum=${encodeURIComponent(datum)}`, {
+          method, headers: { "X-EG-AA-Action": "1" }, cache: "no-store"
+        });
+        const daten = await antwort.json();
+        if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
+        const { auftrag, position, lokaler_testmarkt } = daten;
+        if (auftrag.status === "PENDING") {
+          prognoseStatus.textContent = `${datum} · Auftrag angenommen. Mit „Ergebnis abrufen“ weiterprüfen.`;
+          return;
+        }
+        if (auftrag.status === "FAILED") {
+          prognoseStatus.textContent = `${datum} · Prognose fehlgeschlagen.`;
+          return;
+        }
+        const typ = position?.type === "OFFER" ? "Angebot" : "Bedarf";
+        const handlung = position ? `${typ} ${kwh(position.quantityKwh)}` : "Keine Handelsposition";
+        prognoseStatus.textContent = `${datum} · Netto ${kwh(Number(auftrag.result.netKwh))} · ${handlung} · Daten bis ${auftrag.result.dataUntil} · ${auftrag.result.modelVersion}`;
+        prognoseDatum = datum;
+        testpositionSenden.hidden = !(position && lokaler_testmarkt && datumEingabe.value === datum);
+      } catch (fehler) {
+        prognoseStatus.className = "statuszeile fehler";
+        prognoseStatus.textContent = fehler.message;
+      } finally {
+        prognoseAnfragen.disabled = false;
+        prognoseAbrufen.disabled = false;
+      }
+    }
+
+    prognoseAnfragen.addEventListener("click", () => ladePrognose("POST"));
+    prognoseAbrufen.addEventListener("click", () => ladePrognose("GET"));
+    datumEingabe.addEventListener("change", () => { testpositionSenden.hidden = true; });
+    testpositionSenden.addEventListener("click", async () => {
+      testpositionSenden.disabled = true;
+      testpositionStatus.className = "statuszeile";
+      testpositionStatus.textContent = "Position wird an den lokalen Testmarkt gesendet …";
+      try {
+        const antwort = await fetch(`/dashboard/api/testmarkt?datum=${encodeURIComponent(prognoseDatum)}`, {
+          method: "POST", headers: { "X-EG-AA-Action": "1" }
+        });
+        const daten = await antwort.json();
+        if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
+        testpositionStatus.textContent = `Lokaler Testmarkt bestätigt Position ${daten.position.id}.`;
+      } catch (fehler) {
+        testpositionStatus.className = "statuszeile fehler";
+        testpositionStatus.textContent = fehler.message;
+      } finally {
+        testpositionSenden.disabled = false;
+      }
+    });
+
+    const abrechnungButton = document.getElementById("abrechnung-laden");
+    const abrechnungStatus = document.getElementById("abrechnung-status");
+    const abrechnungTabelle = document.getElementById("abrechnung-tabelle");
+    const abrechnungZeilen = document.getElementById("abrechnung-zeilen");
+    const abrechnungTarife = document.getElementById("abrechnung-tarife");
+    const verlauf = document.getElementById("kundenverlauf");
+    const verlaufStatus = document.getElementById("kundenverlauf-status");
+    const verlaufTabelle = document.getElementById("kundenverlauf-tabelle");
+    const verlaufZeilen = document.getElementById("kundenverlauf-zeilen");
+    let verlaufAnfrage;
+
+    async function ladeKundenverlauf(kundennummer, datum) {
+      verlaufAnfrage?.abort();
+      const anfrage = new AbortController();
+      verlaufAnfrage = anfrage;
+      verlauf.hidden = false;
+      verlaufTabelle.hidden = true;
+      verlaufStatus.className = "statuszeile";
+      verlaufStatus.textContent = `Kunde ${kundennummer} · 30-Tage-Verlauf wird geladen …`;
+      verlauf.scrollIntoView({ block: "nearest" });
+      try {
+        const parameter = new URLSearchParams({ datum, kundennummer });
+        const antwort = await fetch(`/dashboard/api/grundabrechnung?${parameter}`, {
+          cache: "no-store", signal: anfrage.signal
+        });
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        const { tage } = await antwort.json();
+        if (anfrage.signal.aborted) return;
+        verlaufZeilen.replaceChildren();
+        for (const tag of tage) {
+          const zeile = verlaufZeilen.insertRow();
+          for (const wert of [
+            tag.datum, kwh(tag.gesamtverbrauch_kwh), kwh(tag.verbrauch_kwh),
+            kwh(tag.erzeugung_kwh), tag.fehlend, tag.ausgeschlossen
+          ]) {
+            zeile.insertCell().textContent = wert;
+          }
+        }
+        verlaufStatus.textContent = `Kunde ${kundennummer} · ${tage[0].datum} bis ${tage.at(-1).datum}`;
+        verlaufTabelle.hidden = false;
+      } catch (fehler) {
+        if (anfrage.signal.aborted) return;
+        verlaufStatus.className = "statuszeile fehler";
+        verlaufStatus.textContent = `Kundenverlauf konnte nicht geladen werden (${fehler.message}).`;
+      }
+    }
+    const abrechnungFelder = [
+      ["verbrauch_kwh", "verbrauch"], ["erzeugung_kwh", "erzeugung"],
+      ["verbrauch_eur", "verbrauch-eur"], ["erzeugung_eur", "erzeugung-eur"],
+      ["beruecksichtigt", "beruecksichtigt"], ["fehlend", "fehlend"], ["ausgeschlossen", "ausgeschlossen"]
+    ];
+    const geldformat = new Intl.NumberFormat("de-AT", { style: "currency", currency: "EUR" });
+    const tarifformat = new Intl.NumberFormat("de-AT", {
+      style: "currency", currency: "EUR", maximumFractionDigits: 8
+    });
+    const tariftext = wert => wert === null ? "fehlt" : tarifformat.format(wert) + "/kWh";
+    function abrechnungWert(feld, wert) {
+      if (wert === null) return "–";
+      if (feld.endsWith("_kwh")) return kwh(wert);
+      if (feld.endsWith("_eur")) return geldformat.format(wert);
+      return wert;
+    }
+
+    abrechnungButton.addEventListener("click", async () => {
+      const datum = datumEingabe.value;
+      abrechnungTarife.hidden = true;
+      verlaufAnfrage?.abort();
+      verlauf.hidden = true;
+      if (!datum) {
+        abrechnungTabelle.hidden = true;
+        abrechnungStatus.textContent = "Bitte einen Liefertag auswählen.";
+        return;
+      }
+
+      abrechnungButton.disabled = true;
+      abrechnungTabelle.hidden = true;
+      abrechnungZeilen.replaceChildren();
+      abrechnungStatus.className = "statuszeile";
+      abrechnungStatus.textContent = `Grundabrechnung für ${datum} wird geladen …`;
+
+      try {
+        const antwort = await fetch(
+          `/dashboard/api/grundabrechnung?datum=${encodeURIComponent(datum)}`,
+          { cache: "no-store" }
+        );
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        const { kunden, euro_vorschau } = await antwort.json();
+        if (!kunden.length) {
+          abrechnungStatus.textContent = `Für ${datum} sind keine Kunden mit Zählpunkten vorhanden.`;
+          return;
+        }
+        for (const kunde of kunden) {
+          const zeile = abrechnungZeilen.insertRow();
+          const nummer = document.createElement("th");
+          nummer.scope = "row";
+          const verlaufButton = document.createElement("button");
+          verlaufButton.type = "button";
+          verlaufButton.textContent = kunde.kundennummer;
+          verlaufButton.title = "30-Tage-Verlauf anzeigen";
+          verlaufButton.setAttribute("aria-label", `30-Tage-Verlauf für Kunde ${kunde.kundennummer}`);
+          verlaufButton.addEventListener("click", () => ladeKundenverlauf(kunde.kundennummer, datum));
+          nummer.append(verlaufButton);
+          zeile.append(nummer);
+          for (const [feld] of abrechnungFelder) {
+            zeile.insertCell().textContent = abrechnungWert(feld, kunde[feld]);
+          }
+        }
+        for (const [feld, id] of abrechnungFelder) {
+          const werte = kunden.map(kunde => kunde[feld]).filter(wert => wert !== null);
+          const summe = feld.endsWith("_eur")
+            ? euro_vorschau.summen_eur[feld.slice(0, -4)]
+            : (werte.length ? werte.reduce((a, b) => a + b, 0) : null);
+          anzeigen(`abrechnung-${id}`, abrechnungWert(feld, summe));
+        }
+        const tarife = euro_vorschau.tarife_eur_pro_kwh;
+        abrechnungTarife.textContent = `Euro-Vorschau mit aktuellen OctoMesh-Demotarifen. Verbrauch ${tariftext(tarife.verbrauch)}, Erzeugung ${tariftext(tarife.erzeugung)}. Die Gültigkeit für den gewählten Tag ist offen.`;
+        abrechnungTarife.hidden = false;
+        const unvollstaendig = kunden.some(kunde => kunde.fehlend || kunde.ausgeschlossen);
+        abrechnungStatus.textContent = unvollstaendig
+          ? `${datum} · Teilsummen. Fehlende und ausgeschlossene Intervalle sind ausgewiesen.`
+          : `${datum} · ${kunden.length} Kunden mit Zählpunkten.`;
+        abrechnungTabelle.hidden = false;
+      } catch (fehler) {
+        abrechnungStatus.className = "statuszeile fehler";
+        abrechnungStatus.textContent = `Grundabrechnung für ${datum} konnte nicht geladen werden (${fehler.message}).`;
+      } finally {
+        abrechnungButton.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>

@@ -24,8 +24,14 @@ import time
 from zoneinfo import ZoneInfo
 
 import httpx
+import psycopg
+from ait_tagessummen import router as ait_router
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response
-from auth import authentifiziere_service
+from auth import authentifiziere_benutzer, authentifiziere_service
+from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung
+from tagessummen_db import lade_importstatus, lade_monatsprofil, lade_nettoverlauf
+from permissions import Benutzer, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
+from partner import handelsposition, prognose, sende_testposition
 
 from pathlib import Path
 from dotenv import load_dotenv
@@ -52,6 +58,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("tagessummen")
 
 app = FastAPI(title="Tagessummen", version=VERSION)
+app.include_router(ait_router)
 
 # Das Token liegt nur im Arbeitsspeicher dieses Pods und wird nie ausgegeben.
 _token = {"wert": "", "gueltig_bis": 0.0}
@@ -210,6 +217,10 @@ def eg_tagesbilanz(
             detail="Datenqualitätsprüfung fehlgeschlagen"
         ) from fehler
 
+    return bilanz_mit_qualitaet(datum, qualitaet)
+
+
+def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict, tagessummen_laden=None):
     zusammenfassung = qualitaet["zusammenfassung"]
 
     if (
@@ -227,10 +238,11 @@ def eg_tagesbilanz(
 
     # 3. Tagessummen abrufen und Tagesbilanz berechnen
     try:
-        tagessummen = lade_tagessummen(datum)
+        abruf = tagessummen_laden or lade_tagessummen
+        tagessummen = abruf(datum)
         bilanz = berechne_tagesbilanz(tagessummen)
 
-    except httpx.HTTPError as fehler:
+    except (httpx.HTTPError, RuntimeError) as fehler:
         raise HTTPException(
             status_code=502,
             detail="Tagessummen-Dienst nicht erreichbar"
@@ -254,7 +266,7 @@ def eg_tagesbilanz(
 
 
 
-from octomesh_client import lade_zeitstempel
+from octomesh_client import lade_messdaten_anker, lade_zeitstempel
 from data_quality import pruefe_zeitstempel
 
 
@@ -267,13 +279,17 @@ def eg_datenqualitaet(
     """Prüft die Datenqualität eines Messdaten-Ankers."""
 
     pruefe_schluessel(x_api_key)
+    return qualitaet_eines_ankers(datum, anker_id)
+
+
+def qualitaet_eines_ankers(datum: dt.date, anker_id: str):
 
     try:
         zeitstempel = lade_zeitstempel(datum, anker_id)
         ergebnis = pruefe_zeitstempel(datum, zeitstempel)
 
         return {
-            "mandant": "eg-aa",
+            "mandant": TENANT,
             "anker_id": anker_id,
             "datenqualitaet": ergebnis
         }
@@ -295,12 +311,16 @@ def eg_datenqualitaet_gesamt(
     service_id: str = Depends(authentifiziere_service),
 ):
     """Prüft die Datenqualität aller EG-Messdaten-Anker."""
+    return gesamtqualitaet(datum)
+
+
+def gesamtqualitaet(datum: dt.date):
 
     try:
         ergebnis = pruefe_eg_datenqualitaet(datum)
 
         return {
-            "mandant": "eg-aa",
+            "mandant": TENANT,
             **ergebnis,
         }
 
@@ -315,6 +335,56 @@ def eg_datenqualitaet_gesamt(
 
 from pathlib import Path
 from fastapi.responses import FileResponse
+
+
+def benutzer_der_eg(
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+) -> Benutzer:
+    if benutzer is None:
+        raise HTTPException(status_code=401, detail="Benutzeranmeldung erforderlich")
+    if not TENANT or benutzer.mandant != TENANT or not benutzer.benutzer_id:
+        log.warning("Benutzerzugriff abgewiesen: Mandant oder Identität ungültig")
+        raise HTTPException(status_code=403, detail="Zugriff verweigert")
+    return benutzer
+
+
+def pruefe_gesamtzugriff(benutzer: Benutzer):
+    if not darf_gesamtuebersicht_sehen(benutzer):
+        log.warning("Benutzerzugriff auf Gesamtübersicht abgewiesen")
+        raise HTTPException(status_code=403, detail="Zugriff verweigert")
+
+
+@app.get("/eg/benutzer/datenqualitaet/gesamt")
+def benutzer_gesamtqualitaet(
+    datum: dt.date, benutzer: Benutzer = Depends(benutzer_der_eg)
+):
+    pruefe_gesamtzugriff(benutzer)
+    return gesamtqualitaet(datum)
+
+
+@app.get("/eg/benutzer/datenqualitaet")
+def benutzer_ankerqualitaet(
+    datum: dt.date, anker_id: str, benutzer: Benutzer = Depends(benutzer_der_eg)
+):
+    # Die Berechtigung gilt für die Parent-rtId im eigenen OctoMesh-Mandanten.
+    try:
+        anker = [a for a in lade_messdaten_anker() if a["rtId"] == anker_id]
+        if len(anker) > 1:
+            raise ValueError("Mehrdeutige Anker-ID")
+        if not anker:
+            log.warning("Benutzerzugriff auf Ankerqualität abgewiesen")
+            raise HTTPException(status_code=403, detail="Zugriff verweigert")
+        (parent,) = anker[0]["parent"]["items"]
+        zaehlpunkt_id = parent["rtId"]
+        if not isinstance(zaehlpunkt_id, str) or not zaehlpunkt_id:
+            raise ValueError("Ungültige Zählpunkt-ID")
+    except (httpx.HTTPError, RuntimeError, KeyError, TypeError, ValueError) as fehler:
+        raise HTTPException(status_code=502, detail="Zählpunktzuordnung fehlgeschlagen") from fehler
+
+    if not darf_zaehlpunkt_sehen(benutzer, zaehlpunkt_id):
+        log.warning("Benutzerzugriff auf Ankerqualität abgewiesen")
+        raise HTTPException(status_code=403, detail="Zugriff verweigert")
+    return qualitaet_eines_ankers(datum, anker_id)
 
 
 
@@ -335,45 +405,169 @@ def dashboard():
 
 
 # --------------------------------------------------
-# Dashboard-Daten (ausschließlich lokale Entwicklung)
+# Dashboard-Daten
 # --------------------------------------------------
 
 from fastapi import Request
+
+
+def pruefe_dashboard_zugriff(
+    request: Request,
+    benutzer: Benutzer | None,
+):
+    """Gesamtübersicht für EG-Admins oder explizite lokale Entwicklung."""
+    if benutzer is not None:
+        pruefe_gesamtzugriff(benutzer_der_eg(benutzer))
+    elif (
+        os.environ.get("DASHBOARD_DEV_MODE") == "1"
+        and request.client is not None
+        and request.client.host in ("127.0.0.1", "::1")
+        and request.url.hostname in ("localhost", "127.0.0.1", "::1")
+        and "authorization" not in request.headers
+        and "x-api-key" not in request.headers
+    ):
+        pruefe_schluessel(API_KEY)
+    else:
+        raise HTTPException(
+            status_code=404,
+            detail="Nicht verfügbar",
+        )
+
+
+@app.post("/dashboard/api/prognose", tags=["EG-AA · Prognose und Handel"])
+@app.get("/dashboard/api/prognose", tags=["EG-AA · Prognose und Handel"])
+def dashboard_prognose(
+    request: Request, datum: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if request.method == "POST" and request.headers.get("X-EG-AA-Action") != "1":
+        raise HTTPException(403, "Aktion muss ausdrücklich bestätigt werden")
+    if not TENANT:
+        raise HTTPException(503, "EG-Mandant ist nicht konfiguriert")
+    try:
+        auftrag = prognose(TENANT, datum, anfragen=request.method == "POST")
+        return {
+            "auftrag": auftrag,
+            "position": handelsposition(auftrag) if auftrag.status == "DONE" else None,
+            "lokaler_testmarkt": os.getenv("EG_PARTNER_TEST") == "1",
+        }
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, ArithmeticError) as fehler:
+        raise HTTPException(502, "Prognosedienst nicht erreichbar oder Antwort ungültig") from fehler
+
+
+@app.post("/dashboard/api/testmarkt", tags=["EG-AA · Prognose und Handel"])
+def dashboard_testmarkt(
+    request: Request, datum: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if request.headers.get("X-EG-AA-Action") != "1":
+        raise HTTPException(403, "Aktion muss ausdrücklich bestätigt werden")
+    if os.getenv("EG_PARTNER_TEST") != "1":
+        raise HTTPException(403, "Positionsversand ist nur für den lokalen Testmarkt freigegeben")
+    try:
+        auftrag = prognose(TENANT, datum, anfragen=False)
+        return {"position": sende_testposition(auftrag)}
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, ArithmeticError) as fehler:
+        raise HTTPException(502, "Testmarkt nicht erreichbar oder Antwort ungültig") from fehler
+
+
+@app.get("/dashboard/api/importstatus", include_in_schema=False)
+def dashboard_importstatus(
+    request: Request,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    try:
+        return lade_importstatus(TENANT)
+    except (RuntimeError, psycopg.Error) as fehler:
+        raise HTTPException(status_code=503, detail="Lokaler Importstatus nicht verfügbar") from fehler
+
+
+@app.get("/dashboard/api/monatsprofil", include_in_schema=False)
+def dashboard_monatsprofil(
+    request: Request,
+    datum: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    try:
+        return lade_monatsprofil(TENANT, datum)
+    except (RuntimeError, psycopg.Error) as fehler:
+        raise HTTPException(status_code=503, detail="Lokale PostgreSQL-Tagessummen nicht verfügbar") from fehler
+
+
+@app.get("/dashboard/api/nettoverlauf", include_in_schema=False)
+def dashboard_nettoverlauf(
+    request: Request,
+    datum: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if datum < dt.date.min + dt.timedelta(days=29):
+        raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
+    try:
+        return lade_nettoverlauf(TENANT, datum)
+    except (RuntimeError, psycopg.Error) as fehler:
+        raise HTTPException(status_code=503, detail="Lokale PostgreSQL-Tagessummen nicht verfügbar") from fehler
+
+
+@app.get("/dashboard/api/grundabrechnung", include_in_schema=False)
+def dashboard_grundabrechnung(
+    request: Request,
+    datum: dt.date,
+    kundennummer: str | None = Query(default=None, min_length=1, max_length=128),
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if not TENANT or not CLIENT_ID or not CLIENT_SECRET:
+        raise HTTPException(status_code=503, detail="OctoMesh ist nicht konfiguriert")
+    if datum == dt.date.max or (kundennummer is not None and datum < dt.date.min + dt.timedelta(days=29)):
+        raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
+    try:
+        url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+        if kundennummer is None:
+            return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID)
+        return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, kundennummer)
+    except KundeNichtGefunden as fehler:
+        raise HTTPException(status_code=404, detail=str(fehler)) from fehler
+    except (httpx.HTTPError, RuntimeError, KeyError, TypeError, ValueError, ArithmeticError) as fehler:
+        raise HTTPException(
+            status_code=502, detail="Abrechnungsdaten konnten nicht vollständig geprüft werden"
+        ) from fehler
 
 
 @app.get("/dashboard/api/uebersicht", include_in_schema=False)
 def dashboard_uebersicht(
     request: Request,
     datum: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
-    """Liefert echte EG-AA-Daten für das lokale Dashboard."""
-
-    # Nur bei ausdrücklich aktiviertem Entwicklungsmodus
-    # und direktem Zugriff von localhost erlauben.
-    if (
-        os.environ.get("DASHBOARD_DEV_MODE") != "1"
-        or request.client is None
-        or request.client.host not in ("127.0.0.1", "::1")
-    ):
-        raise HTTPException(
-            status_code=404,
-            detail="Nicht verfügbar",
+    pruefe_dashboard_zugriff(request, benutzer)
+    qualitaet = gesamtqualitaet(datum)
+    bilanzfehler = None
+    try:
+        bilanz = bilanz_mit_qualitaet(datum, qualitaet, lade_dashboard_tagessummen)
+    except HTTPException as fehler:
+        if fehler.status_code not in (422, 502):
+            raise
+        bilanz = None
+        bilanzfehler = (
+            "Messdaten unvollständig oder ungültig."
+            if fehler.status_code == 422
+            else "Tagessummen konnten nicht aus OctoMesh geladen werden."
         )
 
-    # Vorhandene Backend-Funktionen wiederverwenden.
-    bilanz = eg_tagesbilanz(
-        datum=datum,
-        x_api_key=API_KEY,
-    )
-
-    qualitaet = eg_datenqualitaet_gesamt(
-        datum=datum,
-        service_id="eg-aa-service",
-    )
-
     return {
-        "mandant": "eg-aa",
+        "mandant": TENANT,
         "datum": datum.isoformat(),
         "tagesbilanz": bilanz,
+        "bilanzfehler": bilanzfehler,
         "datenqualitaet": qualitaet,
     }
+
+
+def lade_dashboard_tagessummen(datum: dt.date) -> dict:
+    """Aggregiert die Tagessummen direkt im OctoMesh-Mandanten."""
+    return {"mandant": TENANT, "tage": [summen_eines_tags(datum)]}

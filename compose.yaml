@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: eg_aa
+      POSTGRES_USER: eg_aa
+      POSTGRES_PASSWORD: "${EG_POSTGRES_PASSWORT:?EG_POSTGRES_PASSWORT in .env setzen}"
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - tagessummen:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "eg_aa", "-d", "eg_aa"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  importer:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "backend/import_tagessummen.py", "--automatisch"]
+    environment:
+      OCTO_TENANT: "${OCTO_TENANT:-}"
+      OCTO_CLIENT_ID: "${OCTO_CLIENT_ID:-}"
+      OCTO_CLIENT_SECRET: "${OCTO_CLIENT_SECRET:-}"
+      OCTO_ASSETS_URL: "${OCTO_ASSETS_URL:-https://assets.machasing.com}"
+      OCTO_TOKEN_URL: "${OCTO_TOKEN_URL:-https://connect.machasing.com/connect/token}"
+      ARCHIVE_ID: "${ARCHIVE_ID:-ec0000000000000000000a01}"
+      EG_POSTGRES_HOST: postgres
+      EG_POSTGRES_PORT: "5432"
+      EG_POSTGRES_PASSWORT: "${EG_POSTGRES_PASSWORT:?EG_POSTGRES_PASSWORT in .env setzen}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  tagessummen:
