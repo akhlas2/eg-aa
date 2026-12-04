@@ -161,7 +161,7 @@ def datenqualitaet_test(
 
 
 
-from tagesbilanz import berechne_tagesbilanz
+from tagesbilanz import berechne_tagesbilanz, pruefe_verteilung
 
 
 @app.get(
@@ -244,7 +244,8 @@ def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict):
     bilanz["datenqualitaet"] = {
         "zeitstempel_vollstaendig": True,
         "anzahl_anker": qualitaet["anzahl_anker"],
-        "vollstaendige_anker": zusammenfassung["vollstaendig"]
+        "vollstaendige_anker": zusammenfassung["vollstaendig"],
+        "verteilungsabgleich": pruefe_verteilung(tagessummen["tage"][0]["register"]),
     }
 
     return bilanz

@@ -256,13 +256,18 @@ def lade_grundabrechnung(
                 anker[schluessel] = messreihe["rtId"]
 
         lade_reihe = partial(lade_messreihe, abfrage, archiv, von=von, bis=bis, intervalle=intervalle)
+        ohne_kunde = mit_abrechnungsregister = 0
 
         for quelle, seite, register in (
             ("energyCommunityConsumer", "verbrauch", (VERBRAUCH,)),
             ("energyCommunityProducer", "erzeugung", (ANGEBOT, UEBERSCHUSS)),
         ):
             for punkt in vollstaendige_liste(daten[quelle]):
-                kunde_id = anlagen[einziger_verweis(punkt["parent"])]
+                kunde_id = anlagen.get(einziger_verweis(punkt["parent"]))
+                if kunde_id is None:
+                    ohne_kunde += 1
+                    mit_abrechnungsregister += any((punkt["rtId"], code) in anker for code in register)
+                    continue
                 if kunde_id not in kunden:
                     continue
                 reihen = [lade_reihe(anker.get((punkt["rtId"], r))) for r in register]
@@ -299,6 +304,10 @@ def lade_grundabrechnung(
         "datum": datum.isoformat(),
         "kunden": sorted(ausgabe, key=lambda zeile: zeile["kundennummer"]),
         "euro_vorschau": vorschau,
+        "zuordnungshinweis": {
+            "zaehlpunkte_ohne_kunde": ohne_kunde,
+            "davon_mit_abrechnungsregister": mit_abrechnungsregister,
+        },
     }
 
 

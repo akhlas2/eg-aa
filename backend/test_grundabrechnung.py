@@ -5,11 +5,48 @@ from unittest.mock import Mock
 from fastapi.testclient import TestClient
 
 import main
+import grundabrechnung
 from grundabrechnung import berechne_euro_vorschau, summiere_intervalle
 from permissions import Benutzer, Rolle
 
 
 URL = "/dashboard/api/grundabrechnung?datum=2026-10-24"
+
+
+def test_anlage_ohne_kundenzuordnung_blockiert_abrechnung_nicht(monkeypatch):
+    def liste(*items):
+        return {"items": list(items), "totalCount": len(items), "pageInfo": {"hasNextPage": False}}
+
+    def punkt(kennung, anlage):
+        return {"rtId": kennung, "parent": liste({"rtId": anlage})}
+
+    def anker(kennung, zaehlpunkt):
+        return {"rtId": kennung, "obisCode": grundabrechnung.VERBRAUCH, "parent": liste({"rtId": zaehlpunkt})}
+
+    daten = {
+        "energyCommunityCustomer": liste({
+            "rtId": "kunde", "customerNumber": "100", "facilities": liste({"rtId": "anlage-kunde"}),
+        }),
+        "energyCommunityConsumer": liste(punkt("verbrauch", "anlage-kunde"), punkt("offen", "anlage-ohne-kunde")),
+        "energyCommunityProducer": liste(punkt("erzeuger", "anlage-ohne-kunde")),
+        "energyCommunityEnergyPrice": liste(),
+        "basicEnergyEnergyMeasurement": liste(anker("messreihe", "verbrauch"), anker("offene-reihe", "offen")),
+    }
+    monkeypatch.setattr(grundabrechnung, "octomesh_abfrage", Mock(return_value={"runtime": daten}))
+    zeit = dt.datetime(2026, 10, 24, 8, 15, tzinfo=dt.timezone.utc)
+    messwerte = Mock(return_value={zeit: (Decimal("2.5"), "L1")})
+    monkeypatch.setattr(grundabrechnung, "lade_messreihe", messwerte)
+
+    abrechnung = grundabrechnung.lade_grundabrechnung(dt.date(2026, 10, 24), "https://beispiel.test", "lokal", "archiv")
+
+    (kunde,) = abrechnung["kunden"]
+    assert kunde["kundennummer"] == "100"
+    assert kunde["verbrauch_kwh"] == Decimal("2.5")
+    assert abrechnung["zuordnungshinweis"] == {
+        "zaehlpunkte_ohne_kunde": 2, "davon_mit_abrechnungsregister": 1,
+    }
+    messwerte.assert_called_once()
+    assert messwerte.call_args.args[2] == "messreihe"
 
 
 def test_erzeugungsregister_werden_je_intervall_gepaart():

@@ -733,6 +733,19 @@
           <div class="kennzahl"><dt>Unvollständig</dt><dd id="unvollstaendig" class="kennzahl-wert">–</dd></div>
           <div class="kennzahl"><dt>Abruffehler</dt><dd id="fehler" class="kennzahl-wert">–</dd></div>
         </dl>
+        <section class="bereich bilanzkarte" aria-labelledby="verteilungsabgleich-titel">
+          <div class="diagramm-kopf">
+            <h2 id="verteilungsabgleich-titel">Verteilungsabgleich</h2>
+            <span id="verteilungsabgleich-status" class="statusmarke"></span>
+          </div>
+          <p class="hinweis">Gedeckter Verbrauch (G.03) ≈ eingebrachte Erzeugung (G.01T) minus Überschuss (P.01T).</p>
+          <p id="verteilungsabgleich-werte"></p>
+          <details class="werte-details" id="verteilungsabgleich-anker" hidden>
+            <summary>Betroffene Register und Anker für die Meldung</summary>
+            <p id="verteilungsabgleich-meldedaten"></p>
+            <ul id="verteilungsabgleich-liste"></ul>
+          </details>
+        </section>
         <section class="bereich bilanzkarte" aria-labelledby="qualitaetsliste-titel">
           <div class="diagramm-kopf">
             <h2 id="qualitaetsliste-titel">Messreihen</h2>
@@ -1202,6 +1215,37 @@
         : zaehlpunkte.length ? "Keine Zählpunkte für diesen Suchbegriff." : "Keine Zählpunkte mit zugeordneten Messreihen gefunden.");
     }
 
+    function zeigeVerteilungsabgleich(abgleich, datum, mandant) {
+      const marke = document.getElementById("verteilungsabgleich-status");
+      const details = document.getElementById("verteilungsabgleich-anker");
+      details.hidden = true;
+      details.open = false;
+      const liste = document.getElementById("verteilungsabgleich-liste");
+      liste.replaceChildren();
+      if (!abgleich || abgleich.status === "nicht_pruefbar") {
+        marke.className = "statusmarke unvollstaendig";
+        marke.textContent = "Nicht prüfbar";
+        anzeigen("verteilungsabgleich-werte", "Für den Abgleich werden vollständige Verteilungsdaten benötigt.");
+        return;
+      }
+
+      const abweichung = abgleich.status === "abweichung";
+      marke.className = `statusmarke ${abweichung ? "fehler" : "vollstaendig"}`;
+      marke.textContent = abweichung ? "Abweichung" : "Stimmig";
+      anzeigen("verteilungsabgleich-werte",
+        `G.03: ${kwh(abgleich.gedeckt_kwh)} · G.01T − P.01T: ${kwh(abgleich.verteilt_kwh)} · Differenz: ${kwh(abgleich.differenz_kwh)}`);
+      if (!abweichung) return;
+
+      anzeigen("verteilungsabgleich-meldedaten", `Liefertag ${deutschDatum(datum)} · Mandant ${mandant}`);
+      const register = ["1-1:2.9.0 G.03", "1-1:2.9.0 G.01T", "1-1:2.9.0 P.01T"];
+      for (const reihe of messreihen.filter(reihe => register.includes(reihe.obis_code))) {
+        const eintrag = document.createElement("li");
+        eintrag.textContent = `${reihe.obis_code} · ${reihe.anker_id}`;
+        liste.append(eintrag);
+      }
+      details.hidden = false;
+    }
+
     async function ladeTagesansichten(initial = false) {
       tagesAnfrage?.abort();
       for (const id of tagesErgebnisIds) document.getElementById(id).hidden = true;
@@ -1231,7 +1275,7 @@
         schlageQualitaetszeitraumVor(datum);
         const antwort = await fetch(`/dashboard/api/uebersicht?datum=${encodeURIComponent(datum)}`, { cache: "no-store", signal });
         if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const { tagesbilanz, bilanzfehler, datenqualitaet } = await antwort.json();
+        const { tagesbilanz, bilanzfehler, datenqualitaet, mandant } = await antwort.json();
         if (signal.aborted) return;
 
         zeigeEinzeltagesbilanz(tagesbilanz, bilanzfehler);
@@ -1247,6 +1291,7 @@
         anzeigen("fehler", zusammenfassung.fehler);
         messreihen = datenqualitaet.ergebnisse;
         zaehlpunkte = gruppiereZaehlpunkte(messreihen);
+        zeigeVerteilungsabgleich(tagesbilanz?.datenqualitaet?.verteilungsabgleich, datum, mandant);
         zeigeQualitaetsliste();
         zeigeZaehlpunktliste();
         document.getElementById("datenqualitaet-ergebnis").hidden = false;
@@ -2369,9 +2414,13 @@
           { cache: "no-store" }
         );
         if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const { kunden, euro_vorschau } = await antwort.json();
+        const { kunden, euro_vorschau, zuordnungshinweis } = await antwort.json();
+        const ohneKunde = zuordnungshinweis?.zaehlpunkte_ohne_kunde ?? 0;
+        const hinweis = ohneKunde
+          ? ` Ohne Kundenzuordnung: ${ohneKunde} Zählpunkte, davon ${zuordnungshinweis.davon_mit_abrechnungsregister} mit Abrechnungsregister. Diese Zählpunkte sind nicht in den Kundensummen enthalten.`
+          : "";
         if (!kunden.length) {
-          abrechnungStatus.textContent = `Für ${deutschDatum(datum)} sind keine Kunden mit Zählpunkten vorhanden.`;
+          abrechnungStatus.textContent = `Für ${deutschDatum(datum)} sind keine Kunden mit Zählpunkten vorhanden.` + hinweis;
           return;
         }
         for (const kunde of kunden) {
@@ -2409,9 +2458,9 @@
         abrechnungTarife.textContent = `Euro-Vorschau mit aktuellen OctoMesh-Demotarifen. Verbrauch ${tariftext(tarife.verbrauch)}, Erzeugung ${tariftext(tarife.erzeugung)}. Die Gültigkeit für den gewählten Tag ist offen.`;
         abrechnungTarife.hidden = false;
         const unvollstaendig = kunden.some(kunde => kunde.fehlend || kunde.ausgeschlossen);
-        abrechnungStatus.textContent = unvollstaendig
+        abrechnungStatus.textContent = (unvollstaendig
           ? `${deutschDatum(datum)} · Teilsummen. Fehlende und ausgeschlossene Intervalle sind ausgewiesen.`
-          : `${deutschDatum(datum)} · ${kunden.length} Kunden mit Zählpunkten.`;
+          : `${deutschDatum(datum)} · ${kunden.length} Kunden mit Zählpunkten.`) + hinweis;
         abrechnungTabelle.hidden = false;
       } catch (fehler) {
         abrechnungStatus.className = "statuszeile fehler";

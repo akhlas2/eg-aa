@@ -19,7 +19,7 @@ Die [interaktive API-Dokumentation](http://127.0.0.1:8000/docs) zeigt Routen, Ei
 | `GET /healthz` | Prüft, ob der Prozess antwortet. | Ohne Dienstschlüssel |
 | `GET /readyz` | Prüft die OctoMesh-Konfiguration und den Tokenabruf. | Ohne Dienstschlüssel |
 | `GET /eg/tagessummen` | kWh und Anzahl der Viertelstundenwerte je Register aus OctoMesh. Entweder `datum` oder `von` und `bis` für bis zu 31 Tage eingeben. | `X-API-Key` |
-| `GET /eg/tagesbilanz` | Liefert Überschuss, Bedarf und Nettoenergie für einen Liefertag bei vollständigen Messreihen. | `X-API-Key` |
+| `GET /eg/tagesbilanz` | Liefert Überschuss, Bedarf, Nettoenergie und Verteilungsabgleich für einen Liefertag bei vollständigen Messreihen. | `X-API-Key` |
 | `GET /eg/datenqualitaet` | Prüft die Viertelstunden einer einzelnen Messreihe über `anker_id`. | `X-API-Key` |
 | `GET /eg/datenqualitaet/gesamt` | Prüft alle Messreihen für einen Liefertag. | `X-API-Key` |
 | `GET /eg/benutzer/datenqualitaet/gesamt` | Gesamtprüfung für einen Liefertag | Bearer-Token mit Adminrolle |
@@ -35,10 +35,11 @@ Unter **Schemas** zeigt `AITHistorie` den Aufbau der Antwort für einen ganzen Z
 
 `GET /dashboard` liefert die HTML-Oberfläche. Die Datenseiten unter `/dashboard/api/` sind geschützt. Ihre wichtigsten Datenpfade sind:
 
-- `uebersicht` kombiniert die OctoMesh-Qualitätsprüfung mit der direkten Ist-Bilanz für einen Tag.
+- `uebersicht` kombiniert die OctoMesh-Qualitätsprüfung, den Verteilungsabgleich und die direkte Ist-Bilanz für einen Tag.
 - `datenqualitaet/zeitraum` nimmt `von` und `bis` inklusiv entgegen und antwortet direkt aus OctoMesh mit je einer JSON-Zeile pro geprüftem Tag (`application/x-ndjson`).
-- `importstatus`, `nettoverlauf` und `monatsprofil` lesen PostgreSQL. Die beiden Auswertungsrouten unterstützen `zeitraum=30|90|365|alle`.
-- `grundabrechnung` liefert Tageswerte aus OctoMesh. Mit `kundennummer` wird der 30-Tage-Kundenverlauf geladen.
+- `importstatus`, `importlaeufe`, `nettoverlauf` und `monatsprofil` lesen PostgreSQL. Die beiden Auswertungsrouten unterstützen `zeitraum=30|90|365|alle`.
+- `GET /dashboard/api/tagesprofil` liest gespeicherte Viertelstunden. `POST /dashboard/api/tagesprofil` lädt sie für einen gewählten Tag mit vollständigen Tagessummen bei Bedarf nach. Der POST benötigt `X-EG-AA-Action: 1`.
+- `grundabrechnung` liefert Tageswerte aus OctoMesh und weist Zählpunkte ohne Kundenzuordnung aus. Mit `kundennummer` wird der 30-Tage-Kundenverlauf geladen.
 - `prognose` nimmt mit `POST` einen Auftrag an beziehungsweise liest mit `GET` den Status. `POST /dashboard/api/testmarkt` sendet eine Position an den lokalen Testmarkt. Beide POST-Aufrufe erfordern zusätzlich `X-EG-AA-Action: 1`.
 
 ## Benutzer und Dienstzugriffe

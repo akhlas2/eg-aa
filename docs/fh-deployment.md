@@ -4,6 +4,8 @@
 
 Das Ziel ist `cloud-lab / grp-eg-aa`. Das eigene Backend liest OctoMesh direkt. Der frühere Dienst `tagessummen` war eine Übungsanwendung und ist aus dem Namespace entfernt.
 
+Der eigene FH-Betrieb steht aus. Die lokalen Ergebnisse für Abrechnung, Partnerdienste und Zugriffskontrolle sowie die offenen Nachweise für den gemeinsamen FH-Lauf stehen im [M3-Testprotokoll](m3-testprotokoll.md).
+
 ## Manifeste
 
 | Datei | Aufgabe |

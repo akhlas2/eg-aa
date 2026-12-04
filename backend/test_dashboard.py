@@ -66,6 +66,28 @@ def test_luecken_bleiben_sichtbar(client, monkeypatch):
     main.summen_eines_tags.assert_not_called()
 
 
+@pytest.mark.parametrize(("eingebracht", "status", "differenz"), [
+    (967.673, "stimmig", 0.0),
+    (967.674, "stimmig", -0.001),
+    (968.673, "abweichung", -1.0),
+    (None, "nicht_pruefbar", None),
+])
+def test_verteilungsabgleich_verwendet_vorhandene_tagessummen(client, monkeypatch, eingebracht, status, differenz):
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
+    tag = beispiel_tagessummen()["tage"][0]
+    for wert in tag["register"].values():
+        wert["anzahl_werte"] = 96
+    if eingebracht is not None:
+        tag["register"]["1-1:2.9.0 G.01T"] = {"kwh": eingebracht, "anzahl_werte": 96}
+    main.summen_eines_tags.return_value = tag
+    antwort = client.get(URL)
+    assert antwort.status_code == 200
+    abgleich = antwort.json()["tagesbilanz"]["datenqualitaet"]["verteilungsabgleich"]
+    assert abgleich["status"] == status
+    assert abgleich.get("differenz_kwh") == differenz
+    main.summen_eines_tags.assert_called_once_with(dt.date(2026, 10, 23))
+
+
 def test_demo_rollenwechsel_begrenzt_datenzugriff(client, monkeypatch):
     monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
     monkeypatch.setenv("EG_DASHBOARD_DEMO_ZAEHLPUNKT", "demo-z1")

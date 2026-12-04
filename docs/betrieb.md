@@ -7,6 +7,7 @@
 - [Konfiguration](#konfiguration)
 - [Lokal starten](#lokal-starten)
 - [Historie importieren](#historie-importieren)
+- [Labor 4b · Eigene Messwerte melden](#labor-4b--eigene-messwerte-melden)
 - [Tests und Fehlerdiagnose](#tests-und-fehlerdiagnose)
 - [Container und Kubernetes](#container-und-kubernetes)
 - [Git und Zusammenarbeit](#git-und-zusammenarbeit)
@@ -67,6 +68,38 @@ cd ~/projekte/eg-aa
 ```
 
 Der Befehl speichert in PostgreSQL die kWh, das Qualitätskennzeichen und die UTC-Endzeit jeder Viertelstunde je Zählpunkt und Register. Bei einer Änderung bleibt der alte Wert als frühere Revision erhalten. Ein identischer Wiederholungsimport erzeugt keine weiteren Einträge. Der Befehl prüft die kWh-Summen, L1/L2-Mengen und Zähler je Register gegen die vorhandenen Tagessummen und gibt die daraus berechnete Netto-Tagesbilanz aus. Für Archiv-Rundungsdifferenzen gilt bei den Energiesummen eine Toleranz von 0,000000001 kWh je Register. Zuordnungen und Wertanzahlen müssen exakt übereinstimmen. Bei fehlenden Intervallen oder einem fehlgeschlagenen Abgleich wird der Vorgang zurückgerollt. Im Importprotokoll ist der Lauf als **Viertelstunden** zu sehen.
+
+## Labor 4b · Eigene Messwerte melden
+
+Für den lokalen Test erzeugt `plan` die Viertelstundenwerte eines Speichers. Er lädt um 12:00 Uhr Wiener Zeit mit 1 kWh und entlädt um 18:00 Uhr mit 0,8 kWh. Die anderen Intervalle enthalten explizit 0 kWh. An Zeitumstellungstagen umfasst der Plan 92 oder 100 Intervalle je Zählpunkt. Der folgende Aufruf verwendet Beispielnummern und zeigt eine Vorschau im Terminal.
+
+```bash
+cd ~/projekte/eg-aa
+.venv/bin/python backend/melde_zaehler.py plan 2026-12-04 \
+  --ladepunkt AT0099980000000000000000000000001 \
+  --entladepunkt AT0099980000000000000000000000002
+```
+
+Nach der Freischaltung braucht der Meldeablauf die für EG-AA freigegebenen Zählpunktnummern und einen eigenen Client mit der Rolle `MeterReporter`. Die Konfiguration liegt in Umgebungsvariablen oder in `~/.config/eg-aa/meter-reporter.env` außerhalb des Git-Repositories mit Dateirechten `600`. [Kursauftrag und Meldevertrag](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/05-eigene-zaehler.md) · [Zugangsdaten im Labor](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/02-zugang.md)
+
+| Variable | Wert |
+|---|---|
+| `EG_METER_ADAPTER_URL` | Bestätigte Adapterbasis für EG-AA, laut Kurs `https://adapter-eg-aa.machasing.com/eg-aa` |
+| `EG_METER_TOKEN_URL` | Von der Betreuung bestätigte Token-Adresse |
+| `EG_METER_CLIENT_ID` | Client-ID für `MeterReporter` |
+| `EG_METER_CLIENT_SECRET` | Client-Secret aus der sicheren Übergabe |
+
+Den Zugang nach der Freischaltung zuerst lesend prüfen. Dieser Aufruf verwendet die vorläufige Adapterbilanz für einen Slot und erwartet den fachlichen Status `ok`.
+
+```bash
+.venv/bin/python backend/melde_zaehler.py zugang
+```
+
+1. Mit den freigegebenen Nummern und dem vorgesehenen Liefertag `anmelden` anstelle von `plan` verwenden. Der Aufruf meldet beide Zählpunkte mit der jeweiligen Richtung und dem vorgesehenen Teilnahmestart an.
+2. Für denselben Liefertag `melden` verwenden. Für den vollständigen Tagesplan liegt das Zeitfenster nach Ende des Liefertags und vor dem Meldeschluss um **06:00 Uhr Wiener Zeit am Folgetag**. Der Melde-Adapter bestätigt den fachlichen Status in der Antwort.
+3. Optional lässt sich mit `bilanz` und beiden Nummern die vorläufige Adapterbilanz der letzten vier Intervalle abrufen. Dafür entfällt der Liefertag im Aufruf. Den endgültigen Nachweis nach der abendlichen Verteilung **D+1** im Portal unter **Energiemengen** erbringen. Die gemeldeten Zählpunkte, den Liefertag und die verteilten Mengen festhalten und mit Tagesbilanz und Deckungsgrad im EG-AA-Dashboard abgleichen.
+
+Die lokale Zugriffsmatrix lässt sich mit `.venv/bin/python -m pytest -q backend/test_melde_zaehler.py` reproduzieren. Der simulierte Adapter bestätigt den eigenen `MeterReporter`, weist die fehlende Berechtigung und den falschen Mandanten mit HTTP 403 ab und prüft auch den Fall HTTP 401. Die Zuordnung und Freischaltung im FH-Labor werden anschließend mit `zugang` am echten Adapter geprüft.
 
 ## Tests und Fehlerdiagnose
 

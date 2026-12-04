@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Dashboard](dashboard.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md)
 
-**Prüfstand 03.12.2026.** Der eigene EG-AA-Dienst läuft lokal in WSL. Die formale FH-Abnahme ist offen.
+**Prüfstand 04.12.2026.** Der eigene EG-AA-Dienst läuft lokal in WSL. Die formale FH-Abnahme ist offen.
 
 ## Inhaltsverzeichnis
 
@@ -21,7 +21,8 @@
 | Fachliche Referenzbilanz | Am **24.10.2026** betrugen der Verbrauch **1.438,391 kWh**, die Eigendeckung **816,124 kWh**, der Überschuss **146,002 kWh** und die Fehlmenge **622,267 kWh**. Die Ist-Nettoenergie ergibt **−476,265 kWh**. |
 | Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
 | Lokale Rollen-Demo | Admin und Mitglied-Demo im Browser geprüft. Das Demo-Mitglied sah am 23.10.2026 zwei vollständige eigene Messreihen. Eine fremde Reihe und die EG-Gesamtsicht wurden mit HTTP 403 abgewiesen. |
-| Tests | **98 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Datenqualität, Dashboard-Zugriff, JWT/RBAC, OpenAPI und die Partner-Clients. |
+| Tagesprofile und Verteilung | Sechs Liefertage mit gespeicherten Viertelstunden am 04.12.2026 geprüft. Weitere Tage lassen sich bei vollständigen Tagessummen nachladen. Der Verteilungsabgleich ergab bei drei historischen Liefertagen 0,000 kWh Differenz. |
+| Tests | **116 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Verteilungsabgleich, Grundabrechnung, Dashboard-Zugriff, signierte Testtokens, OpenAPI und die Partner-Clients. [M3-Testprotokoll](m3-testprotokoll.md) |
 | FH-Vorbereitung | EG-AA-Image lokal gebaut. Manifeste für Backend, Importer, PostgreSQL und optionalen Ingress im bestehenden lokalen kind-Cluster per Dry-Run geprüft. |
 
 Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Testdienst verwendet für seine Prognose reproduzierbare historische Daten, sodass die Beispielwerte übereinstimmen.
@@ -32,9 +33,11 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 |---|---|---|
 | M0 · Grundlagen | EG-Mandant, Übungscluster und FH-Teamnamespace identifiziert | Fachmodell und formale Nachweise vervollständigen |
 | M1 · Betrieb und Rollen | Lehrdienst bereitgestellt. Testbare JWT- und Rollenprüfung im eigenen Backend. | Eigener Fachbackend-Container im FH-Cluster, Browser-Anmeldung und Dienstzugänge |
-| M2 · Daten und Qualität | Tages- und Zeitraumprüfung, PostgreSQL-Historie und eigene geschützte AIT-Datenroute lokal geprüft | Gemeinsame Prüfung des Historienvertrags und der Dienstberechtigung, Zählpunktverwaltung und eigene Meldungen |
-| M3 · Prognose und Position | Verträge AIT v1.0 und IMC v0.3.1 lokal getestet. Prognose und Testposition im Dashboard. | Gemeinsamer Partnerlauf und Zugriff auf den tatsächlichen Testmarkt |
-| M4 · Abrechnung | Grundabrechnung mit Verbrauch, verteilter Erzeugung und Euro-Vorschau. Kundenverlauf über 30 Tage. | Historische Tarifgültigkeit, Zuteilungen und Trades, Marktanteile und Audit |
+| M2 · Daten und Qualität | Tages- und Zeitraumprüfung, PostgreSQL-Historie und eigene geschützte AIT-Datenroute lokal geprüft | AIT-Dienstberechtigung und Freigabeprotokoll mit dem Partnerteam, eigene Stammdaten nachweisen |
+| Labor 4a · Tagesbilanz | Tagesbilanz aus OctoMesh-Daten, Viertelstundenprofile und Abgleich G.03 ≈ G.01T − P.01T | Fachlichen Nachweis für die Abnahme bereitstellen |
+| Labor 4b · Eigene Zähler | Speicherplan, Zugangsprüfung und Meldeablauf mit simulierten Adapterantworten getestet | Freigeschalteten `MeterReporter`, Adapter-Adresse und Testnummern klären. Anschließend melden und die Verteilung D+1 im eigenen Mandanten nachweisen. |
+| M3 · Abrechnung und Tagesposition | Grundabrechnung mit L1/L2 und Kundenverlauf, AIT v1.0 und IMC v0.3.1 mit lokalen Partnerdiensten getestet. Signierter Testtoken eines fremden Mandanten wird mit HTTP 403 abgewiesen. [M3-Testprotokoll](m3-testprotokoll.md) | Gemeinsamer Partnerlauf mit FH-Testmarkt, Zugriffsmatrix mit tatsächlichen FH-Identitäten und Ablauf in Dash0 nachweisen. |
+| M4 · Handel in der Abrechnung | Grundabrechnung und Ist-Tagesbilanz stehen als Grundlage zur Verfügung. | Marktgeschäfte zuordnen und abrechnen, Position mit Ist vergleichen, vorgeschriebene Randfälle belegen und zugewiesenes Security-Audit durchführen. |
 | M5 · Gesamtbetrieb | Reproduzierbarer lokaler Start, automatisierte Tests und Dashboard-Rundgang | FH-Deployment, Dash0, Restore, gemeinsamer Ende-zu-Ende-Test und Abnahme |
 
 [Aufgaben der Energiegemeinschaft im Kursprojekt](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)

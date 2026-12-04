@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
 
-Die Screenshots zeigen die lokale EG-AA-Anwendung mit Messdaten aus der Laborumgebung. Zählpunkt-, Kunden- und Positionskennungen sind in den Bildern anonymisiert. Der Handelsablauf verwendet den lokalen Testmarkt.
+Die Screenshots zeigen Beispiele aus der lokalen EG-AA-Anwendung mit Messdaten aus der Laborumgebung. Zählpunkt-, Kunden- und Positionskennungen sind in den Bildern anonymisiert. Der Handelsablauf verwendet den lokalen Testmarkt. Die Beschreibung enthält spätere Ergänzungen wie Tagesprofil und Verteilungsabgleich.
 
 ## Inhaltsverzeichnis
 
@@ -55,6 +55,8 @@ Für den lokalen Vergleich sind der **21.06.2026** (Sommer), der **21.12.2025** 
 
 Die Einzeltagsprüfung zeigt vollständige und auffällige Messreihen. **Datenqualität von–bis** prüft direkt in OctoMesh, ob Viertelstundenintervalle fehlen, doppelt vorkommen oder ungültig sind. Ein Klick auf einen Liefertag öffnet die zugehörigen Details.
 
+Der **Verteilungsabgleich** prüft für den Einzeltag anhand der vorhandenen Tagessummen, ob die EG-Deckung (G.03) innerhalb von 0,001 kWh mit der eingebrachten Erzeugung abzüglich Überschuss (G.01T − P.01T) übereinstimmt. Bei einer Abweichung zeigt die Ansicht die Differenz, den Liefertag, den Mandanten und die relevanten Anker für die Rückmeldung an die Betreuung. [Auftrag zur Datenqualität](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md#zuständigkeiten)
+
 Das **Importprotokoll** zeigt in der Admin-Ansicht die letzten 20 abgeschlossenen Importversuche aus PostgreSQL. Pro Liefertag stehen dort Beginn in Wiener Zeit, Dauer, Importart, Ergebnis und Anzahl gelesener, fehlender und geänderter Datensätze. Bei einer Wiederholung ohne Änderungen steht bei „Geänderte Register“ eine Null. Fehler erscheinen mit einer kurzen Ursache.
 
 ![Datenqualität mit Einzeltag und Ergebnissen der Von-bis-Prüfung](screenshots/05-datenqualitaet.png)
@@ -68,6 +70,8 @@ Die Liste gruppiert die Messreihen nach Zählpunkt und zeigt ihren Prüfstatus f
 ## Grundabrechnung
 
 Für den gewählten Liefertag zeigt die Tabelle gedeckten Verbrauch, verteilte Erzeugung, die Euro-Vorschau und die Anzahl berücksichtigter, fehlender und ausgeschlossener Intervalle.
+
+Zählpunkte ohne Kundenzuordnung werden oberhalb der Tabelle gezählt. Der Hinweis nennt auch, für wie viele davon ein Abrechnungsregister vorliegt. Die Summe berücksichtigt die zugeordneten Zählpunkte. [Geprüftes Abrechnungsbeispiel](m3-testprotokoll.md#lokale-ergebnisse)
 
 ![Grundabrechnung mit Energiewerten und Euro-Vorschau je Kunde](screenshots/07-grundabrechnung.png)
 
