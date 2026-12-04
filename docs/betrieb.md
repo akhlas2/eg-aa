@@ -31,6 +31,8 @@ Die zulässigen OIDC-Einstellungen und Partnerzugänge stehen bei den [Schnittst
 
 Beim ersten Start das [Python-Setup](../README.md#schnellstart) ausführen. Die lokale `.env` muss auch `EG_AIT_TAGESSUMMEN_KEY` für den Testdienst enthalten.
 
+Nach einem Laptop-Neustart zuerst **Docker Desktop** öffnen und warten, bis der Docker-Motor läuft. Dann **Ubuntu (WSL)** öffnen und die folgenden Befehle eingeben.
+
 ```bash
 cd ~/projekte/eg-aa
 bash scripts/start-lokal.sh
@@ -38,7 +40,7 @@ bash scripts/start-lokal.sh
 
 Das Skript startet PostgreSQL und den automatischen Importer per Compose. Die eigene FastAPI-Anwendung wird auf Port 8000, der Partner-Testdienst auf Port 8001 gestartet. Das Skript setzt `DASHBOARD_DEV_MODE=1` und `EG_PARTNER_TEST=1` für diesen lokalen Lauf und erzeugt die ausgehenden Testschlüssel beim Start. Mit **Strg+C** enden beide WSL-Prozesse. Compose und das persistente Volume `tagessummen` stehen weiter bereit.
 
-Öffne das [Dashboard](http://127.0.0.1:8000/dashboard) oder die [API-Dokumentation](http://127.0.0.1:8000/docs). Die lokale App liest Messwerte direkt aus OctoMesh. Für den lokalen Partnertest liest die AIT-Route die historische Zeitreihe aus PostgreSQL.
+Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://127.0.0.1:8000/dashboard) oder die [API-Dokumentation](http://127.0.0.1:8000/docs). Beim nächsten Start verwendet PostgreSQL wieder dasselbe Volume mit den bereits importierten Daten. Die lokale App liest Messwerte direkt aus OctoMesh. Für den lokalen Partnertest liest die AIT-Route die historische Zeitreihe aus PostgreSQL.
 
 ## Historie importieren
 
@@ -52,6 +54,19 @@ PYTHONPATH=backend .venv/bin/python backend/import_tagessummen.py 2024-12-02 --b
 ```
 
 `--historie` arbeitet mit aggregierten OctoMesh-Werten und speichert jeden Tag einzeln. Für die erneute Auswertung eines konkreten Tags aus den Viertelstundenwerten den Importer mit diesem Datum ohne `--historie` aufrufen. Nach einem Import in der Übersicht **Aktualisieren** wählen. Längere Auswertungen zeigen den gespeicherten Stand, auch wenn OctoMesh vorübergehend nicht verfügbar ist.
+
+Das **Importprotokoll** im Reiter **Datenqualität** füllt sich ab dem ersten Importversuch mit dem aktualisierten Importer. Für den laufenden Compose-Importer das neue Image mit `docker compose -p eg-aa up -d --build importer` übernehmen. Fehler vor dem ersten Liefertag oder bei einem Ausfall der Datenbank stehen in der Terminalausgabe beziehungsweise den Importer-Logs.
+
+### Viertelstunden für einen Liefertag speichern
+
+Für den Detailimport muss der Liefertag bereits vollständig in den Tagessummen gespeichert sein. Bei Bedarf zuerst den regulären manuellen Tagesimport ausführen.
+
+```bash
+cd ~/projekte/eg-aa
+.venv/bin/python backend/import_tagessummen.py 2026-10-23 --viertelstunden
+```
+
+Der Befehl speichert in PostgreSQL die kWh, das Qualitätskennzeichen und die UTC-Endzeit jeder Viertelstunde je Zählpunkt und Register. Bei einer Änderung bleibt der alte Wert als frühere Revision erhalten. Ein identischer Wiederholungsimport erzeugt keine weiteren Einträge. Der Befehl prüft die kWh-Summen, L1/L2-Mengen und Zähler je Register gegen die vorhandenen Tagessummen und gibt die daraus berechnete Netto-Tagesbilanz aus. Für Archiv-Rundungsdifferenzen gilt bei den Energiesummen eine Toleranz von 0,000000001 kWh je Register. Zuordnungen und Wertanzahlen müssen exakt übereinstimmen. Bei fehlenden Intervallen oder einem fehlgeschlagenen Abgleich wird der Vorgang zurückgerollt. Im Importprotokoll ist der Lauf als **Viertelstunden** zu sehen.
 
 ## Tests und Fehlerdiagnose
 

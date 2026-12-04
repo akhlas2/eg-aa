@@ -252,6 +252,16 @@
     .bilanzdiagramm .kundenlinie { fill: none; stroke-width: 2; stroke-linejoin: round; }
     .bilanzdiagramm .linie-verbrauch { stroke: #704dc6; }
     .bilanzdiagramm .linie-erzeugung { stroke: #ac4d24; stroke-dasharray: 6 3; }
+    #tagesprofil-diagramm .linie-erzeugung { stroke: #b56319; }
+    #tagesprofil-diagramm .linie-eigendeckung { stroke-dasharray: 10 3 2 3; }
+    #tagesprofil-diagramm .linie-ueberschuss { stroke: #a53b5c; stroke-dasharray: 2 4; }
+    #energieprofil-tagesansicht .legendenpunkt.ueberschuss { background: #a53b5c; }
+    #tagesprofil-diagramm .ueberschuss { fill: #a53b5c; }
+    .sonnenprofil { margin: 14px 0 8px; }
+    .sonnenprofil .hinweis { margin: 4px 0 6px; }
+    .bilanzdiagramm .sonnenprofil-nacht { fill: #f0edf7; }
+    .bilanzdiagramm .sonnenprofil-tag { fill: #fff3d4; }
+    .bilanzdiagramm .sonnenprofil-linie { stroke: #946200; stroke-width: 2; fill: none; }
     .prognose-schritte { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .prognose-schritte li { background: #faf8fd; border: 1px solid var(--border); border-radius: 13px; padding: 16px; }
     .prognose-schritte li[data-aktiv="true"] { border-color: #b6a2dc; background: #f1eafb; }
@@ -431,8 +441,13 @@
 
     <section id="ansicht-monatsprofil" role="tabpanel" aria-labelledby="tab-monatsprofil" hidden>
       <header class="seitenkopf">
-        <div><h1>Energieprofile</h1><p class="hinweis">Monatswerte aus vollständigen Datentagen bis zum gewählten Liefertag</p></div>
+        <div><h1>Energieprofile</h1><p class="hinweis">Gespeicherte Messdaten im Monatsverlauf und je Viertelstunde</p></div>
       </header>
+      <div class="untermenue" id="energieprofil-ansichten" role="group" aria-label="Ansicht der Energieprofile">
+        <button type="button" aria-controls="energieprofil-monatsansicht" aria-pressed="true">Monatsverlauf</button>
+        <button type="button" aria-controls="energieprofil-tagesansicht" aria-pressed="false">Tagesprofil</button>
+      </div>
+      <div id="energieprofil-monatsansicht">
       <div class="untermenue" id="energieprofile-menue" role="group" aria-label="Zeitraum der Energieprofile">
         <button type="button" data-zeitraum="30" aria-pressed="false">30 Tage</button>
         <button type="button" data-zeitraum="90" aria-pressed="false">90 Tage</button>
@@ -489,6 +504,49 @@
           </details>
         </section>
       </div>
+      </div>
+      <section id="energieprofil-tagesansicht" class="bereich bilanzkarte" aria-labelledby="tagesprofil-titel" hidden>
+        <div class="diagramm-kopf">
+          <div>
+            <h2 id="tagesprofil-titel">Energie je Viertelstunde</h2>
+            <p class="hinweis">EG-AA · kWh je Viertelstunde · Gespeichert in PostgreSQL</p>
+          </div>
+          <form id="tagesprofil-formular" class="steuerung">
+            <div><label for="tagesprofil-datum">Liefertag auswählen</label><input id="tagesprofil-datum" type="date" required></div>
+            <button type="submit" class="sekundaer">Profil laden</button>
+          </form>
+        </div>
+        <p id="tagesprofil-status" class="statuszeile" role="status"></p>
+        <div id="tagesprofil-ergebnis" hidden>
+          <div class="sonnenprofil">
+            <h3 id="sonnenprofil-titel">Tag und Nacht in Salzburg</h3>
+            <p class="hinweis" id="sonnenprofil-zeiten"></p>
+            <svg id="sonnenprofil-diagramm" class="bilanzdiagramm" role="img"
+                 aria-labelledby="sonnenprofil-titel sonnenprofil-zeiten"></svg>
+          </div>
+          <ul class="diagramm-legende" aria-label="Legende">
+            <li><span class="legendenpunkt verbrauch" aria-hidden="true"></span>Verbrauch (G.01)</li>
+            <li><span class="legendenpunkt erzeugung" aria-hidden="true"></span>Erzeugung (G.01)</li>
+            <li><span class="legendenpunkt eigendeckung" aria-hidden="true"></span>Durch die EG gedeckt (G.03)</li>
+            <li><span class="legendenpunkt ueberschuss" aria-hidden="true"></span>Überschuss (P.01T)</li>
+          </ul>
+          <div id="tagesprofil-rahmen" class="diagramm-rahmen">
+            <svg id="tagesprofil-diagramm" class="bilanzdiagramm" role="img"
+                 aria-labelledby="tagesprofil-titel tagesprofil-status"></svg>
+          </div>
+          <details class="werte-details">
+            <summary>Viertelstunden als Tabelle</summary>
+            <div class="tabellenbereich">
+              <table class="abrechnung" aria-label="Energieprofil je Viertelstunde in kWh">
+                <thead>
+                  <tr><th scope="col">Intervallbeginn (Wien)</th><th scope="col">Verbrauch</th><th scope="col">Erzeugung</th><th scope="col">EG-Deckung</th><th scope="col">Überschuss</th></tr>
+                </thead>
+                <tbody id="tagesprofil-zeilen"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
     </section>
 
     <section id="ansicht-uebersicht" role="tabpanel" aria-labelledby="tab-uebersicht">
@@ -705,6 +763,24 @@
               <tr><th scope="col">Liefertag</th><th scope="col">Vollständige Messreihen</th><th scope="col">Fehlende Intervalle</th><th scope="col">Doppelte</th><th scope="col">Ungültige</th></tr>
             </thead>
             <tbody id="qualitaetszeitraum-zeilen"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="bereich bilanzkarte bereich-unterteilung" aria-labelledby="importlaeufe-titel">
+        <div class="diagramm-kopf">
+          <div>
+            <h2 id="importlaeufe-titel">Importprotokoll</h2>
+            <p class="hinweis">Die letzten 20 abgeschlossenen Importversuche aus PostgreSQL.</p>
+          </div>
+          <button type="button" class="sekundaer" id="importlaeufe-laden">Protokoll aktualisieren</button>
+        </div>
+        <p id="importlaeufe-meldung" class="hinweis" role="status"></p>
+        <div class="tabellenbereich" id="importlaeufe-tabelle" hidden>
+          <table class="abrechnung" aria-labelledby="importlaeufe-titel" style="min-width: 760px">
+            <thead>
+              <tr><th scope="col">Liefertag</th><th scope="col">Beginn (Wien)</th><th scope="col">Art</th><th scope="col">Ergebnis</th><th scope="col">Dauer</th><th scope="col">Werte</th><th scope="col">Fehlend</th><th scope="col">Geänderte Register</th></tr>
+            </thead>
+            <tbody id="importlaeufe-zeilen"></tbody>
           </table>
         </div>
       </section>
@@ -979,7 +1055,8 @@
       } else if (aktiv.id === "tab-tagesbilanz") {
         zeichneBilanzdiagramm(nettoRahmen, nettoGrafik, nettoTage);
       }
-      if (aktiv.id === "tab-monatsprofil" && !monatStatus.textContent) ladeMonatswerte();
+      if (aktiv.id === "tab-monatsprofil" && !monatsansicht.hidden && !monatStatus.textContent) ladeMonatswerte();
+      if (aktiv.id === "tab-datenqualitaet") ladeImportlaeufe();
     }
     for (const [index, tab] of tabs.entries()) {
       tab.addEventListener("click", () => zeigeAnsicht(tab));
@@ -1312,6 +1389,63 @@
       dateStyle: "medium", timeZone: "UTC"
     });
     const liefertag = datum => liefertagFormat.format(new Date(datum));
+    const importlaeufeButton = document.getElementById("importlaeufe-laden");
+    const importlaeufeTabelle = document.getElementById("importlaeufe-tabelle");
+    const importlaeufeZeilen = document.getElementById("importlaeufe-zeilen");
+    const importzahlFormat = new Intl.NumberFormat("de-AT");
+    const importdauerFormat = new Intl.NumberFormat("de-AT", {
+      style: "unit", unit: "second", maximumFractionDigits: 1
+    });
+
+    async function ladeImportlaeufe() {
+      if (importlaeufeButton.disabled) return;
+      importlaeufeButton.disabled = true;
+      anzeigen("importlaeufe-meldung", "Importprotokoll wird geladen …");
+      importlaeufeTabelle.hidden = true;
+      importlaeufeZeilen.replaceChildren();
+      try {
+        const antwort = await fetch("/dashboard/api/importlaeufe", { cache: "no-store" });
+        if (!antwort.ok) throw new Error();
+        const { laeufe } = await antwort.json();
+        const modusText = {
+          automatisch: "Automatisch", manuell: "Manuell", historie: "Archiv", viertelstunden: "Viertelstunden"
+        };
+        const statusText = { erfolg: "Abgeschlossen", keine_daten: "Keine Archivdaten", fehler: "Fehlgeschlagen" };
+        const statusKlasse = { erfolg: "vollstaendig", keine_daten: "unvollstaendig", fehler: "fehler" };
+        for (const lauf of laeufe) {
+          const zeile = importlaeufeZeilen.insertRow();
+          const beginn = new Date(lauf.beginn);
+          zeile.insertCell().textContent = liefertag(lauf.liefertag);
+          zeile.insertCell().textContent = `${importdatumFormat.format(beginn)} · ${importzeitFormat.format(beginn)}`;
+          zeile.insertCell().textContent = modusText[lauf.modus];
+          const ergebnis = zeile.insertCell();
+          const marke = document.createElement("span");
+          marke.className = `statusmarke ${statusKlasse[lauf.status]}`;
+          marke.textContent = statusText[lauf.status];
+          ergebnis.append(marke);
+          if (lauf.fehler) {
+            const hinweis = document.createElement("div");
+            hinweis.className = "hinweis";
+            hinweis.textContent = lauf.fehler;
+            ergebnis.append(hinweis);
+          }
+          const sekunden = Math.max(0, (new Date(lauf.ende) - beginn) / 1000);
+          zeile.insertCell().textContent = importdauerFormat.format(sekunden);
+          for (const wert of [lauf.gelesen, lauf.fehlend, lauf.geaendert]) {
+            zeile.insertCell().textContent = wert === null ? "–" : importzahlFormat.format(wert);
+          }
+        }
+        importlaeufeTabelle.hidden = laeufe.length === 0;
+        anzeigen("importlaeufe-meldung", laeufe.length ? "" : "Bisher keine Importläufe protokolliert.");
+      } catch {
+        anzeigen("importlaeufe-meldung", "Das Importprotokoll ist gerade nicht verfügbar.");
+      } finally {
+        importlaeufeButton.disabled = false;
+      }
+    }
+
+    importlaeufeButton.addEventListener("click", ladeImportlaeufe);
+
     const diagrammRahmen = document.getElementById("bilanzdiagramm-rahmen");
     const diagrammStatus = document.getElementById("bilanzdiagramm-status");
     const diagramm = document.getElementById("bilanzdiagramm");
@@ -1596,7 +1730,7 @@
       return raster;
     }
 
-    function diagrammflaeche(rahmen, grafik, maximum, einheit, labels) {
+    function diagrammflaeche(rahmen, grafik, maximum, einheit, labels, beschriftungsabstand) {
       const breite = rahmen.clientWidth;
       if (!breite || !labels.length) return null;
       const hoehe = breite < 520 ? 220 : 244;
@@ -1617,9 +1751,9 @@
         svgElement(grafik, "text", { x: links - 7, y: y(wert) + 4, "text-anchor": "end" },
           wert.toLocaleString("de-AT", { maximumFractionDigits: 1 }) + einheit);
       }
-      const abstand = Math.max(1, Math.ceil(63 / spalte));
+      const abstand = beschriftungsabstand ?? Math.max(1, Math.ceil(63 / spalte));
       for (const [index, label] of labels.entries()) {
-        if (index % abstand !== 0) continue;
+        if (!label || index % abstand !== 0) continue;
         svgElement(grafik, "text", { x: x(index), y: hoehe - 10, "text-anchor": "middle" }, label);
       }
       return { x, y, spalte, oben, unten };
@@ -1633,13 +1767,13 @@
       return diagrammflaeche(rahmen, grafik, maximum, einheit, labels);
     }
 
-    function zeichneKurve(grafik, punkte, linienklasse, farbe) {
+    function zeichneKurve(grafik, punkte, linienklasse, farbe, radius = 3.2) {
       const pfad = punkte.map((punkt, index) => punkt
         ? `${punkte[index - 1] ? "L" : "M"}${punkt.x} ${punkt.y}` : "").join(" ");
       svgElement(grafik, "path", { d: pfad, class: linienklasse });
       for (const punkt of punkte) {
         if (!punkt) continue;
-        const markierung = svgElement(grafik, "circle", { cx: punkt.x, cy: punkt.y, r: 3.2, class: farbe });
+        const markierung = svgElement(grafik, "circle", { cx: punkt.x, cy: punkt.y, r: radius, class: farbe });
         svgElement(markierung, "title", {}, punkt.titel);
       }
     }
@@ -1725,6 +1859,219 @@
     new ResizeObserver(resizeTagesverlauf).observe(nettoRahmen);
     new ResizeObserver(zeichneMonatsenergie).observe(energieRahmen);
     new ResizeObserver(zeichneMonatsquoten).observe(quotenRahmen);
+
+    const monatsansicht = document.getElementById("energieprofil-monatsansicht");
+    const tagesprofilFormular = document.getElementById("tagesprofil-formular");
+    const tagesprofilDatum = document.getElementById("tagesprofil-datum");
+    const tagesprofilStatus = document.getElementById("tagesprofil-status");
+    const tagesprofilErgebnis = document.getElementById("tagesprofil-ergebnis");
+    const tagesprofilRahmen = document.getElementById("tagesprofil-rahmen");
+    const tagesprofilZeilen = document.getElementById("tagesprofil-zeilen");
+    const tagesprofilFelder = [...energieFelder, ["ueberschuss_kwh", "Überschuss", "ueberschuss"]];
+    const tagesprofilUhr = new Intl.DateTimeFormat("de-AT", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna"
+    });
+    const tagesprofilUhrMitZone = new Intl.DateTimeFormat("de-AT", {
+      hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna", timeZoneName: "shortOffset"
+    });
+    let profilIntervalle = [];
+    let profilDatum;
+    let tagesprofilAnfrage;
+
+    function berechneSonnenverlauf(datum) {
+      // NOAA GML: https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+      // Ungefährer Referenzpunkt Salzburg. Der Sonnenstand gilt für einen freien Horizont.
+      const mitternacht = Date.parse(`${datum}T00:00:00Z`);
+      const jahr = Number(datum.slice(0, 4));
+      const jahresbeginn = Date.parse(`${datum.slice(0, 4)}-01-01T00:00:00Z`);
+      const tagImJahr = (mitternacht - jahresbeginn) / 86400000;
+      const schaltjahr = jahr % 4 === 0 && (jahr % 100 !== 0 || jahr % 400 === 0);
+      const tageImJahr = schaltjahr ? 366 : 365;
+      const rad = Math.PI / 180;
+      const winkel = 2 * Math.PI * tagImJahr / tageImJahr;
+      const cos = Math.cos;
+      const sin = Math.sin;
+      const zeitgleichung = 229.18 * (
+        0.000075 + 0.001868 * cos(winkel) - 0.032077 * sin(winkel)
+        - 0.014615 * cos(2 * winkel) - 0.040849 * sin(2 * winkel)
+      );
+      const deklination = 0.006918 - 0.399912 * cos(winkel) + 0.070257 * sin(winkel)
+        - 0.006758 * cos(2 * winkel) + 0.000907 * sin(2 * winkel)
+        - 0.002697 * cos(3 * winkel) + 0.00148 * sin(3 * winkel);
+      const breite = 47.8 * rad;
+      const laenge = 13;
+      const mittag = 720 - 4 * laenge - zeitgleichung;
+      const horizont = -0.833;
+      const grundterm = sin(breite) * sin(deklination);
+      const amplitudenterm = cos(breite) * cos(deklination);
+      const halberTag = 4 * Math.acos((sin(horizont * rad) - grundterm) / amplitudenterm) / rad;
+      return {
+        aufgang: mitternacht + (mittag - halberTag) * 60000,
+        untergang: mitternacht + (mittag + halberTag) * 60000,
+        hoehe: zeit => {
+          const minuten = (zeit - mitternacht) / 60000;
+          const stundenwinkel = (minuten - mittag) * rad / 4;
+          return Math.asin(grundterm + amplitudenterm * cos(stundenwinkel)) / rad - horizont;
+        }
+      };
+    }
+
+    function zeichneSonnenprofil(energiegrafik, mass) {
+      const sonne = berechneSonnenverlauf(profilDatum);
+      const grafik = document.getElementById("sonnenprofil-diagramm");
+      const breite = tagesprofilRahmen.clientWidth;
+      const start = Date.parse(profilIntervalle[0].beginn);
+      const x = zeit => mass.x((zeit - start) / 900000);
+      const links = mass.x(0) - mass.spalte / 2;
+      const rechts = links + mass.spalte * profilIntervalle.length;
+      const aufgang = x(sonne.aufgang);
+      const untergang = x(sonne.untergang);
+      const unten = 48;
+
+      grafik.replaceChildren();
+      grafik.setAttribute("viewBox", `0 0 ${breite} 52`);
+      for (const [von, bis, name, klasse] of [
+        [links, aufgang, "Nacht", "sonnenprofil-nacht"],
+        [aufgang, untergang, "Tag", "sonnenprofil-tag"],
+        [untergang, rechts, "Nacht", "sonnenprofil-nacht"]
+      ]) {
+        svgElement(grafik, "rect", { x: von, y: 1, width: bis - von, height: unten - 1, class: klasse });
+        const flaeche = svgElement(energiegrafik, "rect", {
+          x: von, y: mass.oben, width: bis - von, height: mass.unten - mass.oben, class: klasse
+        });
+        energiegrafik.prepend(flaeche);
+        if (bis - von >= 28) {
+          svgElement(grafik, "text", { x: (von + bis) / 2, y: 43, "text-anchor": "middle" }, name);
+        }
+      }
+      const punkte = Array.from({ length: 49 }, (_, index) => {
+        const zeit = sonne.aufgang + (sonne.untergang - sonne.aufgang) * index / 48;
+        const y = 31 - Math.max(0, sonne.hoehe(zeit)) * 27 / 75;
+        return `${index ? "L" : "M"}${x(zeit)} ${y}`;
+      });
+      svgElement(grafik, "path", { d: punkte.join(" "), class: "sonnenprofil-linie" });
+      const uhr = zeit => tagesprofilUhr.format(new Date(Math.round(zeit / 60000) * 60000));
+      anzeigen("sonnenprofil-zeiten",
+        `Aufgang ca. ${uhr(sonne.aufgang)} · Untergang ca. ${uhr(sonne.untergang)} · Goldene Kurve zeigt den Sonnenstand.`);
+    }
+
+    function zeichneTagesprofil() {
+      if (!profilIntervalle.length || !tagesprofilRahmen.clientWidth) return;
+      const grafik = document.getElementById("tagesprofil-diagramm");
+      const maximum = Math.max(1, ...profilIntervalle.flatMap(punkt =>
+        tagesprofilFelder.map(([feld]) => punkt[feld] ?? 0)
+      ));
+      const stundenabstand = tagesprofilRahmen.clientWidth < 520 ? 6 : 3;
+      const labels = profilIntervalle.map(({ uhrzeit }) => {
+        const [stunde, minute] = uhrzeit.split(":").map(Number);
+        return minute === 0 && stunde % stundenabstand === 0 ? uhrzeit : "";
+      });
+      const skalenmaximum = maximum > 4 ? Math.ceil(maximum / 4) * 4 : Math.ceil(maximum);
+      const mass = diagrammflaeche(tagesprofilRahmen, grafik, skalenmaximum, "", labels, 1);
+      zeichneSonnenprofil(grafik, mass);
+      for (const [feld, name, farbe] of tagesprofilFelder) {
+        const punkte = profilIntervalle.map((punkt, index) => Number.isFinite(punkt[feld]) ? {
+          x: mass.x(index), y: mass.y(punkt[feld]), titel: `${punkt.uhrzeitTabelle} · ${name} · ${kwh(punkt[feld])}`
+        } : null);
+        zeichneKurve(grafik, punkte, `quotenlinie linie-${farbe}`, farbe, 1.8);
+      }
+    }
+
+    async function ladeTagesprofil(datum = "") {
+      tagesprofilAnfrage?.abort();
+      const anfrage = new AbortController();
+      tagesprofilAnfrage = anfrage;
+      profilIntervalle = [];
+      tagesprofilZeilen.replaceChildren();
+      tagesprofilErgebnis.hidden = true;
+      tagesprofilStatus.className = "statuszeile";
+      tagesprofilStatus.textContent = "Viertelstundenwerte werden geladen …";
+      try {
+        const parameter = new URLSearchParams(datum ? { datum } : {});
+        const antwort = await fetch(`/dashboard/api/tagesprofil?${parameter}`, {
+          cache: "no-store", signal: anfrage.signal
+        });
+        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
+        let profil = await antwort.json();
+        if (anfrage.signal.aborted) return;
+        if (datum && !profil.intervalle.length) {
+          tagesprofilStatus.textContent = `Viertelstunden für den ${deutschDatum(datum)} werden aus OctoMesh nachgeladen …`;
+          const nachimport = await fetch(`/dashboard/api/tagesprofil?${parameter}`, {
+            method: "POST", headers: { "X-EG-AA-Action": "1" }, signal: anfrage.signal
+          });
+          profil = await nachimport.json();
+          if (anfrage.signal.aborted) return;
+          if (!nachimport.ok) {
+            tagesprofilStatus.classList.add("fehler");
+            tagesprofilStatus.textContent = [409, 502].includes(nachimport.status)
+              ? profil.detail : "Die Viertelstundenwerte konnten gerade nicht nachgeladen werden.";
+            return;
+          }
+        }
+        if (profil.datum && !tagesprofilDatum.value) setzeDatum(tagesprofilDatum, profil.datum);
+        if (!profil.intervalle.length) {
+          tagesprofilStatus.textContent = datum
+            ? `Für den ${deutschDatum(datum)} sind keine Viertelstundenwerte gespeichert.`
+            : "Für EG-AA sind noch keine Viertelstundenwerte gespeichert.";
+          return;
+        }
+        const zeiten = profil.intervalle.map(punkt => new Date(punkt.beginn));
+        profilDatum = profil.datum;
+        const uhrzeiten = zeiten.map(zeit => tagesprofilUhr.format(zeit));
+        const doppelte = new Set(uhrzeiten.filter((zeit, index) => uhrzeiten.indexOf(zeit) !== index));
+        profilIntervalle = profil.intervalle.map((punkt, index) => {
+          const uhrzeit = uhrzeiten[index];
+          return {
+            ...punkt, uhrzeit,
+            uhrzeitTabelle: doppelte.has(uhrzeit) ? tagesprofilUhrMitZone.format(zeiten[index]) : uhrzeit
+          };
+        });
+        for (const punkt of profilIntervalle) {
+          const zeile = tagesprofilZeilen.insertRow();
+          const zeit = document.createElement("th");
+          zeit.scope = "row";
+          zeit.textContent = punkt.uhrzeitTabelle;
+          zeile.append(zeit);
+          for (const [feld] of tagesprofilFelder) zeile.insertCell().textContent = kwh(punkt[feld]);
+        }
+        const luecken = profilIntervalle.filter(punkt => tagesprofilFelder.some(([feld]) => punkt[feld] === null)).length;
+        tagesprofilStatus.textContent = `${deutschDatum(profil.datum)} · ${profilIntervalle.length} Viertelstunden · Wiener Zeit`
+          + (luecken ? ` · ${luecken} mit Datenlücken` : "");
+        tagesprofilErgebnis.hidden = false;
+        zeichneTagesprofil();
+      } catch {
+        if (anfrage.signal.aborted) return;
+        tagesprofilStatus.classList.add("fehler");
+        tagesprofilStatus.textContent = "Das Tagesprofil ist gerade nicht verfügbar.";
+      }
+    }
+
+    tagesprofilFormular.addEventListener("submit", event => {
+      event.preventDefault();
+      if (tagesprofilDatum.value) ladeTagesprofil(tagesprofilDatum.value);
+    });
+    tagesprofilDatum.addEventListener("change", () => {
+      if (tagesprofilDatum.value === profilDatum && !tagesprofilErgebnis.hidden) return;
+      tagesprofilAnfrage?.abort();
+      profilIntervalle = [];
+      tagesprofilErgebnis.hidden = true;
+      tagesprofilStatus.className = "statuszeile";
+      tagesprofilStatus.textContent = tagesprofilDatum.value
+        ? `Mit „Profil laden“ die Viertelstunden für den ${deutschDatum(tagesprofilDatum.value)} anzeigen.`
+        : "Wähle einen Liefertag aus.";
+    });
+    const profilAnsichten = Array.from(document.querySelectorAll("#energieprofil-ansichten button"));
+    for (const button of profilAnsichten) {
+      button.addEventListener("click", () => {
+        for (const auswahl of profilAnsichten) {
+          auswahl.setAttribute("aria-pressed", String(auswahl === button));
+          document.getElementById(auswahl.getAttribute("aria-controls")).hidden = auswahl !== button;
+        }
+        if (monatsansicht.hidden && !tagesprofilStatus.textContent) ladeTagesprofil();
+        if (!monatsansicht.hidden && !monatStatus.textContent) ladeMonatswerte();
+      });
+    }
+    new ResizeObserver(zeichneTagesprofil).observe(tagesprofilRahmen);
     function zeitraumMenue(id, auswahl) {
       const buttons = [...document.getElementById(id).querySelectorAll("[data-zeitraum]")];
       for (const button of buttons) {

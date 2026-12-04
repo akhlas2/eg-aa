@@ -6,6 +6,7 @@ from calendar import monthrange
 from decimal import Decimal
 
 import psycopg
+from psycopg.rows import dict_row
 
 from grundabrechnung import ANGEBOT, GESAMTVERBRAUCH, UEBERSCHUSS, VERBRAUCH
 from tagesbilanz import berechne_tagesbilanz
@@ -32,6 +33,30 @@ ON CONFLICT (mandant) DO UPDATE SET
     letzter_erfolg = EXCLUDED.letzter_erfolg,
     gelesene_werte = EXCLUDED.gelesene_werte,
     fehlende_werte = EXCLUDED.fehlende_werte
+"""
+
+IMPORTLAEUFE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS importlaeufe (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    mandant text NOT NULL,
+    liefertag date NOT NULL,
+    modus text NOT NULL,
+    beginn timestamptz NOT NULL,
+    ende timestamptz NOT NULL DEFAULT clock_timestamp(),
+    status text NOT NULL,
+    gelesen integer,
+    fehlend integer,
+    geaendert integer,
+    fehler text
+);
+CREATE INDEX IF NOT EXISTS importlaeufe_mandant_beginn
+    ON importlaeufe (mandant, beginn DESC, id DESC)
+"""
+
+IMPORTLAUF_SPEICHERN = """
+INSERT INTO importlaeufe
+    (mandant, liefertag, modus, beginn, status, gelesen, fehlend, geaendert, fehler)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 
@@ -81,6 +106,20 @@ def lade_importstatus(mandant: str) -> dict:
         "fehlende_werte": fehlend,
         "automatisch_bis": auto_bis.isoformat() if auto_bis else None,
     }
+
+
+def lade_importlaeufe(mandant: str) -> list[dict]:
+    with verbinde_tagessummen() as db, db.cursor(row_factory=dict_row) as cursor:
+        if cursor.execute("SELECT to_regclass('importlaeufe') AS tabelle").fetchone()["tabelle"] is None:
+            return []
+        return cursor.execute(
+            """
+            SELECT liefertag, modus, beginn, ende, status, gelesen, fehlend, geaendert, fehler
+            FROM importlaeufe WHERE mandant = %s
+            ORDER BY beginn DESC, id DESC LIMIT 20
+            """,
+            (mandant,),
+        ).fetchall()
 
 
 def lade_register(mandant: str, von: dt.date, bis: dt.date) -> list:

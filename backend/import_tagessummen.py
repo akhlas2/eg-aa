@@ -4,6 +4,7 @@ import argparse
 import datetime as dt
 import logging
 import time
+from contextlib import contextmanager
 from decimal import Decimal
 from functools import partial
 
@@ -20,12 +21,20 @@ from grundabrechnung import (
     summiere_intervalle,
     vollstaendige_liste,
 )
-from main import ARCHIVE_ID, ASSETS_URL, TENANT, token
-from tagessummen_db import IMPORTSTATUS_SCHEMA, IMPORTSTATUS_SPEICHERN, verbinde_tagessummen
+from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, TENANT, token
+from tagessummen_db import (
+    IMPORTLAEUFE_SCHEMA,
+    IMPORTLAUF_SPEICHERN,
+    IMPORTSTATUS_SCHEMA,
+    IMPORTSTATUS_SPEICHERN,
+    verbinde_tagessummen,
+)
+from viertelstunden_db import PilotabgleichFehlgeschlagen, gleiche_tagessummen_ab, speichere_viertelstunden
 
 IMPORT_FEHLER = (httpx.HTTPError, psycopg.Error, RuntimeError, ValueError, TypeError, KeyError, ArithmeticError)
 IMPORTZEIT_UTC = dt.time(20, 30)
 KORREKTURTAGE = 7
+IMPORT_SPERRABFRAGE = "SELECT pg_advisory_xact_lock(hashtext('eg-aa-tagessummen'))"
 
 
 SCHEMA = """
@@ -79,11 +88,14 @@ query($archiv: OctoObjectId!, $anker: [OctoObjectId!], $von: DateTime!, $bis: Da
 """
 
 
-def lade_tag(datum):
+def tagesintervalle(datum):
     von, bis = tagesfenster(datum)
     schritt = dt.timedelta(minutes=15)
     intervalle = {von + i * schritt for i in range(1, (bis - von) // schritt + 1)}
+    return von, bis, intervalle
 
+
+def lade_messreihen(von, bis, intervalle):
     url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
     with httpx.Client(timeout=10, headers={"Authorization": f"Bearer {token()}"}) as client:
         abfrage = partial(octomesh_abfrage, client, url)
@@ -92,7 +104,6 @@ def lade_tag(datum):
         if not anker:
             raise ValueError("OctoMesh liefert keine Messreihen für den Mandanten")
 
-        datensaetze = []
         schluessel = set()
         for reihe in anker:
             punkt = einziger_verweis(reihe["parent"])
@@ -100,22 +111,61 @@ def lade_tag(datum):
             if not register or (punkt, register) in schluessel:
                 raise ValueError("Register fehlt oder ist mehrfach zugeordnet")
             schluessel.add((punkt, register))
-            werte = lade_messreihe(abfrage, ARCHIVE_ID, reihe["rtId"], von, bis, intervalle)
-            qualitaet = summiere_intervalle(intervalle, [werte])
-            datensaetze.append((
-                TENANT, datum, punkt, register, reihe["rtId"],
-                sum(menge for menge, _ in werte.values()) if werte else None,
-                qualitaet["kwh"], len(werte), qualitaet["fehlend"], qualitaet["ausgeschlossen"],
-            ))
+            nummer = reihe["rtId"]
+            yield punkt, register, nummer, lade_messreihe(abfrage, ARCHIVE_ID, nummer, von, bis, intervalle)
+
+
+def lade_tag(datum):
+    von, bis, intervalle = tagesintervalle(datum)
+    datensaetze = []
+    for punkt, register, anker, werte in lade_messreihen(von, bis, intervalle):
+        qualitaet = summiere_intervalle(intervalle, [werte])
+        datensaetze.append((
+            TENANT, datum, punkt, register, anker,
+            sum(menge for menge, _ in werte.values()) if werte else None,
+            qualitaet["kwh"], len(werte), qualitaet["fehlend"], qualitaet["ausgeschlossen"],
+        ))
     return datensaetze
 
 
+@contextmanager
+def importtransaktion(db, datum, modus):
+    """Protokolliert je Liefertag. Fehler erst nach dem Rollback speichern."""
+    beginn = dt.datetime.now(dt.timezone.utc)
+    try:
+        with db.transaction():
+            db.execute(IMPORT_SPERRABFRAGE)
+            db.execute(IMPORTLAEUFE_SCHEMA)
+            yield beginn
+    except IMPORT_FEHLER as fehler:
+        if isinstance(fehler, httpx.HTTPError):
+            ursache = "OctoMesh-Abruf fehlgeschlagen"
+        elif isinstance(fehler, psycopg.Error):
+            ursache = "PostgreSQL-Fehler"
+        elif isinstance(fehler, PilotabgleichFehlgeschlagen):
+            ursache = str(fehler)
+        elif isinstance(fehler, RuntimeError):
+            ursache = "OctoMesh-Konfiguration oder Antwort prüfen"
+        else:
+            ursache = "Messdaten oder Registerzuordnung ungültig"
+        try:
+            with db.transaction():
+                db.execute(IMPORT_SPERRABFRAGE)
+                db.execute(IMPORTLAEUFE_SCHEMA)
+                db.execute(
+                    IMPORTLAUF_SPEICHERN, (TENANT, datum, modus, beginn, "fehler", None, None, None, ursache),
+                )
+        except psycopg.Error:
+            logging.error("Importlauf für %s konnte nicht protokolliert werden (%s).", datum, ursache)
+        raise
+
+
 def importiere_zeitraum(von, bis, *, automatisch=False):
+    modus = "automatisch" if automatisch else "manuell"
     with verbinde_tagessummen() as db:
         for offset in range((bis - von).days + 1):
             datum = von + dt.timedelta(days=offset)
-            with db.transaction():
-                db.execute("SELECT pg_advisory_xact_lock(hashtext('eg-aa-tagessummen'))")
+            with importtransaktion(db, datum, modus) as beginn:
                 db.execute(SCHEMA)
                 db.execute(IMPORTSTATUS_SCHEMA)
                 datensaetze = lade_tag(datum)
@@ -125,12 +175,55 @@ def importiere_zeitraum(von, bis, *, automatisch=False):
                 gelesen = sum(zeile[7] for zeile in datensaetze)
                 fehlend = sum(zeile[8] for zeile in datensaetze)
                 db.execute(IMPORTSTATUS_SPEICHERN, (TENANT, datum, gelesen, fehlend))
+                db.execute(
+                    IMPORTLAUF_SPEICHERN, (TENANT, datum, modus, beginn, "erfolg", gelesen, fehlend, geaendert, None),
+                )
                 if automatisch and datum == bis:
                     db.execute(
                         "UPDATE importstatus SET automatisch_bis = %s WHERE mandant = %s",
                         (bis, TENANT),
                     )
             print(f"{datum} · {len(datensaetze)} Registerreihen · {gelesen} Werte · {fehlend} fehlen · {geaendert} Zeilen geändert", flush=True)
+
+
+def importiere_viertelstunden(datum, *, falls_fehlend=False):
+    with verbinde_tagessummen() as db, importtransaktion(db, datum, "viertelstunden") as beginn:
+        if falls_fehlend and db.execute("SELECT to_regclass('viertelstunden')").fetchone()[0] is not None:
+            vorhanden = db.execute(
+                "SELECT 1 FROM viertelstunden WHERE mandant = %s AND liefertag = %s LIMIT 1", (TENANT, datum),
+            ).fetchone()
+            if vorhanden:
+                return
+        if db.execute("SELECT to_regclass('tagessummen')").fetchone()[0] is None or not db.execute(
+            """
+            SELECT coalesce(bool_and(fehlend = 0 AND kwh IS NOT NULL), false)
+            FROM tagessummen WHERE mandant = %s AND liefertag = %s
+            """,
+            (TENANT, datum),
+        ).fetchone()[0]:
+            raise PilotabgleichFehlgeschlagen(
+                f"Für den {datum:%d.%m.%Y} sind noch keine vollständigen Tagessummen gespeichert."
+            )
+        von, bis, intervalle = tagesintervalle(datum)
+        reihen = list(lade_messreihen(von, bis, intervalle))
+        gelesen = sum(len(werte) for _, _, _, werte in reihen)
+        fehlend = len(reihen) * len(intervalle) - gelesen
+        if fehlend:
+            raise PilotabgleichFehlgeschlagen(f"Für den {datum:%d.%m.%Y} fehlen {fehlend} Viertelstundenwerte.")
+        if any(not isinstance(qualitaet, str) or not qualitaet.strip()
+               for _, _, _, werte in reihen for _, qualitaet in werte.values()):
+            raise PilotabgleichFehlgeschlagen(f"Für {datum} fehlen Qualitätskennzeichen.")
+        revisionen, geaendert = speichere_viertelstunden(db, TENANT, datum, reihen)
+        register, bilanz = gleiche_tagessummen_ab(db, TENANT, datum, ABRECHENBAR)
+        db.execute(
+            IMPORTLAUF_SPEICHERN,
+            (TENANT, datum, "viertelstunden", beginn, "erfolg", gelesen, fehlend, geaendert, None),
+        )
+    print(
+        f"{datum} · {register} Register geprüft · {gelesen} Viertelstundenwerte · "
+        f"{revisionen} neue Einträge · Tagesbilanz {bilanz['netto_kwh']:+.3f} kWh",
+        flush=True,
+    )
 
 
 def aggregierte_tagessummen(datum, anker, gruppen):
@@ -180,6 +273,7 @@ def importiere_historie(von, bis):
         }
         if not anker or len(set(anker.values())) != len(anker) or any(not register for _, register in anker.values()):
             raise ValueError("Ungültige Zählpunkt- oder Registerliste")
+        db.execute(IMPORT_SPERRABFRAGE)
         db.execute(SCHEMA)
         db.execute(IMPORTSTATUS_SCHEMA)
         bereits_vollstaendig = {
@@ -198,20 +292,23 @@ def importiere_historie(von, bis):
             datum = von + dt.timedelta(days=offset)
             if datum in bereits_vollstaendig:
                 continue
-            beginn, ende = tagesfenster(datum)
-            variablen = {
-                "archiv": ARCHIVE_ID, "anker": list(anker), "von": beginn.isoformat(), "bis": ende.isoformat(),
-            }
-            daten = abfrage(TAGESSUMMEN_ABFRAGE, variablen)["streamData"]["transientStreamDataQuery"]
-            (ergebnis,) = daten["groupingAggregation"]["items"]
-            datensaetze = aggregierte_tagessummen(datum, anker, vollstaendige_liste(ergebnis["rows"]))
-            if not datensaetze:
-                print(f"{datum} · keine archivierten Messwerte", flush=True)
-                continue
-            gelesen = sum(zeile[7] for zeile in datensaetze)
-            fehlend = sum(zeile[8] for zeile in datensaetze)
-            with db.transaction():
-                db.execute("SELECT pg_advisory_xact_lock(hashtext('eg-aa-tagessummen'))")
+            with importtransaktion(db, datum, "historie") as importbeginn:
+                beginn, ende = tagesfenster(datum)
+                variablen = {
+                    "archiv": ARCHIVE_ID, "anker": list(anker), "von": beginn.isoformat(), "bis": ende.isoformat(),
+                }
+                daten = abfrage(TAGESSUMMEN_ABFRAGE, variablen)["streamData"]["transientStreamDataQuery"]
+                (ergebnis,) = daten["groupingAggregation"]["items"]
+                datensaetze = aggregierte_tagessummen(datum, anker, vollstaendige_liste(ergebnis["rows"]))
+                if not datensaetze:
+                    db.execute(
+                        IMPORTLAUF_SPEICHERN,
+                        (TENANT, datum, "historie", importbeginn, "keine_daten", 0, None, 0, None),
+                    )
+                    print(f"{datum} · keine archivierten Messwerte", flush=True)
+                    continue
+                gelesen = sum(zeile[7] for zeile in datensaetze)
+                fehlend = sum(zeile[8] for zeile in datensaetze)
                 with db.cursor() as cursor:
                     cursor.executemany(
                         UPSERT + " AND (tagessummen.fehlend <> 0 OR tagessummen.kwh IS NULL)", datensaetze,
@@ -219,6 +316,10 @@ def importiere_historie(von, bis):
                     geaendert = cursor.rowcount
                 if geaendert:
                     db.execute(IMPORTSTATUS_SPEICHERN, (TENANT, datum, gelesen, fehlend))
+                db.execute(
+                    IMPORTLAUF_SPEICHERN,
+                    (TENANT, datum, "historie", importbeginn, "erfolg", gelesen, fehlend, geaendert, None),
+                )
             print(f"{datum} · {len(datensaetze)} Registerreihen · {gelesen} Werte · {fehlend} fehlen", flush=True)
 
 
@@ -239,7 +340,7 @@ def automatischer_zeitraum(jetzt, letzter_import, automatisch_bis):
 
 def pruefe_automatischen_import():
     with verbinde_tagessummen() as db:
-        db.execute("SELECT pg_advisory_xact_lock(hashtext('eg-aa-tagessummen'))")
+        db.execute(IMPORT_SPERRABFRAGE)
         db.execute(SCHEMA)
         db.execute(IMPORTSTATUS_SCHEMA)
         letzter_import = db.execute(
@@ -257,11 +358,14 @@ def pruefe_automatischen_import():
 
 
 def main():
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("liefertag", nargs="?", type=dt.date.fromisoformat, help="Liefertag als JJJJ-MM-TT")
     parser.add_argument("--bis", type=dt.date.fromisoformat, help="Letzter Liefertag einschließlich")
-    parser.add_argument("--automatisch", action="store_true", help="Täglichen Nachimport als Dienst ausführen")
-    parser.add_argument("--historie", action="store_true", help="Fehlende Liefertage per Archivaggregation ergänzen")
+    modus = parser.add_mutually_exclusive_group()
+    modus.add_argument("--automatisch", action="store_true", help="Täglichen Nachimport als Dienst ausführen")
+    modus.add_argument("--historie", action="store_true", help="Fehlende Liefertage per Archivaggregation ergänzen")
+    modus.add_argument("--viertelstunden", action="store_true", help="Detailwerte eines Liefertags speichern und abgleichen")
     argumente = parser.parse_args()
     datum = argumente.liefertag
     bis = argumente.bis or datum
@@ -270,7 +374,7 @@ def main():
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if argumente.automatisch:
-        if datum is not None or argumente.bis is not None or argumente.historie:
+        if datum is not None or argumente.bis is not None:
             parser.error("--automatisch verwendet keine Datumsargumente")
         while True:
             try:
@@ -281,11 +385,17 @@ def main():
 
     if datum is None or bis < datum or bis == dt.date.max:
         parser.error("Ungültiger Liefertag oder Datumsbereich")
+    if argumente.viertelstunden and argumente.bis is not None:
+        parser.error("--viertelstunden verwendet genau einen Liefertag")
     try:
-        if argumente.historie:
+        if argumente.viertelstunden:
+            importiere_viertelstunden(datum)
+        elif argumente.historie:
             importiere_historie(datum, bis)
         else:
             importiere_zeitraum(datum, bis)
+    except PilotabgleichFehlgeschlagen as fehler:
+        parser.exit(1, f"{fehler}\n")
     except IMPORT_FEHLER as fehler:
         parser.exit(1, f"Import fehlgeschlagen ({type(fehler).__name__}). Eingaben und Verbindungen prüfen.\n")
 

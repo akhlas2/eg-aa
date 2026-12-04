@@ -16,8 +16,8 @@ import json
 import logging
 import os
 import socket
-import time
 from functools import partial
+from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -28,28 +28,17 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from auth import authentifiziere_benutzer, authentifiziere_service
 from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
 from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
-from tagessummen_db import lade_importstatus, lade_monatsprofil, lade_nettoverlauf
+from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden
+from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, CLIENT_ID, CLIENT_SECRET, TENANT, token
+from tagessummen_db import lade_importlaeufe, lade_importstatus, lade_monatsprofil, lade_nettoverlauf
 from permissions import Benutzer, Rolle, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
 from partner import handelsposition, prognose, sende_testposition
-
-from pathlib import Path
-from dotenv import load_dotenv
-
-# .env automatisch aus dem Projektverzeichnis laden
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-
-
+from viertelstunden_db import PilotabgleichFehlgeschlagen, lade_tagesprofil
 
 VERSION = os.environ.get("APP_VERSION", "1.0")
 POD = socket.gethostname()
 
-TENANT = os.environ.get("OCTO_TENANT", "")
-CLIENT_ID = os.environ.get("OCTO_CLIENT_ID", "")
-CLIENT_SECRET = os.environ.get("OCTO_CLIENT_SECRET", "")
 API_KEY = os.environ.get("API_KEY", "")
-TOKEN_URL = os.environ.get("OCTO_TOKEN_URL", "https://connect.machasing.com/connect/token")
-ASSETS_URL = os.environ.get("OCTO_ASSETS_URL", "https://assets.machasing.com").rstrip("/")
-ARCHIVE_ID = os.environ.get("ARCHIVE_ID", "ec0000000000000000000a01")
 ZEITZONE = ZoneInfo(os.environ.get("ZEITZONE", "Europe/Vienna"))
 MAX_TAGE = 31
 
@@ -69,24 +58,6 @@ app = FastAPI(
     ],
 )
 app.include_router(ait_router)
-
-# Das Token liegt nur im Arbeitsspeicher dieses Pods und wird nie ausgegeben.
-_token = {"wert": "", "gueltig_bis": 0.0}
-
-
-def token() -> str:
-    if _token["wert"] and time.time() < _token["gueltig_bis"] - 60:
-        return _token["wert"]
-    r = httpx.post(TOKEN_URL, timeout=15, data={
-        "grant_type": "client_credentials", "client_id": CLIENT_ID, "client_secret": CLIENT_SECRET,
-        "scope": "octo_api", "acr_values": f"tenant:{TENANT}"})
-    if r.status_code != 200:
-        raise RuntimeError(f"Token-Abruf fehlgeschlagen: HTTP {r.status_code}")
-    d = r.json()
-    _token.update(wert=d["access_token"], gueltig_bis=time.time() + d.get("expires_in", 300))
-    log.info("neues Token geholt, gültig %s s", d.get("expires_in"))
-    return _token["wert"]
-
 
 QUERY = """
 query($a: OctoObjectId!, $from: DateTime, $to: DateTime) { streamData { transientStreamDataQuery {
@@ -605,6 +576,18 @@ def dashboard_importstatus(
         raise HTTPException(status_code=503, detail="Lokaler Importstatus nicht verfügbar") from fehler
 
 
+@app.get("/dashboard/api/importlaeufe", include_in_schema=False)
+def dashboard_importlaeufe(
+    request: Request,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    try:
+        return {"laeufe": lade_importlaeufe(TENANT)}
+    except (RuntimeError, psycopg.Error) as fehler:
+        raise HTTPException(status_code=503, detail="Importprotokoll nicht verfügbar") from fehler
+
+
 @app.get("/dashboard/api/monatsprofil", include_in_schema=False)
 def dashboard_monatsprofil(
     request: Request,
@@ -619,6 +602,35 @@ def dashboard_monatsprofil(
         return lade_monatsprofil(TENANT, datum, zeitraum)
     except (RuntimeError, psycopg.Error) as fehler:
         raise HTTPException(status_code=503, detail="Lokale PostgreSQL-Tagessummen nicht verfügbar") from fehler
+
+
+@app.get("/dashboard/api/tagesprofil", include_in_schema=False)
+@app.post("/dashboard/api/tagesprofil", include_in_schema=False)
+def dashboard_tagesprofil(
+    request: Request,
+    datum: dt.date | None = None,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if datum == dt.date.max:
+        raise HTTPException(422, "Liefertag außerhalb des darstellbaren Zeitraums")
+    nachladen = request.method == "POST"
+    if nachladen and request.headers.get("X-EG-AA-Action") != "1":
+        raise HTTPException(403, "Aktion muss ausdrücklich bestätigt werden")
+    if nachladen and datum is None:
+        raise HTTPException(422, "Ein Liefertag ist für den Nachimport erforderlich")
+    try:
+        if nachladen and datum is not None:
+            importiere_viertelstunden(datum, falls_fehlend=True)
+        return lade_tagesprofil(TENANT, datum)
+    except PilotabgleichFehlgeschlagen as fehler:
+        raise HTTPException(409, str(fehler)) from fehler
+    except psycopg.Error as fehler:
+        raise HTTPException(503, "Gespeicherte Viertelstundenwerte nicht verfügbar") from fehler
+    except IMPORT_FEHLER as fehler:
+        if not nachladen:
+            raise HTTPException(503, "Gespeicherte Viertelstundenwerte nicht verfügbar") from fehler
+        raise HTTPException(502, "Viertelstundenwerte konnten aus OctoMesh nicht vollständig geladen werden.") from fehler
 
 
 @app.get("/dashboard/api/nettoverlauf", include_in_schema=False)

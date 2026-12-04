@@ -39,13 +39,23 @@ Mit **30 Tage**, **90 Tage**, **365 Tage** und **Alle Daten** lässt sich der ge
 
 ## Energieprofile
 
-Das obere Diagramm vergleicht Verbrauch, Erzeugung und EG-Deckung je Monat. Darunter stehen Deckungsgrad und Überschussquote als Monatsverläufe und als Gesamtauswertung für den gewählten Zeitraum.
+Im **Monatsverlauf** vergleicht das obere Diagramm Verbrauch, Erzeugung und EG-Deckung je Monat. Darunter stehen Deckungsgrad und Überschussquote als Monatsverläufe und als Gesamtauswertung für den gewählten Zeitraum.
 
 ![Monatliche Energieprofile mit Balkendiagramm und Quotenverläufen](screenshots/04-energieprofile.png)
+
+Das **Tagesprofil** öffnet den neuesten Liefertag mit gespeicherten Viertelstundenwerten. Wähle im Datumsfeld einen anderen Liefertag und klicke **Profil laden**. Das Diagramm zeigt Verbrauch und Erzeugung (G.01), EG-Deckung (G.03) und Überschuss (P.01T) in kWh je Viertelstunde. Unter **Viertelstunden als Tabelle** stehen die Einzelwerte mit Beginn in Wiener Zeit. In der wiederholten Herbststunde unterscheidet der UTC-Offset die Intervalle. [Viertelstundenimport](betrieb.md#viertelstunden-für-einen-liefertag-speichern)
+
+Sind für den gewählten Tag vollständige Tagessummen vorhanden, lädt **Profil laden** fehlende Viertelstundenwerte aus OctoMesh nach, gleicht sie mit den Tagessummen ab und speichert sie in PostgreSQL. Weitere Aufrufe verwenden die gespeicherten Werte.
+
+Über dem Energiediagramm zeigt eine goldene Kurve den ungefähren Sonnenstand für Salzburg bei freiem Horizont. Beide Diagramme nutzen dieselbe Zeitachse. Hellgelbe Flächen markieren den Tag und hellviolette die Nacht. Die angezeigten Auf- und Untergangszeiten werden aus dem gewählten Datum berechnet. [NOAA-Sonnenstandsberechnung](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
+
+Für den lokalen Vergleich sind der **21.06.2026** (Sommer), der **21.12.2025** (Winter) und der **23.10.2026** (Pilotimport) verfügbar. Der Sommertag hat einen deutlich längeren Sonnenbogen und im OctoMesh-Datensatz knapp die doppelte Stromerzeugung des Wintertags.
 
 ## Datenqualität
 
 Die Einzeltagsprüfung zeigt vollständige und auffällige Messreihen. **Datenqualität von–bis** prüft direkt in OctoMesh, ob Viertelstundenintervalle fehlen, doppelt vorkommen oder ungültig sind. Ein Klick auf einen Liefertag öffnet die zugehörigen Details.
+
+Das **Importprotokoll** zeigt in der Admin-Ansicht die letzten 20 abgeschlossenen Importversuche aus PostgreSQL. Pro Liefertag stehen dort Beginn in Wiener Zeit, Dauer, Importart, Ergebnis und Anzahl gelesener, fehlender und geänderter Datensätze. Bei einer Wiederholung ohne Änderungen steht bei „Geänderte Register“ eine Null. Fehler erscheinen mit einer kurzen Ursache.
 
 ![Datenqualität mit Einzeltag und Ergebnissen der Von-bis-Prüfung](screenshots/05-datenqualitaet.png)
 

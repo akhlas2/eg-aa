@@ -57,6 +57,25 @@ def test_datenstand_bleibt_nach_import_eines_aelteren_tages_aktuell(monkeypatch)
     assert status["letzter_liefertag"] == "2026-10-24"
 
 
+def test_importprotokoll_ist_nur_fuer_admin_verfuegbar(monkeypatch):
+    abfrage = Mock(return_value=[])
+    monkeypatch.setattr(main, "lade_importlaeufe", abfrage)
+    monkeypatch.setattr(main, "TENANT", "eg-aa")
+    monkeypatch.setattr(main, "API_KEY", "test")
+    monkeypatch.setenv("EG_DASHBOARD_DEMO_ZAEHLPUNKT", "demo-z1")
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "0")
+    pfad = "/dashboard/api/importlaeufe"
+    with TestClient(main.app, base_url="http://localhost", client=("127.0.0.1", 50000)) as http:
+        assert http.get(pfad).status_code == 404
+        monkeypatch.setenv("DASHBOARD_DEV_MODE", "1")
+        assert http.get(pfad).json() == {"laeufe": []}
+        assert http.post(
+            "/dashboard/api/demo/rolle?rolle=mitglied", headers={"X-EG-AA-Action": "1"},
+        ).status_code == 204
+        assert http.get(pfad).status_code == 403
+    abfrage.assert_called_once_with("eg-aa")
+
+
 def test_historie_erhaelt_qualitaetsmengen_und_markiert_fehlende_register():
     def gruppe(qualitaet, anzahl, summe):
         werte = {
