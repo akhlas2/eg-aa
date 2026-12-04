@@ -5,6 +5,8 @@
 ## Inhaltsverzeichnis
 
 - [EG-AA-API](#eg-aa-api)
+- [Zugriffsmatrix](#zugriffsmatrix)
+- [Einzelabrufe mit JSON](#einzelabrufe-mit-json)
 - [Benutzer und Dienstzugriffe](#benutzer-und-dienstzugriffe)
 - [AIT liest die EG-Historie](#ait-liest-die-eg-historie)
 - [EG-AA fragt eine Prognose an](#eg-aa-fragt-eine-prognose-an)
@@ -14,33 +16,50 @@
 
 Die [interaktive API-Dokumentation](http://127.0.0.1:8000/docs) zeigt Routen, Eingaben, Zugriff und Antworten. Mit **Try it out** und **Execute** kannst du eine echte Anfrage an die laufende App schicken. [OpenAPI als JSON](http://127.0.0.1:8000/openapi.json) enthält dieselbe Beschreibung in maschinenlesbarer Form für andere Teams und deren Testwerkzeuge. Datumsparameter verwenden ISO `JJJJ-MM-TT`.
 
-| Route | Zweck und Datenquelle | Zugriff |
+Unter **Schemas** beschreiben `AITHistorie` und `AITTag` die freigegebenen Aggregate. `MessreihenAbfrage` beschreibt den JSON-Body des Einzelabrufs. `HTTPValidationError` und `ValidationError` beschreiben Eingabefehler.
+
+## Zugriffsmatrix
+
+Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen die geprüften Benutzerrollen. Das lokale Demo-Cookie setzt eine dieser Rollen für den Loopback-Zugriff. **Dashboard-Admin** umfasst zusätzlich die lokale Adminansicht beim Start im Entwicklungsmodus. Der vollständige FH-Browserzugang und die Prüfung mit FH-Identitäten stehen aus.
+
+| Methode und Pfad | Erforderlicher Zugriff | Daten und Aktion |
 |---|---|---|
-| `GET /healthz` | Prüft, ob der Prozess antwortet. | Ohne Dienstschlüssel |
-| `GET /readyz` | Prüft die OctoMesh-Konfiguration und den Tokenabruf. | Ohne Dienstschlüssel |
-| `GET /eg/tagessummen` | kWh und Anzahl der Viertelstundenwerte je Register aus OctoMesh. Entweder `datum` oder `von` und `bis` für bis zu 31 Tage eingeben. | `X-API-Key` |
-| `GET /eg/tagesbilanz` | Liefert Überschuss, Bedarf, Nettoenergie und Verteilungsabgleich für einen Liefertag bei vollständigen Messreihen. | `X-API-Key` |
-| `GET /eg/datenqualitaet` | Prüft die Viertelstunden einer einzelnen Messreihe über `anker_id`. | `X-API-Key` |
-| `GET /eg/datenqualitaet/gesamt` | Prüft alle Messreihen für einen Liefertag. | `X-API-Key` |
-| `GET /eg/benutzer/datenqualitaet/gesamt` | Gesamtprüfung für einen Liefertag | Bearer-Token mit Adminrolle |
-| `GET /eg/benutzer/datenqualitaet` | Einzelner Messdaten-Anker für einen Liefertag | Bearer-Token und serverseitig geprüfte Zählpunktzuordnung |
-| `GET /ait/v1/tagessummen` | Vollständige historische EG-Aggregate aus PostgreSQL | Eigener AIT-Bearer-Schlüssel |
-| `POST /dashboard/api/prognose` | Startet eine Prognose für den Liefertag und liefert den Auftragsstatus. | Admin-Token oder lokaler Entwicklungsmodus, mit `X-EG-AA-Action: 1` |
-| `GET /dashboard/api/prognose` | Ruft Status und gegebenenfalls Ergebnis desselben Auftrags ab. | Admin-Token oder lokaler Entwicklungsmodus |
-| `POST /dashboard/api/testmarkt` | Sendet die aus der Prognose abgeleitete Position an den lokalen Testmarkt. | Admin-Token oder lokaler Entwicklungsmodus, mit `X-EG-AA-Action: 1` |
+| `GET /dashboard` | Öffentlich | Statisches HTML. Die Daten lädt der Browser über getrennte, geschützte Aufrufe. |
+| `GET /docs`, `GET /docs/oauth2-redirect`, `GET /redoc`, `GET /openapi.json` | Öffentlich | Interaktive Dokumentation, Swagger-Hilfsseite und API-Schema. Die Authentifizierung gilt an der aufgerufenen Fachroute. |
+| `GET /healthz`, `GET /readyz` | Öffentlich | Prozessstatus bzw. OctoMesh-Bereitschaft. |
+| `GET /datenqualitaet/test` | Öffentlich | Frühere Rechenhilfe. Verarbeitet nur Datum und übergebene Anzahl. Ruft keine Messwerte ab. |
+| `GET /eg/tagessummen`, `GET /tagessummen` | Technischer `X-API-Key` | Aggregierte Registerwerte aus OctoMesh, bis zu 31 Tage. `/tagessummen` ist der frühere Kompatibilitätspfad. |
+| `GET /eg/tagesbilanz`, `GET /eg/datenqualitaet/gesamt` | Technischer `X-API-Key` | Tagesbilanz bzw. Qualität der Messreihen der EG. |
+| `POST /eg/datenqualitaet` | Technischer `X-API-Key` | Qualität einer Messreihe im konfigurierten Mandanten. |
+| `GET /eg/benutzer/datenqualitaet/gesamt` | EG-Admin | Qualität der Messreihen der gesamten Gemeinschaft. |
+| `POST /eg/benutzer/datenqualitaet` | EG-Admin oder Mitglied mit serverseitig zugeordnetem Zählpunkt | Qualität genau einer Messreihe. Die Zuordnung wird vor dem Laden ihrer Zeitstempel geprüft. |
+| `GET /ait/v1/tagessummen` | Separater AIT-Bearer-Schlüssel | Vollständige freigegebene Tagesaggregate aus PostgreSQL. |
+| `GET /dashboard/api/uebersicht`, `GET /dashboard/api/datenqualitaet/zeitraum` | Dashboard-Admin | Tagesansicht bzw. Tagesfolge mit Datenqualität direkt aus OctoMesh. Zeitraum mit `von` und `bis` inklusiv als NDJSON. |
+| `GET /dashboard/api/importstatus`, `GET /dashboard/api/importlaeufe` | Dashboard-Admin | Importstand und Importprotokoll in PostgreSQL. |
+| `GET /dashboard/api/nettoverlauf`, `GET /dashboard/api/monatsprofil` | Dashboard-Admin | Zeitraum-Auswertungen aus PostgreSQL für 30, 90, 365 Tage oder alle gespeicherten Daten. |
+| `GET /dashboard/api/tagesprofil` | Dashboard-Admin | Bereits gespeicherte Viertelstundenwerte. |
+| `POST /dashboard/api/tagesprofil` | Dashboard-Admin und `X-EG-AA-Action: 1` | Lädt fehlende Viertelstunden für einen Tag mit vollständigen Tagessummen nach. |
+| `GET /dashboard/api/grundabrechnung` | Dashboard-Admin | Abrechnung für einen Liefertag. Optional Abschluss aus IMC lesen. Testgeschäfte und feste Beispielwerte sind dem lokalen Admin vorbehalten. |
+| `POST /dashboard/api/grundabrechnung/kundenverlauf` | Dashboard-Admin | Liest den 30-Tage-Verlauf eines Kunden aus OctoMesh. |
+| `GET /dashboard/api/prognose` | Dashboard-Admin | Liest den Status und das Ergebnis eines AIT-Auftrags. |
+| `POST /dashboard/api/prognose` | Dashboard-Admin und `X-EG-AA-Action: 1` | Erstellt einen AIT-Prognoseauftrag. |
+| `POST /dashboard/api/testmarkt`, `POST /dashboard/api/testmarkt/abschluss` | Dashboard-Admin, lokaler Testmarkt und `X-EG-AA-Action: 1` | Sendet eine Position bzw. schließt den lokalen Markt ab. Für den Abschluss ist zusätzlich der direkte Demo-Loopback nötig. |
+| `GET /dashboard/api/demo/rolle`, `POST /dashboard/api/demo/rolle` | Demo, POST zusätzlich mit `X-EG-AA-Action: 1` | Liest die Vorführrolle oder wechselt sie. |
+| `GET /dashboard/api/demo/messreihen` | Demo mit Mitgliedsrolle | Liefert die Messreihen des konfigurierten Demo-Zählpunkts. |
 
-Der frühere Pfad `/tagessummen?von=…&bis=…` bleibt für bestehende Aufrufe erreichbar. In Swagger steht die zusammengeführte Funktion unter `/eg/tagessummen`.
+[Testnachweise für Dienstschlüssel und OpenAPI](../backend/test_tagesbilanz_api.py) · [Benutzerrechte](../backend/test_benutzer_api.py) · [Signierte Testtokens](../backend/test_oidc_api.py) · [Dashboard-Rollen](../backend/test_dashboard.py) · [AIT-Historie](../backend/test_ait_tagessummen.py) · [Grundabrechnung](../backend/test_grundabrechnung.py)
 
-Unter **Schemas** zeigt `AITHistorie` den Aufbau der Antwort für einen ganzen Zeitraum und `AITTag` die Daten eines einzelnen historischen Liefertags. `HTTPValidationError` und `ValidationError` beschreiben die Fehlermeldungen bei ungültigen Eingaben und das jeweils betroffene Feld.
+## Einzelabrufe mit JSON
 
-`GET /dashboard` liefert die HTML-Oberfläche. Die Datenseiten unter `/dashboard/api/` sind geschützt. Ihre wichtigsten Datenpfade sind:
+Einzelne Messreihen werden mit `POST /eg/datenqualitaet` oder `POST /eg/benutzer/datenqualitaet` gelesen. In Swagger ist das Eingabeformat für beide Routen sichtbar. Das Beispiel verwendet eine Platzhalter-Kennung.
 
-- `uebersicht` kombiniert die OctoMesh-Qualitätsprüfung, den Verteilungsabgleich und die direkte Ist-Bilanz für einen Tag.
-- `datenqualitaet/zeitraum` nimmt `von` und `bis` inklusiv entgegen und antwortet direkt aus OctoMesh mit je einer JSON-Zeile pro geprüftem Tag (`application/x-ndjson`).
-- `importstatus`, `importlaeufe`, `nettoverlauf` und `monatsprofil` lesen PostgreSQL. Die beiden Auswertungsrouten unterstützen `zeitraum=30|90|365|alle`.
-- `GET /dashboard/api/tagesprofil` liest gespeicherte Viertelstunden. `POST /dashboard/api/tagesprofil` lädt sie für einen gewählten Tag mit vollständigen Tagessummen bei Bedarf nach. Der POST benötigt `X-EG-AA-Action: 1`.
-- `grundabrechnung` liefert Tageswerte aus OctoMesh und weist Zählpunkte ohne Kundenzuordnung aus. Mit `kundennummer` wird der 30-Tage-Kundenverlauf geladen.
-- `prognose` nimmt mit `POST` einen Auftrag an beziehungsweise liest mit `GET` den Status. `POST /dashboard/api/testmarkt` sendet eine Position an den lokalen Testmarkt. Beide POST-Aufrufe erfordern zusätzlich `X-EG-AA-Action: 1`.
+```json
+{"datum":"2026-10-24","anker_id":"BEISPIEL-ANKER"}
+```
+
+Der Kundenverlauf verwendet `POST /dashboard/api/grundabrechnung/kundenverlauf` mit `datum` und `kundennummer` im JSON-Body. Alle drei Aufrufe lesen Daten und senden bei Erfolg `Cache-Control: no-store`. Die bisherigen GET-Einzelabrufe für Messreihen erhalten 405. Ein autorisierter GET-Aufruf der Grundabrechnung mit dem alten Parameter `kundennummer` erhält 422 mit einem Migrationshinweis. Die Tagesabrechnung ohne diesen Parameter bleibt per GET erreichbar.
+
+Im lokalen Zugriffslog stehen die aktualisierten Aufrufpfade ohne Kundennummer und Messreihenkennung. In der FH-Umgebung müssen wir den Umgang mit Request-Bodys, Antworten und veralteten Aufrufen in Ingress, Logs und Dash0 prüfen.
 
 ## Benutzer und Dienstzugriffe
 
@@ -57,7 +76,7 @@ Das Backend prüft bereits RS256-Signatur, JWKS, Aussteller, Audience, Ablaufdat
 | `EG_OIDC_ADMIN_ROLLE`, `EG_OIDC_MITGLIED_ROLLE` | Erwartete Werte im Claim `role` |
 | `EG_OIDC_MITGLIEDER_DATEI` | Geschützte lokale Zuordnung von Benutzer-ID zu Zählpunkt-`rtId` |
 
-Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Partnerzugänge haben unterschiedliche Zwecke. Das Backend verwaltet die Schlüssel. Das Browser-JavaScript ruft nur die eigenen Dashboard-Routen auf. [Backend-Konfiguration](betrieb.md#konfiguration)
+Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Partnerzugänge haben unterschiedliche Zwecke. Das Backend verwaltet die Schlüssel. Das Browser-JavaScript ruft die Dashboard-Routen und die Benutzer-API auf demselben Ursprung auf. [Backend-Konfiguration](betrieb.md#konfiguration)
 
 ## AIT liest die EG-Historie
 

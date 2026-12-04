@@ -2508,9 +2508,12 @@
       verlaufStatus.textContent = `Kunde ${kundennummer} · 30-Tage-Verlauf wird geladen …`;
       verlauf.scrollIntoView({ block: "nearest" });
       try {
-        const parameter = new URLSearchParams({ datum, kundennummer });
-        const antwort = await fetch(`/dashboard/api/grundabrechnung?${parameter}`, {
-          cache: "no-store", signal: anfrage.signal
+        const antwort = await fetch("/dashboard/api/grundabrechnung/kundenverlauf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ datum, kundennummer }),
+          cache: "no-store",
+          signal: anfrage.signal
         });
         if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
         const { tage } = await antwort.json();
@@ -2788,7 +2791,11 @@
           return;
         }
         const antworten = await Promise.allSettled(messreihen.map(({ anker_id }) =>
-          demoDaten(`/eg/benutzer/datenqualitaet?${new URLSearchParams({ datum, anker_id })}`)
+          demoDaten("/eg/benutzer/datenqualitaet", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ datum, anker_id })
+          })
         ));
         for (const [index, { obis_code }] of messreihen.entries()) {
           const antwort = antworten[index];

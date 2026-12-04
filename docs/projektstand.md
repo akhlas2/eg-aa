@@ -23,7 +23,7 @@
 | Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
 | Lokale Rollen-Demo | Admin und Mitglied-Demo im Browser geprüft. Das Demo-Mitglied sah am 23.10.2026 zwei vollständige eigene Messreihen. Eine fremde Reihe und die EG-Gesamtsicht wurden mit HTTP 403 abgewiesen. |
 | Tagesprofile und Verteilung | Sechs Liefertage mit gespeicherten Viertelstunden am 04.12.2026 geprüft. Weitere Tage lassen sich bei vollständigen Tagessummen nachladen. Der Verteilungsabgleich ergab bei drei historischen Liefertagen 0,000 kWh Differenz. |
-| Tests | **158 Backend-Tests** mit aktiviertem PostgreSQL-Nachmeldetest bestanden. Unter anderem sind Grundabrechnung, Teilnahme am Liefertag, Dashboard-Zugriff, eigene IMC-Geschäfte und der Positions-Ist-Vergleich bei Teilzuteilung und fehlenden Ist-Daten geprüft. [M3-Testprotokoll](m3-testprotokoll.md) · [M4-Randfälle](betrieb.md#m4-randfälle-lokal-prüfen) |
+| Tests | **160 Backend-Tests** mit aktiviertem PostgreSQL-Nachmeldetest bestanden. Geprüft sind unter anderem Grundabrechnung, Teilnahme am Liefertag, Dashboard-Zugriff, vertrauliche JSON-Einzelabrufe, eigene IMC-Geschäfte und der Positions-Ist-Vergleich. [M3-Testprotokoll](m3-testprotokoll.md) · [M4-Randfälle](betrieb.md#m4-randfälle-lokal-prüfen) |
 | PostgreSQL-Wiederherstellung | Lokale Sicherung in separatem Testcontainer wiederhergestellt. Tagessummen, Viertelstunden, Importstatus und Importprotokoll stimmen zeilen- und prüfsummengenau überein. [Prüfbefehl und Ergebnis](betrieb.md#postgresql-wiederherstellung-prüfen) |
 | FH-Vorbereitung | EG-AA-Image lokal gebaut. Manifeste für Backend, Importer, PostgreSQL und optionalen Ingress im bestehenden lokalen kind-Cluster per Dry-Run geprüft. |
 
@@ -33,7 +33,7 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 
 | Phase | Erreicht | Offen |
 |---|---|---|
-| M0 und Labor 1–2 | EG-Mandant, Übungscluster und FH-Teamnamespace identifiziert | Fachmodell mit Teilnahmefaktor und Preis, Bedrohungsmodell v1 und Datenklassifikation als Abnahmenachweis zusammenführen. Viertelstundenwerte einzelner Mitglieder sind personenbezogen. |
+| M0 und Labor 1–2 | EG-Mandant, Übungscluster und FH-Teamnamespace identifiziert. [Fachmodell](architektur.md#fachmodell), Datenklassifikation und [STRIDE-Modell v1](sicherheit.md#stride-bedrohungsmodell-v1) dokumentiert. | Einstufung und Rollenkonzept mit dem Security-Board abstimmen. |
 | M1 · Betrieb und Rollen | Lehrdienst bereitgestellt. Testbare JWT- und Rollenprüfung im eigenen Backend. | Eigener Fachbackend-Container im FH-Cluster, Browser-Anmeldung und Dienstzugänge |
 | M2 · Daten und Qualität | Zählpunktansicht, Deckungsgrad und Überschussquote, PostgreSQL-Historie und geschützte EG-Aggregate für AIT sind lokal verfügbar. Eine eigene Anlage mit Verbrauchs- und Erzeugungszählpunkt ist im EG-Portal angelegt. | Geschützten Zugriff auf Zählpunkte und Aggregate für die jeweils vereinbarte Rolle vorführen. Eigene Stammdaten belegen und die Freigabe des Historienabrufs mit AIT protokollieren. |
 | Labor 4a · Tagesbilanz | Tagesbilanz aus OctoMesh-Daten, Viertelstundenprofile und Abgleich G.03 ≈ G.01T − P.01T | Fachlichen Nachweis für die Abnahme bereitstellen |
@@ -53,7 +53,7 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 | Infra und Security-Board · M1 und M3 | Registry, Deployment-Vorlage, Speicher, Ingress und Dash0-Zugriff für die eigene App abstimmen. Rollen und zugelassene Testidentitäten für die Zugriffsmatrix vereinbaren. Für unseren geplanten Browser-Login kommen Client-Registrierung, Redirect und Token-Konfiguration hinzu. |
 | Lehrende · M4 | Für den Auditbericht fehlen die zugewiesene Gemeinschaft, der konkrete Prüfauftrag und der erlaubte Umfang. Die neun automatisierten Marktszenarien liegen beim IMC-Team. EG-AA belegt seine Abrechnung, die drei EG-Randfälle und den Vergleich der eigenen Position mit dem Ist. [Aufgaben IMC](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/10-team-handelsplattform.md#aufgaben-nach-meilenstein) |
 
-**Nächster Schritt ohne Wartezeit.** Fachmodell, Datenklassifikation und Bedrohungsmodell anhand des bestehenden Backends dokumentieren. Danach das Rollenkonzept mit dem Security-Board abstimmen. Für M5 bleiben die gemeinsame Vorführung, Security- und Betriebsnachweise, Reflexion und Abschlusspräsentation offen.
+**Security-Prüfstand.** Die [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix) dokumentiert jede aktuelle Backend-Route. Die Einzelabrufe verwenden JSON-Bodys für Kundennummer und Messreihenkennung. Der lokale Browser- und Log-Nachweis steht in der [ASVS-Level-1-Matrix](asvs-level-1.md). Für den FH-Betrieb bleiben Sitzung, Transport, Rollenmapping und Logs im Zielsystem zu bestätigen. Für M5 bleiben die gemeinsame Vorführung, Security- und Betriebsnachweise, Reflexion und Abschlusspräsentation offen.
 
 ## FH-Bereitstellung
 

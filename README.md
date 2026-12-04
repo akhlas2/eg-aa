@@ -10,7 +10,7 @@ EG-AA ist die Anwendung von Team AA im Labor **Verteilte Systeme und Cloud-Techn
 
 ## Projektstand
 
-Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Das Dashboard zeigt Tagesbilanzen, Monats- und Viertelstundenprofile, das Importprotokoll, den Verteilungsabgleich und die Grundabrechnung mit 30-Tage-Kundenverlauf. Die Prognoseansicht und die Marktabrechnung vergleichen Prognose und bestätigte IMC-Position jeweils mit dem gespeicherten Ist desselben Liefertags. PostgreSQL enthält Tagessummen für **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **158 Backend-Tests** einschließlich des lokalen PostgreSQL-Nachmeldetests und der lokale AIT-/IMC-Ablauf bis zur Marktabrechnung sind geprüft. [M3-Testprotokoll](docs/m3-testprotokoll.md) · [Lokale Marktabrechnung](docs/dashboard.md#lokale-marktabrechnung)
+Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Das Dashboard zeigt Tagesbilanzen, Monats- und Viertelstundenprofile, das Importprotokoll, den Verteilungsabgleich und die Grundabrechnung mit 30-Tage-Kundenverlauf. Die Prognoseansicht und die Marktabrechnung vergleichen Prognose und bestätigte IMC-Position jeweils mit dem gespeicherten Ist desselben Liefertags. PostgreSQL enthält Tagessummen für **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **160 Backend-Tests** einschließlich des lokalen PostgreSQL-Nachmeldetests und der lokale AIT-/IMC-Ablauf bis zur Marktabrechnung sind geprüft. [M3-Testprotokoll](docs/m3-testprotokoll.md) · [Lokale Marktabrechnung](docs/dashboard.md#lokale-marktabrechnung)
 
 Die Bereitstellung des eigenen Backends in `grp-eg-aa` ist lokal vorbereitet. Für Labor 4b ist der Meldeablauf lokal getestet. Offen sind die Freischaltung des Meldezugangs, der Nachweis der Verteilung D+1, das FH-Deployment und der gemeinsame Test mit AIT und IMC. [FH-Bereitstellung](docs/fh-deployment.md) · [Projektstand](docs/projektstand.md)
 
@@ -40,7 +40,8 @@ bash scripts/test-lokal.sh
 | Seite | Inhalt |
 |---|---|
 | [Dashboard-Rundgang](docs/dashboard.md) | Alle sieben Menüs, Screenshots und das lokale Prognosebeispiel |
-| [Architektur und Daten](docs/architektur.md) | Umgebungen, Datenquellen, Zeitregeln und Kennzahlen |
+| [Architektur und Daten](docs/architektur.md) | Vogelperspektive, Datenflüsse, Fachmodell und Ablauf eines Liefertags |
+| [Sicherheitsmodell und Prüfplan](docs/sicherheit.md) | Datenklassifikation, Vertrauensgrenzen, STRIDE und ASVS-Prüfungen |
 | [Betrieb und Tests](docs/betrieb.md) | WSL-Start, Konfiguration, Datenimport, Diagnose und Git-Workflow |
 | [FH-Bereitstellung](docs/fh-deployment.md) | Manifeste, lokale Prüfung, Registry, Speicher und Zugänge |
 | [Schnittstellen und Zugriffe](docs/schnittstellen.md) | EG-AA-API, Rollen, AIT-Datenabruf und IMC-Testmarkt |

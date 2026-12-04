@@ -14,7 +14,7 @@ from auth import oidc_schluesselserver
 
 ISSUER = "https://identity.example.test"
 GESAMT = "/eg/benutzer/datenqualitaet/gesamt?datum=2026-10-24"
-ANKER = "/eg/benutzer/datenqualitaet?datum=2026-10-24&anker_id=a1"
+ANKER = "/eg/benutzer/datenqualitaet"
 
 
 @pytest.fixture(scope="module")
@@ -100,8 +100,12 @@ def test_signatur_aus_fremdem_schluessel_abgewiesen(oidc):
 def test_mitgliedsrechte_kommen_aus_serverdatei(oidc):
     client, token = oidc
     headers = {"Authorization": f"Bearer {token(role='EgMitglied', erlaubte_zaehlpunkte=['z2'])}"}
-    assert client.get(ANKER, headers=headers).status_code == 200
-    assert client.get(ANKER.replace("anker_id=a1", "anker_id=a2"), headers=headers).status_code == 403
+    abfrage = {"datum": "2026-10-24", "anker_id": "a1"}
+    assert client.get(ANKER, params=abfrage, headers=headers).status_code == 405
+    antwort = client.post(ANKER, json=abfrage, headers=headers)
+    assert antwort.status_code == 200
+    assert antwort.headers["Cache-Control"] == "no-store"
+    assert client.post(ANKER, json={**abfrage, "anker_id": "a2"}, headers=headers).status_code == 403
     main.lade_zeitstempel.assert_called_once()
 
 

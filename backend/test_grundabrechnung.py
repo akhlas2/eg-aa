@@ -131,3 +131,33 @@ def test_grundabrechnung_teilt_dashboard_zugriff(monkeypatch):
         )
         assert client.get(URL).json()["kunden"] == [{"kundennummer": "DEMO"}]
         abrechnung.assert_called_once()
+
+
+def test_kundenverlauf_verwendet_json_und_adminrolle(monkeypatch):
+    abrechnung = Mock(return_value={"kundennummer": "DEMO", "tage": []})
+    for name, wert in {
+        "lade_grundabrechnung": abrechnung, "TENANT": "eg-aa", "CLIENT_ID": "test",
+        "CLIENT_SECRET": "test", "token": lambda: "test",
+    }.items():
+        monkeypatch.setattr(main, name, wert)
+    monkeypatch.setenv("DASHBOARD_DEV_MODE", "0")
+    route = "/dashboard/api/grundabrechnung/kundenverlauf"
+    daten = {"datum": "2026-10-24", "kundennummer": "DEMO"}
+    with TestClient(main.app) as client:
+        assert client.post(route, json=daten).status_code == 404
+        overrides = main.app.dependency_overrides
+        monkeypatch.setitem(overrides, main.authentifiziere_benutzer,
+                            lambda: Benutzer("mitglied", Rolle.MITGLIED, set(), "eg-aa"))
+        assert client.post(route, json=daten).status_code == 403
+        monkeypatch.setitem(overrides, main.authentifiziere_benutzer,
+                            lambda: Benutzer("admin", Rolle.ADMIN, set(), "eg-aa"))
+        bisher = client.get("/dashboard/api/grundabrechnung", params=daten)
+        assert bisher.status_code == 422 and "DEMO" not in bisher.text
+        assert client.post(route, params=daten).status_code == 422
+        abrechnung.assert_not_called()
+        antwort = client.post(route, json=daten)
+        assert antwort.status_code == 200 and antwort.json() == abrechnung.return_value
+        assert antwort.headers["Cache-Control"] == "no-store"
+        abrechnung.assert_called_once_with(dt.date(2026, 10, 24),
+                                           f"{main.ASSETS_URL}/tenants/eg-aa/GraphQL",
+                                           "test", main.ARCHIVE_ID, "DEMO")

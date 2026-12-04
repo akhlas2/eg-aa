@@ -26,6 +26,7 @@ import httpx
 import psycopg
 from ait_tagessummen import router as ait_router
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
 from auth import authentifiziere_benutzer, authentifiziere_service
 from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
 from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
@@ -265,16 +266,23 @@ from octomesh_client import lade_messdaten_anker, lade_zeitstempel
 from data_quality import pruefe_zeitstempel
 
 
-@app.get(
+class MessreihenAbfrage(BaseModel):
+    datum: dt.date
+    anker_id: str = Field(min_length=1)
+
+
+@app.post(
     "/eg/datenqualitaet",
     tags=["EG-AA · Energiedaten"],
     summary="Datenqualität einer Messreihe prüfen",
     dependencies=[Depends(authentifiziere_service)],
 )
-def eg_datenqualitaet(datum: dt.date, anker_id: str):
+def eg_datenqualitaet(abfrage: MessreihenAbfrage, response: Response):
     """Prüft die Datenqualität eines Messdaten-Ankers."""
 
-    return qualitaet_eines_ankers(datum, anker_id)
+    ergebnis = qualitaet_eines_ankers(abfrage.datum, abfrage.anker_id)
+    response.headers["Cache-Control"] = "no-store"
+    return ergebnis
 
 
 def qualitaet_eines_ankers(datum: dt.date, anker_id: str):
@@ -366,15 +374,16 @@ def benutzer_gesamtqualitaet(
     return gesamtqualitaet(datum)
 
 
-@app.get(
+@app.post(
     "/eg/benutzer/datenqualitaet",
     tags=["EG-AA · Benutzerzugriff"],
     summary="Datenqualität einer berechtigten Messreihe prüfen",
 )
 def benutzer_ankerqualitaet(
-    datum: dt.date, anker_id: str, benutzer: Benutzer = Depends(benutzer_der_eg)
+    abfrage: MessreihenAbfrage, response: Response, benutzer: Benutzer = Depends(benutzer_der_eg)
 ):
     # Die Berechtigung gilt für die Parent-rtId im eigenen OctoMesh-Mandanten.
+    anker_id = abfrage.anker_id
     try:
         anker = [a for a in lade_messdaten_anker() if a["rtId"] == anker_id]
         if len(anker) > 1:
@@ -392,7 +401,9 @@ def benutzer_ankerqualitaet(
     if not darf_zaehlpunkt_sehen(benutzer, zaehlpunkt_id):
         log.warning("Benutzerzugriff auf Ankerqualität abgewiesen")
         raise HTTPException(status_code=403, detail="Zugriff verweigert")
-    return qualitaet_eines_ankers(datum, anker_id)
+    ergebnis = qualitaet_eines_ankers(abfrage.datum, anker_id)
+    response.headers["Cache-Control"] = "no-store"
+    return ergebnis
 
 
 
@@ -691,17 +702,16 @@ def dashboard_nettoverlauf(
 def dashboard_grundabrechnung(
     request: Request,
     datum: dt.date,
-    kundennummer: str | None = Query(default=None, min_length=1, max_length=128),
     markt_test: Marktseite | None = None,
     markt_basis: Literal["beispiel"] | None = None,
     markt_abschluss: bool = False,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
+    if "kundennummer" in request.query_params:
+        raise HTTPException(422, "Kundenverlauf über POST /dashboard/api/grundabrechnung/kundenverlauf abrufen")
     if markt_test and not lokales_dashboard(request):
         raise HTTPException(404, "Marktvorschau nur in der lokalen Admin-Ansicht verfügbar")
-    if (markt_test or markt_abschluss) and kundennummer is not None:
-        raise HTTPException(422, "Marktvorschau nur für die Tagesabrechnung verfügbar")
     if markt_abschluss and (markt_basis or markt_test):
         raise HTTPException(422, "Bitte eine Quelle für die Marktabrechnung wählen")
     if markt_basis:
@@ -710,7 +720,7 @@ def dashboard_grundabrechnung(
         return {"marktabrechnung": marktabrechnung_mit_beispielwerten(datum, markt_test)}
     if not TENANT or not CLIENT_ID or not CLIENT_SECRET:
         raise HTTPException(status_code=503, detail="OctoMesh ist nicht konfiguriert")
-    if datum == dt.date.max or (kundennummer is not None and datum < dt.date.min + dt.timedelta(days=29)):
+    if datum == dt.date.max:
         raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
     try:
         url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
@@ -724,15 +734,41 @@ def dashboard_grundabrechnung(
             return grundabrechnung
         if markt_test:
             return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, markt_test=markt_test)
-        if kundennummer is None:
-            return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID)
-        return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, kundennummer)
+        return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID)
+    except (httpx.HTTPError, RuntimeError, KeyError, TypeError, ValueError, ArithmeticError) as fehler:
+        raise HTTPException(
+            status_code=502, detail="Abrechnungsdaten konnten nicht vollständig geprüft werden"
+        ) from fehler
+
+
+class KundenverlaufAbfrage(BaseModel):
+    datum: dt.date
+    kundennummer: str = Field(min_length=1, max_length=128)
+
+
+@app.post("/dashboard/api/grundabrechnung/kundenverlauf", include_in_schema=False)
+def dashboard_kundenverlauf(
+    request: Request,
+    response: Response,
+    abfrage: KundenverlaufAbfrage,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if not TENANT or not CLIENT_ID or not CLIENT_SECRET:
+        raise HTTPException(status_code=503, detail="OctoMesh ist nicht konfiguriert")
+    if not dt.date.min + dt.timedelta(days=29) <= abfrage.datum < dt.date.max:
+        raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
+    try:
+        url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+        ergebnis = lade_grundabrechnung(abfrage.datum, url, token(), ARCHIVE_ID, abfrage.kundennummer)
     except KundeNichtGefunden as fehler:
         raise HTTPException(status_code=404, detail=str(fehler)) from fehler
     except (httpx.HTTPError, RuntimeError, KeyError, TypeError, ValueError, ArithmeticError) as fehler:
         raise HTTPException(
             status_code=502, detail="Abrechnungsdaten konnten nicht vollständig geprüft werden"
         ) from fehler
+    response.headers["Cache-Control"] = "no-store"
+    return ergebnis
 
 
 @app.get("/dashboard/api/uebersicht", include_in_schema=False)

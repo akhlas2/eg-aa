@@ -121,7 +121,15 @@ def test_swagger_zeigt_eine_tagessummen_route_und_passende_zugaenge():
     assert "/datenqualitaet/test" not in routen
     assert routen["/eg/tagessummen"]["get"]["security"] == [{"EGAAApiKey": []}]
     assert routen["/ait/v1/tagessummen"]["get"]["security"] == [{"AITTagessummen": []}]
-    assert routen["/eg/benutzer/datenqualitaet"]["get"]["security"] == [{"EGAAUserToken": []}]
+    for route, security in (
+        ("/eg/datenqualitaet", "EGAAApiKey"),
+        ("/eg/benutzer/datenqualitaet", "EGAAUserToken"),
+    ):
+        assert set(routen[route]) == {"post"}
+        operation = routen[route]["post"]
+        assert operation["security"] == [{security: []}]
+        assert "application/json" in operation["requestBody"]["content"]
+        assert not operation.get("parameters")
     assert schema["components"]["securitySchemes"]["EGAAApiKey"]["name"] == "X-API-Key"
     prognose = routen["/dashboard/api/prognose"]
     assert prognose["get"]["summary"] != prognose["post"]["summary"]

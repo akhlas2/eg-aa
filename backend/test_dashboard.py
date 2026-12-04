@@ -99,7 +99,8 @@ def test_demo_rollenwechsel_begrenzt_datenzugriff(client, monkeypatch):
     rolle = "/dashboard/api/demo/rolle"
     aktion = {"X-EG-AA-Action": "1"}
     gesamt = "/eg/benutzer/datenqualitaet/gesamt?datum=2026-10-23"
-    einzel = "/eg/benutzer/datenqualitaet?datum=2026-10-23&anker_id="
+    einzel = "/eg/benutzer/datenqualitaet"
+    datum = {"datum": "2026-10-23"}
 
     assert client.get(rolle).json()["rolle"] == "admin"
     assert client.post(rolle, params={"rolle": "mitglied"}).status_code == 403
@@ -111,8 +112,8 @@ def test_demo_rollenwechsel_begrenzt_datenzugriff(client, monkeypatch):
     assert client.get("/dashboard/api/demo/messreihen").json() == {
         "messreihen": [{"anker_id": "demo-a1", "obis_code": "G.01"}],
     }
-    assert client.get(einzel + "demo-a1").status_code == 200
-    assert client.get(einzel + "fremd-a2").status_code == 403
+    assert client.post(einzel, json={**datum, "anker_id": "demo-a1"}).status_code == 200
+    assert client.post(einzel, json={**datum, "anker_id": "fremd-a2"}).status_code == 403
     assert client.get(gesamt).status_code == 403
     assert client.get(URL).status_code == 403
     assert client.get("/dashboard/api/grundabrechnung?datum=2026-10-23").status_code == 403
