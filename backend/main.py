@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import socket
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 from typing import Literal
@@ -29,10 +30,17 @@ from auth import authentifiziere_benutzer, authentifiziere_service
 from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
 from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden
+from marktabrechnung import Marktseite, marktabrechnung_mit_beispielwerten
 from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, CLIENT_ID, CLIENT_SECRET, TENANT, token
-from tagessummen_db import lade_importlaeufe, lade_importstatus, lade_monatsprofil, lade_nettoverlauf
+from tagessummen_db import (
+    lade_importlaeufe,
+    lade_importstatus,
+    lade_monatsprofil,
+    lade_nettoverlauf,
+    lade_ist_vergleich,
+)
 from permissions import Benutzer, Rolle, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
-from partner import handelsposition, prognose, sende_testposition
+from partner import handelsposition, lade_imc_tagesabschluss, prognose, schliesse_lokalen_testmarkt, sende_testposition
 from viertelstunden_db import PilotabgleichFehlgeschlagen, lade_tagesprofil
 
 VERSION = os.environ.get("APP_VERSION", "1.0")
@@ -534,13 +542,27 @@ def dashboard_prognose(
         raise HTTPException(503, "EG-Mandant ist nicht konfiguriert")
     try:
         auftrag = prognose(TENANT, datum, anfragen=request.method == "POST")
-        return {
-            "auftrag": auftrag,
-            "position": handelsposition(auftrag) if auftrag.status == "DONE" else None,
-            "lokaler_testmarkt": os.getenv("EG_PARTNER_TEST") == "1",
-        }
+        position = handelsposition(auftrag) if auftrag.status == "DONE" else None
     except (httpx.HTTPError, ValueError, TypeError, KeyError, ArithmeticError) as fehler:
         raise HTTPException(502, "Prognosedienst nicht erreichbar oder Antwort ungültig") from fehler
+
+    vergleich = None
+    if auftrag.status == "DONE" and auftrag.result is not None:
+        vergleich = vergleiche_mit_ist(datum, auftrag.result.netKwh)
+    return {
+        "auftrag": auftrag,
+        "position": position,
+        "lokaler_testmarkt": os.getenv("EG_PARTNER_TEST") == "1",
+        "ist_vergleich": vergleich,
+    }
+
+
+def vergleiche_mit_ist(datum: dt.date, referenz_kwh: Decimal) -> dict:
+    try:
+        return lade_ist_vergleich(TENANT, datum, referenz_kwh)
+    except (RuntimeError, psycopg.Error):
+        log.warning("Ist-Tagesbilanz für Vergleich am %s nicht verfügbar", datum)
+        return {"status": "abruf_fehler"}
 
 
 @app.post(
@@ -563,6 +585,20 @@ def dashboard_testmarkt(
         return {"position": sende_testposition(auftrag)}
     except (httpx.HTTPError, ValueError, TypeError, KeyError, ArithmeticError) as fehler:
         raise HTTPException(502, "Testmarkt nicht erreichbar oder Antwort ungültig") from fehler
+
+
+@app.post("/dashboard/api/testmarkt/abschluss", status_code=204, include_in_schema=False)
+def dashboard_testmarkt_abschluss(
+    request: Request, datum: dt.date,
+    benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
+):
+    pruefe_dashboard_zugriff(request, benutzer)
+    if not lokales_dashboard(request) or request.headers.get("X-EG-AA-Action") != "1":
+        raise HTTPException(403, "Abschluss ist nur als bestätigte lokale Aktion verfügbar")
+    try:
+        schliesse_lokalen_testmarkt(datum)
+    except httpx.HTTPError as fehler:
+        raise HTTPException(502, "Lokaler Testmarkt nicht erreichbar") from fehler
 
 
 @app.get("/dashboard/api/importstatus", include_in_schema=False)
@@ -656,15 +692,38 @@ def dashboard_grundabrechnung(
     request: Request,
     datum: dt.date,
     kundennummer: str | None = Query(default=None, min_length=1, max_length=128),
+    markt_test: Marktseite | None = None,
+    markt_basis: Literal["beispiel"] | None = None,
+    markt_abschluss: bool = False,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
+    if markt_test and not lokales_dashboard(request):
+        raise HTTPException(404, "Marktvorschau nur in der lokalen Admin-Ansicht verfügbar")
+    if (markt_test or markt_abschluss) and kundennummer is not None:
+        raise HTTPException(422, "Marktvorschau nur für die Tagesabrechnung verfügbar")
+    if markt_abschluss and (markt_basis or markt_test):
+        raise HTTPException(422, "Bitte eine Quelle für die Marktabrechnung wählen")
+    if markt_basis:
+        if markt_test is None:
+            raise HTTPException(422, "Für Beispielwerte eine Handelsrichtung auswählen")
+        return {"marktabrechnung": marktabrechnung_mit_beispielwerten(datum, markt_test)}
     if not TENANT or not CLIENT_ID or not CLIENT_SECRET:
         raise HTTPException(status_code=503, detail="OctoMesh ist nicht konfiguriert")
     if datum == dt.date.max or (kundennummer is not None and datum < dt.date.min + dt.timedelta(days=29)):
         raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
     try:
         url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+        if markt_abschluss:
+            abschluss = lade_imc_tagesabschluss(datum)
+            grundabrechnung = lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, imc_abschluss=abschluss)
+            if abschluss.position is not None:
+                grundabrechnung["marktabrechnung"]["positionsvergleich"] = vergleiche_mit_ist(
+                    datum, abschluss.position.netto_kwh,
+                )
+            return grundabrechnung
+        if markt_test:
+            return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, markt_test=markt_test)
         if kundennummer is None:
             return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID)
         return lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, kundennummer)

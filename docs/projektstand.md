@@ -8,6 +8,7 @@
 
 - [Geprüfte Ergebnisse](#geprüfte-ergebnisse)
 - [Meilensteine](#meilensteine)
+- [Offene Zugänge und Zuständigkeiten](#offene-zugänge-und-zuständigkeiten)
 - [FH-Bereitstellung](#fh-bereitstellung)
 - [Historische Nachweise](#historische-nachweise)
 
@@ -22,7 +23,8 @@
 | Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
 | Lokale Rollen-Demo | Admin und Mitglied-Demo im Browser geprüft. Das Demo-Mitglied sah am 23.10.2026 zwei vollständige eigene Messreihen. Eine fremde Reihe und die EG-Gesamtsicht wurden mit HTTP 403 abgewiesen. |
 | Tagesprofile und Verteilung | Sechs Liefertage mit gespeicherten Viertelstunden am 04.12.2026 geprüft. Weitere Tage lassen sich bei vollständigen Tagessummen nachladen. Der Verteilungsabgleich ergab bei drei historischen Liefertagen 0,000 kWh Differenz. |
-| Tests | **116 Backend-Tests** bestanden. Die Fälle umfassen Zeitgrenzen, Import, Verteilungsabgleich, Grundabrechnung, Dashboard-Zugriff, signierte Testtokens, OpenAPI und die Partner-Clients. [M3-Testprotokoll](m3-testprotokoll.md) |
+| Tests | **158 Backend-Tests** mit aktiviertem PostgreSQL-Nachmeldetest bestanden. Unter anderem sind Grundabrechnung, Teilnahme am Liefertag, Dashboard-Zugriff, eigene IMC-Geschäfte und der Positions-Ist-Vergleich bei Teilzuteilung und fehlenden Ist-Daten geprüft. [M3-Testprotokoll](m3-testprotokoll.md) · [M4-Randfälle](betrieb.md#m4-randfälle-lokal-prüfen) |
+| PostgreSQL-Wiederherstellung | Lokale Sicherung in separatem Testcontainer wiederhergestellt. Tagessummen, Viertelstunden, Importstatus und Importprotokoll stimmen zeilen- und prüfsummengenau überein. [Prüfbefehl und Ergebnis](betrieb.md#postgresql-wiederherstellung-prüfen) |
 | FH-Vorbereitung | EG-AA-Image lokal gebaut. Manifeste für Backend, Importer, PostgreSQL und optionalen Ingress im bestehenden lokalen kind-Cluster per Dry-Run geprüft. |
 
 Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Testdienst verwendet für seine Prognose reproduzierbare historische Daten, sodass die Beispielwerte übereinstimmen.
@@ -31,16 +33,27 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 
 | Phase | Erreicht | Offen |
 |---|---|---|
-| M0 · Grundlagen | EG-Mandant, Übungscluster und FH-Teamnamespace identifiziert | Fachmodell und formale Nachweise vervollständigen |
+| M0 und Labor 1–2 | EG-Mandant, Übungscluster und FH-Teamnamespace identifiziert | Fachmodell mit Teilnahmefaktor und Preis, Bedrohungsmodell v1 und Datenklassifikation als Abnahmenachweis zusammenführen. Viertelstundenwerte einzelner Mitglieder sind personenbezogen. |
 | M1 · Betrieb und Rollen | Lehrdienst bereitgestellt. Testbare JWT- und Rollenprüfung im eigenen Backend. | Eigener Fachbackend-Container im FH-Cluster, Browser-Anmeldung und Dienstzugänge |
-| M2 · Daten und Qualität | Tages- und Zeitraumprüfung, PostgreSQL-Historie und eigene geschützte AIT-Datenroute lokal geprüft | AIT-Dienstberechtigung und Freigabeprotokoll mit dem Partnerteam, eigene Stammdaten nachweisen |
+| M2 · Daten und Qualität | Zählpunktansicht, Deckungsgrad und Überschussquote, PostgreSQL-Historie und geschützte EG-Aggregate für AIT sind lokal verfügbar. Eine eigene Anlage mit Verbrauchs- und Erzeugungszählpunkt ist im EG-Portal angelegt. | Geschützten Zugriff auf Zählpunkte und Aggregate für die jeweils vereinbarte Rolle vorführen. Eigene Stammdaten belegen und die Freigabe des Historienabrufs mit AIT protokollieren. |
 | Labor 4a · Tagesbilanz | Tagesbilanz aus OctoMesh-Daten, Viertelstundenprofile und Abgleich G.03 ≈ G.01T − P.01T | Fachlichen Nachweis für die Abnahme bereitstellen |
 | Labor 4b · Eigene Zähler | Speicherplan, Zugangsprüfung und Meldeablauf mit simulierten Adapterantworten getestet | Freigeschalteten `MeterReporter`, Adapter-Adresse und Testnummern klären. Anschließend melden und die Verteilung D+1 im eigenen Mandanten nachweisen. |
 | M3 · Abrechnung und Tagesposition | Grundabrechnung mit L1/L2 und Kundenverlauf, AIT v1.0 und IMC v0.3.1 mit lokalen Partnerdiensten getestet. Signierter Testtoken eines fremden Mandanten wird mit HTTP 403 abgewiesen. [M3-Testprotokoll](m3-testprotokoll.md) | Gemeinsamer Partnerlauf mit FH-Testmarkt, Zugriffsmatrix mit tatsächlichen FH-Identitäten und Ablauf in Dash0 nachweisen. |
-| M4 · Handel in der Abrechnung | Grundabrechnung und Ist-Tagesbilanz stehen als Grundlage zur Verfügung. | Marktgeschäfte zuordnen und abrechnen, Position mit Ist vergleichen, vorgeschriebene Randfälle belegen und zugewiesenes Security-Audit durchführen. |
+| M4 · Handel in der Abrechnung | Prognose-Ist-Vergleich, Randfälle, Wiederherstellung und Ausfallnachweis lokal geprüft. Abgeschlossene Geschäfte zur eigenen Position werden aus dem lokalen IMC-Testdienst gelesen und centgenau zugeordnet. Für den 26.10.2026 ergibt der Test **66,68 € Einkauf** für **zwölf Verbraucher**. Die bestätigte Position von **−476,265 kWh** weicht um **11,160 kWh** vom gespeicherten Ist ab. [Lokale Marktabrechnung](dashboard.md#lokale-marktabrechnung) · [Ausfallnachweis](betrieb.md#postgresql-ausfall-prüfen) | Gemeinsamen Marktlauf und Betriebsnachweis im FH-Cluster erbringen sowie zugewiesenes Security-Audit durchführen. |
 | M5 · Gesamtbetrieb | Reproduzierbarer lokaler Start, automatisierte Tests und Dashboard-Rundgang | FH-Deployment, Dash0, Restore, gemeinsamer Ende-zu-Ende-Test und Abnahme |
 
-[Aufgaben der Energiegemeinschaft im Kursprojekt](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)
+[Aufgaben der Energiegemeinschaft](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md) · [Gemeinsame Meilensteine](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
+
+## Offene Zugänge und Zuständigkeiten
+
+| Wer kann weiterhelfen? | Was EG-AA für den nächsten Nachweis braucht |
+|---|---|
+| Laborbetreuung · eigene Zähler | Der OctoMesh-Teamclient konnte beim letzten Anmeldetest ein Token holen. Darin fehlte die Rolle `MeterReporter`. Der dokumentierte Adaptername war am 04.12. aus WSL nicht auflösbar. Erreichbare Adapter-Adresse, Netz/VPN, Freischaltung für `eg-aa` und Verwendbarkeit der beiden angelegten Nummern (Verbrauch …0001, Erzeugung …0002) bestätigen lassen. Danach den Zugang lesend prüfen, für einen offenen Meldetag Werte melden und die endgültige D+1-Verteilung auslesen. [Laboranleitung](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/05-eigene-zaehler.md) |
+| Betreuung und Partnerteams · M2 bis M4 | Historischen Liefertag, zuständigen IMC-Testmarkt und zweite EG festlegen. Mit AIT Prognose-Adresse und Dienstzugang für EG-AA sowie umgekehrt den geschützten Abruf unserer Historie klären. Von IMC brauchen wir Marktadresse, Berechtigung und die dort vergebene Gemeinschafts-ID. Im eigenen Backend ist der Positionsversand bislang an den lokalen Testmarkt gebunden. Den Versand für den zugewiesenen FH-Markt noch implementieren und testen. |
+| Infra und Security-Board · M1 und M3 | Registry, Deployment-Vorlage, Speicher, Ingress und Dash0-Zugriff für die eigene App abstimmen. Rollen und zugelassene Testidentitäten für die Zugriffsmatrix vereinbaren. Für unseren geplanten Browser-Login kommen Client-Registrierung, Redirect und Token-Konfiguration hinzu. |
+| Lehrende · M4 | Für den Auditbericht fehlen die zugewiesene Gemeinschaft, der konkrete Prüfauftrag und der erlaubte Umfang. Die neun automatisierten Marktszenarien liegen beim IMC-Team. EG-AA belegt seine Abrechnung, die drei EG-Randfälle und den Vergleich der eigenen Position mit dem Ist. [Aufgaben IMC](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/10-team-handelsplattform.md#aufgaben-nach-meilenstein) |
+
+**Nächster Schritt ohne Wartezeit.** Fachmodell, Datenklassifikation und Bedrohungsmodell anhand des bestehenden Backends dokumentieren. Danach das Rollenkonzept mit dem Security-Board abstimmen. Für M5 bleiben die gemeinsame Vorführung, Security- und Betriebsnachweise, Reflexion und Abschlusspräsentation offen.
 
 ## FH-Bereitstellung
 

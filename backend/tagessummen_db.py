@@ -169,6 +169,23 @@ def lade_nettoverlauf(mandant: str, bis: dt.date, anzahl_tage: int | None = 30) 
     return nettoverlauf_aus_registern(mandant, von, lade_register(mandant, von, bis), anzahl_tage)
 
 
+def lade_ist_vergleich(mandant: str, datum: dt.date, referenz_kwh: Decimal) -> dict:
+    """Vergleicht einen Netto-Referenzwert mit der vollständigen Ist-Bilanz desselben Liefertags."""
+    (tag,) = lade_nettoverlauf(mandant, datum, 1)["tage"]
+    if tag["status"] != "vollstaendig":
+        return {"status": tag["status"]}
+
+    ist_kwh = Decimal(str(tag["netto_kwh"]))
+    differenz = ist_kwh - referenz_kwh
+    return {
+        "status": "vollstaendig",
+        "ist_kwh": float(ist_kwh),
+        "ist_position": tag["position"],
+        "differenz_kwh": float(differenz),
+        "absolute_abweichung_kwh": float(abs(differenz)),
+    }
+
+
 def nettoverlauf_aus_registern(mandant: str, von: dt.date, zeilen, anzahl_tage: int = 30) -> dict:
     """Unterscheidet Importlücken von Messlücken im gewählten Kalenderraster."""
     register_je_tag = register_pro_tag(zeilen)

@@ -7,6 +7,7 @@ from functools import partial
 import httpx
 
 from data_quality import ZEITZONE
+from marktabrechnung import IMCTagesabschluss, Marktseite, ordne_imc_abschluss_zu, simuliere_marktabrechnung
 
 VERBRAUCH = "1-1:2.9.0 G.03"
 GESAMTVERBRAUCH = "1-1:1.9.0 G.01"
@@ -35,6 +36,12 @@ fragment MessdatenAnker on RuntimeModelQuery {
 
 ANKER_ABFRAGE = "{ runtime { ...MessdatenAnker } }" + ANKER_FRAGMENT
 
+TEILNAHME_FRAGMENT = """
+fragment Abrechnungsteilnahme on EnergyCommunityParticipationPeriod_PeriodsUnion {
+  ... on EnergyCommunityParticipationPeriod { timeRange { from to } }
+}
+"""
+
 STAMMDATEN = """
 { runtime {
   energyCommunityEnergyPrice(first: 100) {
@@ -62,18 +69,24 @@ STAMMDATEN = """
   ...MessdatenAnker
 } }
 fragment Verbraucher on EnergyCommunityConsumer {
-  rtId
+  rtId name state
+  periods(ckTypeIds: ["EnergyCommunity/ParticipationPeriod"], first: 100) {
+    totalCount pageInfo { hasNextPage } items { ...Abrechnungsteilnahme }
+  }
   parent(ckTypeIds: ["Basic.Energy/OperatingFacility"], first: 2) {
     totalCount items { ... on BasicEnergyOperatingFacility { rtId } }
   }
 }
 fragment Erzeuger on EnergyCommunityProducer {
-  rtId
+  rtId name state
+  periods(ckTypeIds: ["EnergyCommunity/ParticipationPeriod"], first: 100) {
+    totalCount pageInfo { hasNextPage } items { ...Abrechnungsteilnahme }
+  }
   parent(ckTypeIds: ["Basic.Energy/OperatingFacility"], first: 2) {
     totalCount items { ... on BasicEnergyOperatingFacility { rtId } }
   }
 }
-""" + ANKER_FRAGMENT
+""" + ANKER_FRAGMENT + TEILNAHME_FRAGMENT
 
 MESSWERTE = """
 query($archiv: OctoObjectId!, $anker: [OctoObjectId!], $von: DateTime, $bis: DateTime, $nach: String) {
@@ -107,6 +120,27 @@ def einziger_verweis(verbindung: dict) -> str:
     return eintrag["rtId"]
 
 
+def teilnahmeintervalle(punkt: dict, intervalle: set[dt.datetime], schritt: dt.timedelta) -> set[dt.datetime]:
+    """Bestimmt erwartete Intervalle nach ihrer Startzeit in den OctoMesh-Zeiträumen."""
+    perioden = vollstaendige_liste(punkt["periods"])
+    if not perioden:
+        # Für Bestandszählpunkte ohne Historie bleibt die Messpflicht vorsorglich bestehen.
+        return set() if punkt["state"] == "NEW" else intervalle
+
+    zeitraeume = []
+    for periode in perioden:
+        zeitraum = periode["timeRange"]
+        beginn = dt.datetime.fromisoformat(zeitraum["from"])
+        ende = dt.datetime.fromisoformat(zeitraum["to"])
+        if beginn.utcoffset() is None or ende.utcoffset() is None or beginn >= ende:
+            raise ValueError("Ungültiger Teilnahmezeitraum")
+        zeitraeume.append((beginn, ende))
+    return {
+        zeit for zeit in intervalle
+        if any(beginn <= zeit - schritt < ende for beginn, ende in zeitraeume)
+    }
+
+
 def summiere_intervalle(intervalle, reihen) -> dict:
     """Je Intervall genau eine Menge buchen oder den Ausschluss zählen."""
     summe = Decimal(0)
@@ -122,7 +156,7 @@ def summiere_intervalle(intervalle, reihen) -> dict:
             if len(werte) == 2:
                 menge -= werte[1][0]
             if menge < 0:
-                raise ValueError("Überschuss übersteigt angebotene Erzeugung")
+                raise ValueError("Gepaarte Messwerte ergeben eine negative Energiemenge")
             summe += menge
             beruecksichtigt += 1
     return {
@@ -207,8 +241,12 @@ def lade_messreihe(abfrage, archiv, anker_id, von, bis, intervalle):
 
 def lade_grundabrechnung(
     datum: dt.date, url: str, token: str, archiv: str, kundennummer: str | None = None,
+    *, markt_test: Marktseite | None = None, imc_abschluss: IMCTagesabschluss | None = None,
 ) -> dict:
     """Lädt einen Abrechnungstag oder 30 Tage für genau einen Kunden."""
+    angefragte_seite = markt_test
+    if imc_abschluss is not None and imc_abschluss.position is not None:
+        angefragte_seite = imc_abschluss.position.seite
     erster_tag = datum - dt.timedelta(days=29) if kundennummer is not None else datum
     von = dt.datetime.combine(erster_tag, dt.time.min, ZEITZONE).astimezone(dt.timezone.utc)
     bis = dt.datetime.combine(datum + dt.timedelta(days=1), dt.time.min, ZEITZONE).astimezone(dt.timezone.utc)
@@ -228,6 +266,7 @@ def lade_grundabrechnung(
                 "kundennummer": kunde["customerNumber"] or kunde["rtId"],
                 "verbrauch": [],
                 "erzeugung": [],
+                "marktmengen": [],
             }
             for kunde in vollstaendige_liste(daten["energyCommunityCustomer"])
         }
@@ -248,7 +287,7 @@ def lade_grundabrechnung(
         for messreihe in vollstaendige_liste(daten["basicEnergyEnergyMeasurement"]):
             register = messreihe["obisCode"]
             if register in (VERBRAUCH, ANGEBOT, UEBERSCHUSS) or (
-                kundennummer is not None and register == GESAMTVERBRAUCH
+                (kundennummer is not None or angefragte_seite == "kauf") and register == GESAMTVERBRAUCH
             ):
                 schluessel = (einziger_verweis(messreihe["parent"]), register)
                 if schluessel in anker:
@@ -257,29 +296,63 @@ def lade_grundabrechnung(
 
         lade_reihe = partial(lade_messreihe, abfrage, archiv, von=von, bis=bis, intervalle=intervalle)
         ohne_kunde = mit_abrechnungsregister = 0
+        markt_ohne_kunde = False
+        zaehlpunktbefunde = []
 
-        for quelle, seite, register in (
-            ("energyCommunityConsumer", "verbrauch", (VERBRAUCH,)),
-            ("energyCommunityProducer", "erzeugung", (ANGEBOT, UEBERSCHUSS)),
+        for quelle, seite, register, marktseite in (
+            ("energyCommunityConsumer", "verbrauch", (VERBRAUCH,), "kauf"),
+            ("energyCommunityProducer", "erzeugung", (ANGEBOT, UEBERSCHUSS), "verkauf"),
         ):
             for punkt in vollstaendige_liste(daten[quelle]):
+                punkt_id = punkt["rtId"]
                 kunde_id = anlagen.get(einziger_verweis(punkt["parent"]))
+                if kundennummer is not None and kunde_id not in kunden:
+                    continue
+                erwartet = teilnahmeintervalle(punkt, intervalle, schritt)
+                befund = {
+                    "zaehlpunkt": punkt["name"] or punkt_id,
+                    "kundennummer": kunden[kunde_id]["kundennummer"] if kunde_id in kunden else None,
+                    "seite": seite,
+                }
+                if not erwartet:
+                    if kundennummer is None:
+                        zaehlpunktbefunde.append({**befund, "status": "keine_teilnahme"})
+                    continue
                 if kunde_id is None:
                     ohne_kunde += 1
-                    mit_abrechnungsregister += any((punkt["rtId"], code) in anker for code in register)
+                    mit_abrechnungsregister += any((punkt_id, code) in anker for code in register)
+                    markt_ohne_kunde |= angefragte_seite == marktseite
+                    zaehlpunktbefunde.append({**befund, "status": "keine_kundenzuordnung"})
                     continue
-                if kunde_id not in kunden:
-                    continue
-                reihen = [lade_reihe(anker.get((punkt["rtId"], r))) for r in register]
+                reihen = [lade_reihe(anker.get((punkt_id, r))) for r in register]
                 if kundennummer is None:
-                    kunden[kunde_id][seite].append(summiere_intervalle(intervalle, reihen))
+                    abrechnungsmenge = summiere_intervalle(erwartet, reihen)
+                    kunden[kunde_id][seite].append(abrechnungsmenge)
+                    pruefmenge = abrechnungsmenge
+                    if angefragte_seite == marktseite:
+                        marktreihen = (
+                            [lade_reihe(anker.get((punkt_id, GESAMTVERBRAUCH))), reihen[0]]
+                            if marktseite == "kauf" else [reihen[1]]
+                        )
+                        marktmenge = summiere_intervalle(erwartet, marktreihen)
+                        kunden[kunde_id]["marktmengen"].append(marktmenge)
+                        if marktmenge["fehlend"] or marktmenge["ausgeschlossen"]:
+                            pruefmenge = marktmenge
+                    if pruefmenge["fehlend"] or pruefmenge["ausgeschlossen"]:
+                        zaehlpunktbefunde.append({
+                            **befund, "status": "messluecke",
+                            "fehlend": pruefmenge["fehlend"], "ausgeschlossen": pruefmenge["ausgeschlossen"],
+                        })
                 else:
                     if seite == "verbrauch":
-                        gesamtverbrauch = lade_reihe(anker.get((punkt["rtId"], GESAMTVERBRAUCH)))
+                        gesamtverbrauch = lade_reihe(anker.get((punkt_id, GESAMTVERBRAUCH)))
                     for tag, zeiten in tage.items():
-                        verlauf[tag][seite].append(summiere_intervalle(zeiten, reihen))
+                        tagesintervalle = erwartet.intersection(zeiten)
+                        if not tagesintervalle:
+                            continue
+                        verlauf[tag][seite].append(summiere_intervalle(tagesintervalle, reihen))
                         if seite == "verbrauch":
-                            verlauf[tag]["gesamtverbrauch"].append(summiere_intervalle(zeiten, [gesamtverbrauch]))
+                            verlauf[tag]["gesamtverbrauch"].append(summiere_intervalle(tagesintervalle, [gesamtverbrauch]))
 
     if kundennummer is not None:
         return {
@@ -287,7 +360,7 @@ def lade_grundabrechnung(
             "tage": [
                 {
                     "datum": tag.isoformat(),
-                    "gesamtverbrauch_kwh": vollstaendiger_gesamtverbrauch(mengen["gesamtverbrauch"]),
+                    "gesamtverbrauch_kwh": vollstaendige_menge(mengen["gesamtverbrauch"]),
                     **abrechnungszeile(mengen),
                 }
                 for tag, mengen in verlauf.items()
@@ -297,21 +370,32 @@ def lade_grundabrechnung(
     for kunde in kunden.values():
         if not (kunde["verbrauch"] or kunde["erzeugung"]):
             continue
-        ausgabe.append({"kundennummer": kunde["kundennummer"], **abrechnungszeile(kunde)})
+        zeile = {"kundennummer": kunde["kundennummer"], **abrechnungszeile(kunde)}
+        if angefragte_seite:
+            marktmengen = kunde["marktmengen"]
+            zeile["markt_basis_kwh"] = vollstaendige_menge(marktmengen)
+            zeile["markt_basis_unvollstaendig"] = bool(marktmengen) and zeile["markt_basis_kwh"] is None
+        ausgabe.append(zeile)
     preise = vollstaendige_liste(daten["energyCommunityEnergyPrice"])
     vorschau = berechne_euro_vorschau(ausgabe, preise)
-    return {
+    ergebnis = {
         "datum": datum.isoformat(),
         "kunden": sorted(ausgabe, key=lambda zeile: zeile["kundennummer"]),
         "euro_vorschau": vorschau,
+        "zaehlpunktbefunde": sorted(zaehlpunktbefunde, key=lambda befund: befund["zaehlpunkt"]),
         "zuordnungshinweis": {
             "zaehlpunkte_ohne_kunde": ohne_kunde,
             "davon_mit_abrechnungsregister": mit_abrechnungsregister,
         },
     }
+    if markt_test:
+        ergebnis["marktabrechnung"] = simuliere_marktabrechnung(datum, markt_test, ausgabe, markt_ohne_kunde)
+    if imc_abschluss is not None:
+        ergebnis["marktabrechnung"] = ordne_imc_abschluss_zu(datum, imc_abschluss, ausgabe, markt_ohne_kunde)
+    return ergebnis
 
 
-def vollstaendiger_gesamtverbrauch(werte: list[dict]) -> Decimal | None:
+def vollstaendige_menge(werte: list[dict]) -> Decimal | None:
     if not werte or any(wert["fehlend"] or wert["ausgeschlossen"] for wert in werte):
         return None
     return sum((wert["kwh"] for wert in werte), Decimal(0))

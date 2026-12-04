@@ -8,8 +8,8 @@
 
 | Prüfung | Beobachtung |
 |---|---|
-| Grundabrechnung am 24.10.2026 | 16 Kunden. 816,124 kWh gedeckter Verbrauch (G.03) und 816,124 kWh verteilte Erzeugung (G.01T − P.01T). 1.536 berücksichtigte, 96 fehlende und 0 wegen der Qualität ausgeschlossene Intervalle. Die Ansicht kennzeichnet die Beträge als Teilsummen. |
-| Stammdaten und Abrechnung | Zwei Zählpunkte ohne Kundenzuordnung sind im Dashboard ausgewiesen. Für beide liegen keine Abrechnungsregister vor. Die zugeordneten Zählpunkte werden weiter abgerechnet. |
+| Grundabrechnung am 24.10.2026 | Erneuter Abruf über die lokale Dashboard-API mit OctoMesh-Daten am 04.12.2026. Für 16 Kunden ergeben sich 816,124 kWh gedeckter Verbrauch (G.03) und 816,124 kWh verteilte Erzeugung (G.01T − P.01T). 1.536 berücksichtigte, 0 fehlende und 0 wegen der Qualität ausgeschlossene Intervalle. |
+| Stammdaten und Abrechnung | Die zwei später angelegten Testzählpunkte nehmen an diesem historischen Liefertag nicht teil. Das Dashboard weist sie gesondert aus. Der Abrechnungslauf meldet 0 Zählpunkte ohne Kundenzuordnung. |
 | Qualitäten L1 und L2 | Der automatisierte Test berücksichtigt L1/L2 und weist einen L3-Wert als ausgeschlossenen Wert und eine Lücke separat aus. Bei der Erzeugung wird der Überschuss je Viertelstunde abgezogen. |
 | AIT-Datenzugriff | HTTP 401 ohne Schlüssel, HTTP 200 mit Testschlüssel am EG-Historienabruf. Für den Liefertag 26.10.2026 reichen die verwendeten Daten bis 24.10.2026 (D−2). |
 | Testprognose und Position | Der lokale Auftrag wechselte von `PENDING` zu `DONE`. Der Prognosewert −476,265 kWh erzeugte eine Position über 476,265 kWh Bedarf. Der lokale Testmarkt antwortete mit `OPEN`. Wiederholung lieferte dieselbe Positions-ID. |
@@ -22,7 +22,7 @@ Die Euro-Vorschau verwendet die aktuell hinterlegten Demosätze. Für M3 belegen
 
 1. Das [Dashboard lokal starten](betrieb.md#lokal-starten). Im Browser den Reiter **Grundabrechnung** öffnen, **24.10.2026** wählen und die Grundabrechnung laden.
 2. Im Reiter **Prognose und Handel** das lokale Beispiel **26.10.2026** wählen. Die Prognose anfragen, das Ergebnis abrufen und danach die Position ausdrücklich an den lokalen Testmarkt senden.
-3. Für den Vergleich in **Tagesbilanz** den 26.10.2026 laden und die Ist-Nettoenergie der Testprognose gegenüberstellen.
+3. Im Abschnitt **Prognose und Ist** die prognostizierte Nettoenergie, die gespeicherte Ist-Nettoenergie und **11,160 kWh** absolute Abweichung prüfen. Die zugrunde liegende Ist-Nettoenergie lässt sich in **Tagesbilanz** für den 26.10.2026 aufrufen.
 4. Die reproduzierbaren API- und Rollenprüfungen in einem zweiten Ubuntu-Terminal ausführen.
 
 ```bash

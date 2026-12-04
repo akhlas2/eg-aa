@@ -71,9 +71,23 @@ Die Liste gruppiert die Messreihen nach Zählpunkt und zeigt ihren Prüfstatus f
 
 Für den gewählten Liefertag zeigt die Tabelle gedeckten Verbrauch, verteilte Erzeugung, die Euro-Vorschau und die Anzahl berücksichtigter, fehlender und ausgeschlossener Intervalle.
 
-Zählpunkte ohne Kundenzuordnung werden oberhalb der Tabelle gezählt. Der Hinweis nennt auch, für wie viele davon ein Abrechnungsregister vorliegt. Die Summe berücksichtigt die zugeordneten Zählpunkte. [Geprüftes Abrechnungsbeispiel](m3-testprotokoll.md#lokale-ergebnisse)
+Unter **Zählpunkte mit Hinweisen** stehen fehlende Viertelstunden, ausgeschlossene Qualitätswerte und offene Kundenzuordnungen. Bei **Keine Teilnahme an diesem Liefertag** erwartet die Abrechnung für den Zählpunkt keine Messwerte. Die Kundensummen verwenden die Viertelstunden aus den in OctoMesh hinterlegten Teilnahmezeiträumen. [Geprüftes Abrechnungsbeispiel](m3-testprotokoll.md#lokale-ergebnisse)
 
 ![Grundabrechnung mit Energiewerten und Euro-Vorschau je Kunde](screenshots/07-grundabrechnung.png)
+
+### Lokale Marktabrechnung
+
+Im lokalen Admin-Dashboard für bereits abgerechnete Positionen unter **Marktabrechnung (lokaler Test)** die Option **Abgeschlossene IMC-Geschäfte** auswählen und **Grundabrechnung laden** anklicken. **Marktanteile je Kunde · IMC** zeigt den Betrag aus dem Testmarkt, die eigene Positions-ID und die Aufteilung nach OctoMesh-Messwerten. Vor dem Abschluss meldet die Ansicht, dass die Abrechnung des Marktes noch aussteht.
+
+Unter **Bestätigte Position und Ist** steht die eingereichte Netto-Position aus IMC neben der gespeicherten D+1-Tagesbilanz desselben Liefertags. Für den **26.10.2026** sind das **−476,265 kWh** und **−487,425 kWh**. Die Differenz **Ist minus Position** beträgt **−11,160 kWh**. Der Bedarf war damit um **11,160 kWh** höher als gemeldet. Fehlt die vollständige Ist-Bilanz, bleibt die Differenz offen und der Marktabschluss ist weiterhin sichtbar.
+
+Mit **EG kauft Energie** oder **EG verkauft Energie** lassen sich die festen Simulationsbeispiele unabhängig vom Testmarkt anschauen. Die Tabelle **Marktanteile je Kunde · Simulation** zeigt dabei Messbasis, Marktkosten oder Markterlös.
+
+Für den **24.10.2026** verteilt **EG kauft Energie** den simulierten Betrag von **14,00 €** auf zwölf Verbraucher. **EG verkauft Energie** verteilt **8,00 €** auf vier Erzeuger. Beide Fälle verwenden echte OctoMesh-Messwerte als Verteilungsgrundlage. Zwei neue Testzählpunkte erscheinen mit **Keine Teilnahme an diesem Liefertag**.
+
+Fehlen Messwerte bei einem teilnehmenden Punkt, bleibt die endgültige Zuordnung offen. Die Vorschau zeigt **vorläufige** Beiträge für die übrigen Kunden mit vollständiger Messbasis, sofern die Kundenzuordnung eindeutig ist. Auf ausdrücklichen Klick zeigt **Mit Beispielwerten testen** dieselbe Rechenregel an zwei fiktiven Kunden. [Verteilungsregel und Datenvertrag](schnittstellen.md#marktgeschäfte-in-der-lokalen-abrechnung)
+
+### Kundenverlauf
 
 Die Kundenauswahl öffnet den **30-Tage-Verlauf**. Das Diagramm zeigt die Energiemengen, die Tabelle enthält zusätzlich die Qualitätsangaben für jeden Tag.
 
@@ -82,5 +96,9 @@ Die Kundenauswahl öffnet den **30-Tage-Verlauf**. Das Diagramm zeigt die Energi
 ## Prognose und Handel
 
 Die Ansicht führt vom Prognoseauftrag über das Ergebnis zur abgeleiteten Position. Im lokalen Beispiel für den **26.10.2026** zeigt die grüne Bestätigungskarte den Liefertag, die Bedarfsmenge, den Positionsstatus und die Positions-ID.
+
+Nach dem Positionsversand auf **Testmarkt abschließen** und danach auf **Geschäfte in der Abrechnung ansehen** klicken. Für den 26.10.2026 liefert der lokale IMC-Testdienst einen Abschluss über **476,265 kWh**. Die Mitgliederabrechnung verteilt die **66,68 €** auf zwölf Verbraucher. Der lokale Testmarkt hält Positionen und Abschlüsse bis zum Neustart seines Dienstes im Arbeitsspeicher.
+
+Sobald das Prognoseergebnis vorliegt, zeigt **Prognose und Ist** die prognostizierte und die in PostgreSQL gespeicherte Ist-Nettoenergie desselben Liefertags. Die **absolute Abweichung** zeigt den Abstand in kWh. Die darunterstehende Rechnung **Ist − Prognose** zeigt zusätzlich die Richtung. Der Vergleich bleibt ohne Ist-Wert, wenn die Tagesbilanz fehlt oder unvollständig ist. Im lokalen Beispiel stehen **−476,265 kWh Prognose**, **−487,425 kWh Ist** und **11,160 kWh absolute Abweichung**. [M3-Testprotokoll](m3-testprotokoll.md)
 
 ![Prognoseauftrag, Ergebnis und Bestätigung durch den lokalen Testmarkt](screenshots/09-prognose-und-handel.png)

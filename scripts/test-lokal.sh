@@ -42,6 +42,6 @@ with httpx.Client(base_url="http://127.0.0.1:8000", timeout=30, trust_env=False)
     position = http.post(handel, headers=aktion).raise_for_status().json()["position"]
     wiederholung = http.post(handel, headers=aktion).raise_for_status().json()["position"]
     assert position["type"] == "DEMAND" and position["quantityKwh"] == 476.265
-    assert position["status"] == "OPEN" and position["id"] == wiederholung["id"]
-    print("IMC-Testdienst: offene Position bestätigt, Wiederholung liefert dieselbe ID.")
+    assert position["status"] in {"OPEN", "PROCESSED"} and position["id"] == wiederholung["id"]
+    print(f"IMC-Testdienst: Position {position['status']} bestätigt, Wiederholung liefert dieselbe ID.")
 PY

@@ -269,6 +269,13 @@
     .prognose-schritte p { margin: 8px 0 0; }
     .prognose-schritte p + button { margin-top: 12px; }
     .prognose-daten { margin-top: 16px; }
+    .prognose-daten .kennzahlen { margin: 10px 0; }
+    .prognose-vergleich { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .prognose-kontext { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 620px) {
+      .prognose-vergleich { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .prognose-vergleich .kennzahl:last-child { grid-column: 1 / -1; }
+    }
     .positionsbestaetigung {
       margin-top: 16px;
       padding: clamp(16px, 2.5vw, 24px);
@@ -828,6 +835,15 @@
       </div>
       <h2 id="abrechnung-titel">Grundabrechnung je Kunde</h2>
       <p class="hinweis">Berücksichtigt werden Viertelstundenwerte mit Qualität L1 oder L2. Gedeckter Verbrauch = G.03. Verteilte Erzeugung = eingebrachte Erzeugung (G.01T) minus Überschuss (P.01T).</p>
+      <div id="markt-test-auswahl" hidden>
+        <label for="markt-test">Marktabrechnung (lokaler Test)</label>
+        <select id="markt-test">
+          <option value="">Ohne Testgeschäft</option>
+          <option value="abschluss">Abgeschlossene IMC-Geschäfte</option>
+          <option value="kauf">EG kauft Energie</option>
+          <option value="verkauf">EG verkauft Energie</option>
+        </select>
+      </div>
       <button id="abrechnung-laden" type="button">Grundabrechnung laden</button>
       <p id="abrechnung-status" class="statuszeile" role="status"></p>
       <p class="hinweis">Kundennummer anklicken, um die letzten 30 Tage bis zum gewählten Liefertag zu sehen.</p>
@@ -861,6 +877,64 @@
           </tfoot>
         </table>
       </div>
+      <details id="abrechnung-befunde" class="bereich kundenprofil" open hidden>
+        <summary>Zählpunkte mit Hinweisen</summary>
+        <div class="tabellenbereich">
+          <table class="abrechnung" aria-label="Teilnahme und Datenqualität je Zählpunkt">
+            <thead>
+              <tr>
+                <th scope="col">Zählpunkt</th>
+                <th scope="col">Typ</th>
+                <th scope="col">Kundennummer</th>
+                <th scope="col">Hinweis für den Liefertag</th>
+              </tr>
+            </thead>
+            <tbody id="abrechnung-befund-zeilen"></tbody>
+          </table>
+        </div>
+      </details>
+      <section id="markt-vorschau" class="bereich kundenprofil" aria-labelledby="markt-vorschau-titel" hidden>
+        <h2 id="markt-vorschau-titel">Marktanteile je Kunde · Simulation</h2>
+        <p id="markt-vorschau-status" role="status"></p>
+        <p id="markt-vorschau-position" class="hinweis" hidden></p>
+        <section id="markt-positionsvergleich" aria-labelledby="markt-vergleich-titel" hidden>
+          <h3 id="markt-vergleich-titel">Bestätigte Position und Ist</h3>
+          <p id="markt-vergleich-status" class="hinweis" role="status"></p>
+          <dl class="kennzahlen prognose-vergleich">
+            <div class="kennzahl">
+              <dt>Bestätigte Netto-Position</dt><dd class="kennzahl-wert" id="markt-positionsnetto">–</dd>
+            </div>
+            <div class="kennzahl">
+              <dt>Ist-Nettoenergie</dt><dd class="kennzahl-wert" id="markt-ist">–</dd>
+              <dd class="hinweis" id="markt-ist-position"></dd>
+            </div>
+            <div class="kennzahl">
+              <dt>Absolute Abweichung</dt><dd class="kennzahl-wert" id="markt-abweichung">–</dd>
+              <dd class="hinweis" id="markt-differenz"></dd>
+            </div>
+          </dl>
+        </section>
+        <button id="markt-beispiel-laden" type="button" class="sekundaer" hidden>Mit Beispielwerten testen</button>
+        <div id="markt-vorschau-tabelle" class="tabellenbereich" hidden>
+          <table class="abrechnung" aria-labelledby="markt-vorschau-titel">
+            <thead>
+              <tr>
+                <th scope="col">Kundennummer</th>
+                <th scope="col" id="markt-vorschau-basis"></th>
+                <th scope="col" id="markt-vorschau-betrag"></th>
+              </tr>
+            </thead>
+            <tbody id="markt-vorschau-zeilen"></tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Gesamt</th>
+                <td id="markt-vorschau-gesamt-kwh"></td>
+                <td id="markt-vorschau-gesamt-eur"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
       <section id="kundenverlauf" class="bereich kundenprofil" aria-labelledby="kundenverlauf-titel" hidden>
         <h2 id="kundenverlauf-titel">30-Tage-Verlauf</h2>
         <p id="kundenverlauf-status" role="status"></p>
@@ -919,11 +993,27 @@
           </li>
         </ol>
         <p id="prognose-status" class="statuszeile" role="status"></p>
-        <dl id="prognose-daten" class="kennzahlen prognose-daten" hidden>
-          <div class="kennzahl"><dt>Erwartete Nettoenergie</dt><dd class="kennzahl-wert" id="prognose-netto">–</dd></div>
-          <div class="kennzahl"><dt>Abgeleitete Position</dt><dd class="kennzahl-wert" id="prognose-position">–</dd></div>
-          <div class="kennzahl"><dt>Messdaten bis</dt><dd class="kennzahl-wert" id="prognose-datenstand">–</dd><dd class="hinweis" id="prognose-modell"></dd></div>
-        </dl>
+        <section id="prognose-daten" class="prognose-daten" aria-labelledby="prognose-vergleich-titel" hidden>
+          <h2 id="prognose-vergleich-titel">Prognose und Ist</h2>
+          <p class="hinweis" id="prognose-vergleich-status" role="status"></p>
+          <dl class="kennzahlen prognose-vergleich">
+            <div class="kennzahl">
+              <dt>Prognostizierte Nettoenergie</dt><dd class="kennzahl-wert" id="prognose-netto">–</dd>
+            </div>
+            <div class="kennzahl">
+              <dt>Ist-Nettoenergie</dt><dd class="kennzahl-wert" id="prognose-ist">–</dd>
+              <dd class="hinweis" id="prognose-ist-position"></dd>
+            </div>
+            <div class="kennzahl">
+              <dt>Absolute Abweichung</dt><dd class="kennzahl-wert" id="prognose-abweichung">–</dd>
+              <dd class="hinweis" id="prognose-differenz"></dd>
+            </div>
+          </dl>
+          <dl class="kennzahlen prognose-kontext">
+            <div class="kennzahl"><dt>Abgeleitete Position</dt><dd class="kennzahl-wert" id="prognose-position">–</dd></div>
+            <div class="kennzahl"><dt>Messdaten der Prognose bis</dt><dd class="kennzahl-wert" id="prognose-datenstand">–</dd><dd class="hinweis" id="prognose-modell"></dd></div>
+          </dl>
+        </section>
         <p id="testposition-status" class="statuszeile" role="status"></p>
         <section id="testposition-bestaetigung" class="positionsbestaetigung" aria-labelledby="testposition-titel" hidden>
           <div class="positionskopf">
@@ -940,6 +1030,10 @@
           </dl>
           <p class="positionskennung-titel" id="testposition-id-titel">Positions-ID</p>
           <code class="positionskennung" id="testposition-id" aria-labelledby="testposition-id-titel"></code>
+          <div>
+            <button type="button" class="sekundaer" id="testmarkt-abschliessen">Testmarkt abschließen</button>
+            <button type="button" class="sekundaer" id="testmarkt-abrechnung" hidden>Geschäfte in der Abrechnung ansehen</button>
+          </div>
         </section>
       </section>
     </section>
@@ -2158,6 +2252,8 @@
     const testpositionSenden = document.getElementById("testposition-senden");
     const testpositionStatus = document.getElementById("testposition-status");
     const testpositionBestaetigung = document.getElementById("testposition-bestaetigung");
+    const testmarktAbschliessen = document.getElementById("testmarkt-abschliessen");
+    const testmarktAbrechnung = document.getElementById("testmarkt-abrechnung");
     let prognoseAnfrage;
     let prognoseDatum;
 
@@ -2174,6 +2270,23 @@
       testpositionStatus.textContent = "";
       testpositionBestaetigung.hidden = true;
       anzeigen("prognose-markt-hinweis", "Sobald ein Angebot oder Bedarf vorliegt, kannst du die Position im lokalen Testmarkt bestätigen.");
+    }
+
+    function zeigeIstVergleich(vergleich, praefix, referenz) {
+      const vollstaendig = vergleich?.status === "vollstaendig";
+      const meldungen = {
+        vollstaendig: "Ist-Wert aus der gespeicherten Tagesbilanz für denselben Liefertag.",
+        nicht_importiert: "Für diesen Liefertag ist noch keine Ist-Tagesbilanz gespeichert.",
+        unvollstaendig: "Die gespeicherten Messreihen für diesen Liefertag sind unvollständig.",
+        abruf_fehler: "Die gespeicherte Ist-Tagesbilanz ist gerade nicht abrufbar."
+      };
+      anzeigen(`${praefix}-vergleich-status`, meldungen[vergleich?.status] ?? meldungen.abruf_fehler);
+      anzeigen(`${praefix}-ist`, vollstaendig ? kwh(vergleich.ist_kwh) : "–");
+      anzeigen(`${praefix}-ist-position`, vollstaendig ? nettoPositionText[vergleich.ist_position] : "");
+      anzeigen(`${praefix}-abweichung`, vollstaendig ? kwh(vergleich.absolute_abweichung_kwh) : "–");
+      anzeigen(`${praefix}-differenz`, vollstaendig
+        ? `Ist − ${referenz}: ${vergleich.differenz_kwh > 0 ? "+" : ""}${kwh(vergleich.differenz_kwh)}`
+        : "");
     }
 
     async function ladePrognose(method) {
@@ -2199,7 +2312,7 @@
         const daten = await antwort.json();
         if (anfrage.signal.aborted) return;
         if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
-        const { auftrag, position, lokaler_testmarkt } = daten;
+        const { auftrag, position, lokaler_testmarkt, ist_vergleich } = daten;
         if (auftrag.status === "PENDING") {
           aktivierePrognoseschritt("ergebnis");
           prognoseStatus.textContent = "Der Auftrag ist angenommen. Sobald das Ergebnis fertig ist, kannst du es über „Ergebnis abrufen“ laden.";
@@ -2212,6 +2325,7 @@
         }
         const typ = position?.type === "OFFER" ? "Angebot" : "Bedarf";
         anzeigen("prognose-netto", kwh(Number(auftrag.result.netKwh)));
+        zeigeIstVergleich(ist_vergleich, "prognose", "Prognose");
         anzeigen("prognose-position", position ? `${typ} · ${kwh(position.quantityKwh)}` : "Keine Position");
         anzeigen("prognose-datenstand", liefertag(auftrag.result.dataUntil));
         anzeigen("prognose-modell", lokaler_testmarkt ? "Lokale Testprognose" : auftrag.result.modelVersion);
@@ -2277,11 +2391,15 @@
           testpositionStatus.textContent = "Für diese Prognose ergibt sich keine Handelsposition.";
           return;
         }
-        anzeigen("testposition-marktstatus", position.status === "OPEN" ? "Positionsstatus · Offen" : position.status);
+        const abgerechnet = position.status === "PROCESSED";
+        anzeigen("testposition-marktstatus", abgerechnet ? "Positionsstatus · Abgerechnet" : "Positionsstatus · Offen");
         anzeigen("testposition-datum", liefertag(position.deliveryDate));
         anzeigen("testposition-typ", position.type === "OFFER" ? "Angebot" : "Bedarf");
         anzeigen("testposition-menge", kwh(position.quantityKwh));
         anzeigen("testposition-id", position.id);
+        testmarktAbschliessen.hidden = abgerechnet;
+        testmarktAbrechnung.hidden = !abgerechnet;
+        testpositionSenden.hidden = abgerechnet;
         testpositionStatus.textContent = "";
         testpositionBestaetigung.hidden = false;
         if (!document.getElementById("ansicht-prognose").hidden) {
@@ -2298,11 +2416,56 @@
       }
     });
 
+    testmarktAbschliessen.addEventListener("click", async () => {
+      const datum = prognoseDatum;
+      if (!datum || datum !== prognoseDatumEingabe.value) return;
+      testmarktAbschliessen.disabled = true;
+      testpositionStatus.className = "statuszeile";
+      testpositionStatus.textContent = "Der lokale Testmarkt wird abgeschlossen …";
+      try {
+        const antwort = await fetch(`/dashboard/api/testmarkt/abschluss?datum=${encodeURIComponent(datum)}`, {
+          method: "POST", headers: { "X-EG-AA-Action": "1" }
+        });
+        if (datum !== prognoseDatum) return;
+        if (!antwort.ok) {
+          const fehler = await antwort.json();
+          throw new Error(fehler.detail ?? `HTTP ${antwort.status}`);
+        }
+        anzeigen("testposition-marktstatus", "Positionsstatus · Abgerechnet");
+        testpositionStatus.textContent = "Der Testmarkt hat den Handelsabschluss erstellt.";
+        testpositionSenden.hidden = true;
+        testmarktAbschliessen.hidden = true;
+        testmarktAbrechnung.hidden = false;
+      } catch (fehler) {
+        if (datum === prognoseDatum) {
+          testpositionStatus.className = "statuszeile fehler";
+          testpositionStatus.textContent = fehler.message;
+        }
+      } finally {
+        testmarktAbschliessen.disabled = false;
+      }
+    });
+
+    testmarktAbrechnung.addEventListener("click", () => {
+      if (!prognoseDatum || abrechnungButton.disabled) return;
+      document.getElementById("tab-abrechnung").click();
+      setzeDatum(datumEingabe, prognoseDatum);
+      marktTest.value = "abschluss";
+      abrechnungButton.click();
+    });
+
     const abrechnungButton = document.getElementById("abrechnung-laden");
     const abrechnungStatus = document.getElementById("abrechnung-status");
     const abrechnungTabelle = document.getElementById("abrechnung-tabelle");
     const abrechnungZeilen = document.getElementById("abrechnung-zeilen");
     const abrechnungTarife = document.getElementById("abrechnung-tarife");
+    const abrechnungBefunde = document.getElementById("abrechnung-befunde");
+    const abrechnungBefundZeilen = document.getElementById("abrechnung-befund-zeilen");
+    const marktTest = document.getElementById("markt-test");
+    const marktVorschau = document.getElementById("markt-vorschau");
+    const marktTabelle = document.getElementById("markt-vorschau-tabelle");
+    const marktZeilen = document.getElementById("markt-vorschau-zeilen");
+    const marktBeispiel = document.getElementById("markt-beispiel-laden");
     const verlauf = document.getElementById("kundenverlauf");
     const verlaufStatus = document.getElementById("kundenverlauf-status");
     const verlaufTabelle = document.getElementById("kundenverlauf-tabellenbereich");
@@ -2390,9 +2553,127 @@
       return wert;
     }
 
+    function zeigeAbrechnungsbefunde(befunde) {
+      abrechnungBefundZeilen.replaceChildren();
+      for (const befund of befunde) {
+        const zeile = abrechnungBefundZeilen.insertRow();
+        const zaehlpunkt = document.createElement("th");
+        zaehlpunkt.scope = "row";
+        zaehlpunkt.textContent = befund.zaehlpunkt;
+        zeile.append(zaehlpunkt);
+        zeile.insertCell().textContent = befund.seite === "verbrauch" ? "Verbrauch" : "Erzeugung";
+        zeile.insertCell().textContent = befund.kundennummer ?? "–";
+        const meldungen = {
+          keine_teilnahme: "Keine Teilnahme an diesem Liefertag",
+          keine_kundenzuordnung: "Kundenzuordnung fehlt",
+          messluecke: [befund.fehlend === 1 ? "1 Viertelstunde fehlt"
+            : befund.fehlend ? `${befund.fehlend} Viertelstunden fehlen` : "",
+            befund.ausgeschlossen ? `${befund.ausgeschlossen} wegen Qualität ausgeschlossen` : ""]
+           .filter(Boolean).join(" · ")
+        };
+        zeile.insertCell().textContent = meldungen[befund.status];
+      }
+      abrechnungBefunde.hidden = !befunde.length;
+    }
+
+    function zeigeMarktvorschau(markt) {
+      const imc = markt.modus === "imc" || markt.modus === "imc_test";
+      const quelle = markt.modus === "imc_test" ? "Lokaler IMC-Testmarkt" : "IMC";
+      const positionshinweis = document.getElementById("markt-vorschau-position");
+      const positionsvergleich = document.getElementById("markt-positionsvergleich");
+      anzeigen("markt-vorschau-titel", imc ? "Marktanteile je Kunde · IMC" : "Marktanteile je Kunde · Simulation");
+      positionshinweis.hidden = !markt.positions_id;
+      if (markt.positions_id) {
+        positionshinweis.textContent = `Eigene Position ${markt.positions_id} · ${kwh(markt.positionsmenge_kwh)} eingereicht`;
+      }
+      positionsvergleich.hidden = !markt.positionsvergleich;
+      if (markt.positionsvergleich) {
+        anzeigen("markt-positionsnetto", kwh(markt.positionsnetto_kwh));
+        zeigeIstVergleich(markt.positionsvergleich, "markt", "Position");
+      }
+      if (!markt.seite) {
+        const meldungen = {
+          kein_markt: "Für diesen Liefertag ist kein Markt vorhanden.",
+          markt_offen: "Der Markt ist noch nicht abgerechnet.",
+          markt_fehler: "Die Abrechnung des Marktes ist fehlgeschlagen.",
+          keine_position: "Für EG-AA liegt keine abgerechnete Position vor."
+        };
+        anzeigen("markt-vorschau-status", `${deutschDatum(markt.datum)} · ${quelle} · ${meldungen[markt.status]}`);
+        marktZeilen.replaceChildren();
+        marktTabelle.hidden = true;
+        marktBeispiel.hidden = true;
+        marktVorschau.hidden = false;
+        return;
+      }
+      const kauf = markt.seite === "kauf";
+      const geschaeft = kauf ? "Einkauf" : "Verkauf";
+      const vorlaeufig = (markt.vorlaeufige_anteile?.length ?? 0) > 0;
+      const anteile = vorlaeufig ? markt.vorlaeufige_anteile : markt.anteile;
+      const meldungen = {
+        zugeordnet: kauf ? "Verteilt nach ungedecktem Verbrauch (G.01 − G.03)." : "Verteilt nach Überschuss (P.01T).",
+        messbasis_unvollstaendig: vorlaeufig
+          ? "Vorläufige Aufteilung des Testbetrags auf Kunden mit vollständiger Messbasis."
+          : "Offen. Messwerte oder Kundenzuordnungen sind unvollständig.",
+        keine_messbasis: "Offen. Für diese Handelsrichtung ist keine positive Messbasis vorhanden.",
+        keine_geschaefte: "Für diesen Liefertag liegen keine Handelsabschlüsse vor."
+      };
+      const basis = imc ? quelle : markt.messbasis ?? "OctoMesh-Messwerte";
+      const beschreibung = imc ? geschaeft : `Simulierter ${geschaeft}`;
+      anzeigen("markt-vorschau-status", `${deutschDatum(markt.datum)} · ${basis} · ${beschreibung} von ${kwh(markt.menge_kwh)} · ${geldformat.format(markt.betrag_eur)}. ${meldungen[markt.status]}`);
+      marktZeilen.replaceChildren();
+      marktTabelle.hidden = !anteile.length;
+      marktBeispiel.hidden = imc || !["messbasis_unvollstaendig", "keine_messbasis"].includes(markt.status);
+      if (!marktTabelle.hidden) {
+        anzeigen("markt-vorschau-basis", kauf ? "Ungedeckter Verbrauch" : "Überschuss");
+        const betrag = kauf ? "Marktkosten" : "Markterlös";
+        anzeigen("markt-vorschau-betrag", vorlaeufig ? `${betrag} (vorläufig)` : betrag);
+        for (const anteil of anteile) {
+          const zeile = marktZeilen.insertRow();
+          const nummer = document.createElement("th");
+          nummer.scope = "row";
+          nummer.textContent = anteil.kundennummer;
+          zeile.append(nummer);
+          zeile.insertCell().textContent = kwh(anteil.basis_kwh);
+          zeile.insertCell().textContent = geldformat.format(anteil.betrag_eur);
+        }
+        anzeigen("markt-vorschau-gesamt-kwh", kwh(anteile.reduce((summe, anteil) => summe + anteil.basis_kwh, 0)));
+        anzeigen("markt-vorschau-gesamt-eur", geldformat.format(markt.betrag_eur));
+      }
+      marktVorschau.hidden = false;
+    }
+
+    marktBeispiel.addEventListener("click", async () => {
+      const datum = datumEingabe.value;
+      const seite = marktTest.value;
+      const parameter = new URLSearchParams({ datum, markt_test: seite, markt_basis: "beispiel" });
+      marktBeispiel.disabled = true;
+      try {
+        const antwort = await fetch(`/dashboard/api/grundabrechnung?${parameter}`, { cache: "no-store" });
+        if (!antwort.ok) throw new Error();
+        const { marktabrechnung } = await antwort.json();
+        if (!marktVorschau.hidden && datum === datumEingabe.value && seite === marktTest.value) {
+          zeigeMarktvorschau(marktabrechnung);
+        }
+      } catch {
+        anzeigen("markt-vorschau-status", "Die Beispielwerte konnten nicht geladen werden.");
+      } finally {
+        marktBeispiel.disabled = false;
+      }
+    });
+
+    for (const eingabe of [marktTest, datumEingabe]) {
+      eingabe.addEventListener("change", () => {
+        marktVorschau.hidden = true;
+        abrechnungBefunde.hidden = true;
+      });
+    }
+
     abrechnungButton.addEventListener("click", async () => {
       if (!deutscheDatumsfelder.get(datumEingabe).reportValidity()) return;
       const datum = datumEingabe.value;
+      const testseite = marktTest.value;
+      marktVorschau.hidden = true;
+      abrechnungBefunde.hidden = true;
       abrechnungTarife.hidden = true;
       verlaufAnfrage?.abort();
       verlauf.hidden = true;
@@ -2403,18 +2684,24 @@
       }
 
       abrechnungButton.disabled = true;
+      marktTest.disabled = true;
       abrechnungTabelle.hidden = true;
       abrechnungZeilen.replaceChildren();
       abrechnungStatus.className = "statuszeile";
       abrechnungStatus.textContent = `Grundabrechnung für ${deutschDatum(datum)} wird geladen …`;
 
       try {
-        const antwort = await fetch(
-          `/dashboard/api/grundabrechnung?datum=${encodeURIComponent(datum)}`,
-          { cache: "no-store" }
-        );
-        if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const { kunden, euro_vorschau, zuordnungshinweis } = await antwort.json();
+        const parameter = new URLSearchParams({ datum });
+        if (testseite === "abschluss") parameter.set("markt_abschluss", "true");
+        else if (testseite) parameter.set("markt_test", testseite);
+        const antwort = await fetch(`/dashboard/api/grundabrechnung?${parameter}`, { cache: "no-store" });
+        const daten = await antwort.json();
+        if (!antwort.ok) throw new Error(typeof daten.detail === "string" ? daten.detail : `HTTP ${antwort.status}`);
+        const { kunden, euro_vorschau, zuordnungshinweis, marktabrechnung, zaehlpunktbefunde } = daten;
+        if (datumEingabe.value === datum) {
+          zeigeAbrechnungsbefunde(zaehlpunktbefunde ?? []);
+          if (marktabrechnung) zeigeMarktvorschau(marktabrechnung);
+        }
         const ohneKunde = zuordnungshinweis?.zaehlpunkte_ohne_kunde ?? 0;
         const hinweis = ohneKunde
           ? ` Ohne Kundenzuordnung: ${ohneKunde} Zählpunkte, davon ${zuordnungshinweis.davon_mit_abrechnungsregister} mit Abrechnungsregister. Diese Zählpunkte sind nicht in den Kundensummen enthalten.`
@@ -2467,6 +2754,7 @@
         abrechnungStatus.textContent = `Grundabrechnung für ${deutschDatum(datum)} konnte nicht geladen werden (${fehler.message}).`;
       } finally {
         abrechnungButton.disabled = false;
+        marktTest.disabled = false;
       }
     });
     const demoRollen = document.getElementById("demo-rollen");
@@ -2570,6 +2858,7 @@
             ladeMitgliedsqualitaet();
             return;
           }
+          document.getElementById("markt-test-auswahl").hidden = false;
         }
       } catch {
         // Die normale Ansicht kann ihre Daten auch unabhängig vom Demo-Endpunkt laden.

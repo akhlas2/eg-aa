@@ -18,7 +18,8 @@ def test_anlage_ohne_kundenzuordnung_blockiert_abrechnung_nicht(monkeypatch):
         return {"items": list(items), "totalCount": len(items), "pageInfo": {"hasNextPage": False}}
 
     def punkt(kennung, anlage):
-        return {"rtId": kennung, "parent": liste({"rtId": anlage})}
+        return {"rtId": kennung, "name": kennung, "state": "ACTIVE", "periods": liste(),
+                "parent": liste({"rtId": anlage})}
 
     def anker(kennung, zaehlpunkt):
         return {"rtId": kennung, "obisCode": grundabrechnung.VERBRAUCH, "parent": liste({"rtId": zaehlpunkt})}
@@ -47,6 +48,17 @@ def test_anlage_ohne_kundenzuordnung_blockiert_abrechnung_nicht(monkeypatch):
     }
     messwerte.assert_called_once()
     assert messwerte.call_args.args[2] == "messreihe"
+
+
+def test_teilnahme_beruecksichtigt_historie_und_intervallstart():
+    von = dt.datetime(2026, 10, 25, 10, tzinfo=dt.timezone.utc)
+    schritt = dt.timedelta(minutes=15)
+    zeiten = {von + schritt * i for i in range(-1, 4)}
+    zeitraum = {"timeRange": {"from": von.isoformat(), "to": (von + 2 * schritt).isoformat()}}
+    punkt = {"state": "INACTIVE", "periods": {
+        "items": [zeitraum], "totalCount": 1, "pageInfo": {"hasNextPage": False},
+    }}
+    assert grundabrechnung.teilnahmeintervalle(punkt, zeiten, schritt) == {von + schritt, von + 2 * schritt}
 
 
 def test_erzeugungsregister_werden_je_intervall_gepaart():

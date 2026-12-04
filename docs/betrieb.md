@@ -9,6 +9,9 @@
 - [Historie importieren](#historie-importieren)
 - [Labor 4b · Eigene Messwerte melden](#labor-4b--eigene-messwerte-melden)
 - [Tests und Fehlerdiagnose](#tests-und-fehlerdiagnose)
+- [M4-Randfälle lokal prüfen](#m4-randfälle-lokal-prüfen)
+- [PostgreSQL-Wiederherstellung prüfen](#postgresql-wiederherstellung-prüfen)
+- [PostgreSQL-Ausfall prüfen](#postgresql-ausfall-prüfen)
 - [Container und Kubernetes](#container-und-kubernetes)
 - [Git und Zusammenarbeit](#git-und-zusammenarbeit)
 
@@ -119,6 +122,65 @@ Der zweite Befehl setzt die laufende App aus [Lokal starten](#lokal-starten) vor
 | Nettoverlauf oder Importstatus fehlt | `docker compose -p eg-aa ps` aufrufen. Der Importer schreibt Status und Tagessummen nach PostgreSQL. |
 | Aktueller Liefertag hat Lücken | Datenstand und Zeitpunkt der OctoMesh-Verteilung prüfen. Für einen reproduzierbaren Test den **24.10.2026** wählen. |
 | `/eg/tagessummen` liefert keine Werte | Bei 401 den eingehenden `API_KEY` prüfen. Bei 502 den OctoMesh-Zugang über `/readyz` und die Archivkonfiguration prüfen. |
+
+## M4-Randfälle lokal prüfen
+
+Docker Desktop öffnen. Falls das lokale EG-AA-PostgreSQL noch steht, in WSL starten. Der gezielte Prüflauf verwendet simulierte Messwerte. Für den Nachmeldetest legt PostgreSQL ein isoliertes Schema innerhalb einer Transaktion an, die am Testende zurückgerollt wird.
+
+```bash
+cd ~/projekte/eg-aa
+docker compose -p eg-aa up -d --wait postgres
+EG_M4_POSTGRES_TEST=1 .venv/bin/python -m pytest -v backend/test_m4_randfaelle.py
+```
+
+| Testfall | Erwartetes Ergebnis |
+|---|---|
+| Tag ohne Erzeugung | Bei 96 kWh Verbrauch und 0 kWh Erzeugung entstehen 96 kWh Bedarf. Der Deckungsgrad ist 0 %. Die Überschussquote bleibt offen, weil die eingebrachte Erzeugung null ist. Ein fehlendes Register führt stattdessen zum Status „unvollständig“. |
+| Nachgemeldeter Messwert | Die Bilanz ist zunächst unvollständig. Nach der Meldung ergibt sie −72,000 kWh. Nach einer Korrektur zeigt die Bilanz −72,500 kWh und das Detailprofil zeigt die neueste Revision. Eine identische Wiederholung erzeugt keine weitere Zeile. |
+| L3 in der Abrechnung | L1 und L2 werden berücksichtigt. Zwei L3-Intervalle bleiben aus Energiemengen und Euro-Vorschau ausgeschlossen und werden separat gezählt. |
+
+Der Lauf endet mit **3 passed**. Für die gesamte Suite mit dem PostgreSQL-Test denselben Aufruf mit `backend` statt der einzelnen Testdatei ausführen. Die Standardsuite überspringt den Nachmeldetest ohne `EG_M4_POSTGRES_TEST=1`. [Aufgaben des EG-Teams für M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md#aufgaben-nach-meilenstein)
+
+## PostgreSQL-Wiederherstellung prüfen
+
+Docker Desktop öffnen und in Ubuntu (WSL) ausführen.
+
+```bash
+cd ~/projekte/eg-aa
+docker compose -p eg-aa up -d --wait postgres
+PYTHONPATH=backend .venv/bin/python scripts/test-postgres-restore.py
+```
+
+Der Prüflauf erstellt mit `pg_dump` eine Sicherung des lokalen PostgreSQL auf `127.0.0.1:55432`. Der Datenvergleich verwendet denselben Datenbank-Snapshot wie die Sicherung. `pg_restore` spielt das Archiv in einen frischen PostgreSQL-Container ohne Netzwerkanschluss ein. Danach vergleicht der Prüflauf Zeilenanzahl und SHA-256-Prüfsumme der nach Primärschlüssel sortierten Daten. Testcontainer und temporäres Archiv werden am Ende entfernt.
+
+| Nachweis am 04.12.2026 | Ergebnis |
+|---|---:|
+| Archivgröße | 339.946 Byte |
+| Tagessummen | 26.316 Zeilen mit identischer Prüfsumme |
+| Viertelstunden | 20.736 Zeilen mit identischer Prüfsumme |
+| Importstatus | 1 Zeile mit identischer Prüfsumme |
+| Importprotokoll | 10 Zeilen mit identischer Prüfsumme |
+
+Die Zeilenzahlen wachsen mit weiteren Importen. Der reproduzierbare Nachweis ist „SHA-256 stimmt überein“ für jede der geprüften Tabellen. Für den FH-Nachweis den Ablauf nach der Bereitstellung mit dem dortigen Speicher und den vereinbarten Betriebsverfahren wiederholen. [Kursmeilenstein M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
+
+## PostgreSQL-Ausfall prüfen
+
+Docker Desktop öffnen und in Ubuntu (WSL) ausführen. Der Lauf verwendet das lokale Image `postgres:16`. Er startet ein eigenes FastAPI-Testbackend und einen PostgreSQL-Testcontainer mit synthetischen Messwerten für den 23.10.2026. Testbackend, Container und Testvolume werden am Ende entfernt.
+
+```bash
+cd ~/projekte/eg-aa
+PYTHONPATH=backend .venv/bin/python scripts/test-postgres-ausfall.py
+```
+
+| Phase | Prozessstatus und Dashboard-Seite | Importstatus, Nettoverlauf, Monatsprofil und Tagesprofil |
+|---|---|---|
+| Vor dem Ausfall | HTTP 200 | HTTP 200 mit Testmesswerten |
+| Während des Ausfalls | HTTP 200 | HTTP 503 mit verständlicher Fehlermeldung |
+| Nach dem Neustart | HTTP 200 | HTTP 200 mit denselben Daten wie vor dem Ausfall |
+
+Für den sichtbaren Nachweis `--ansehen` an den Befehl anhängen. Die ausgegebene Testadresse in einem privaten Browserfenster öffnen und unter **Übersicht** auf den Datenbankstatus achten. Nach dem ersten Enter **Übersicht aktualisieren** anklicken. Die Anzeige meldet „Datenbankstatus gerade nicht verfügbar“. Nach dem zweiten Enter erneut aktualisieren. Der importierte Liefertag und der Nettoverlauf erscheinen wieder. Das dritte Enter beendet den Prüflauf. Die Anzeige zum direkt aus OctoMesh geladenen Liefertag bleibt im getrennten Test ohne Live-Daten.
+
+Der Lauf weist den lokalen PostgreSQL-Ausfall nach. Der Betriebsnachweis im FH-Cluster folgt nach der Bereitstellung. [Kursmeilenstein M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
 
 ## Container und Kubernetes
 

@@ -7,10 +7,15 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import httpx
 from fastapi import HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 from typing import Literal
 from urllib.parse import urlsplit
 
+from marktabrechnung import IMCTagesabschluss, IMCTagesposition, Tagesgeschaeft, pruefe_tagesgeschaefte
+
+LOKALE_IMC_EG = UUID(int=1)
+IMC_POSITIONEN = TypeAdapter(list[IMCTagesposition])
+IMC_GESCHAEFTE = TypeAdapter(list[Tagesgeschaeft])
 
 class ForecastQualitaet(BaseModel):
     backtestMaeNetKwh: float | None
@@ -118,6 +123,14 @@ def sende_testposition(auftrag: ForecastAuftrag) -> dict | None:
         antwort = client.get(f"markets/{auftrag.deliveryDay}")
         pruefe_antwort(antwort, {200}, "IMC")
         markt = antwort.json()
+        if markt["status"] == "SETTLED":
+            bestaetigte_position = lade_imc_tagesabschluss(auftrag.deliveryDay).position
+            if (
+                bestaetigte_position is not None
+                and bestaetigte_position.type == position["type"]
+                and bestaetigte_position.quantityKwh == Decimal(str(position["quantityKwh"]))
+            ):
+                return {"id": str(bestaetigte_position.id), "status": bestaetigte_position.status, **position}
         schluss = dt.datetime.fromisoformat(markt["closesAt"])
         if (
             markt["deliveryDate"] != auftrag.deliveryDay.isoformat()
@@ -134,3 +147,63 @@ def sende_testposition(auftrag: ForecastAuftrag) -> dict | None:
         if bestaetigung["status"] != "OPEN":
             raise HTTPException(502, "IMC bestätigt keine offene Position")
         return {"id": bestaetigung["id"], "status": bestaetigung["status"], **position}
+
+
+def lade_imc_tagesabschluss(datum: dt.date) -> IMCTagesabschluss:
+    lokal = os.getenv("EG_PARTNER_TEST") == "1"
+    try:
+        gemeinschaft = LOKALE_IMC_EG if lokal else UUID(os.getenv("EG_IMC_COMMUNITY_ID", ""))
+    except ValueError as fehler:
+        raise HTTPException(503, "Die eigene IMC-Gemeinschafts-ID fehlt oder ist ungültig") from fehler
+
+    with partner_client("IMC") as client:
+        marktpfad = f"markets/{datum}"
+        antwort = client.get(marktpfad)
+        if antwort.status_code == 404:
+            return IMCTagesabschluss(status="kein_markt", lokal=lokal)
+        pruefe_antwort(antwort, {200}, "IMC")
+        markt = antwort.json()
+        if markt["deliveryDate"] != datum.isoformat() or markt["resolution"] != "DAY":
+            raise ValueError("IMC meldet einen abweichenden Tagesmarkt")
+        if markt["status"] in ("OPEN", "CLOSED"):
+            return IMCTagesabschluss(status="markt_offen", lokal=lokal)
+        if markt["status"] == "FAILED":
+            return IMCTagesabschluss(status="markt_fehler", lokal=lokal)
+        if markt["status"] != "SETTLED":
+            raise ValueError("Unbekannter IMC-Marktstatus")
+
+        params = {"energyCommunityId": str(gemeinschaft), "deliveryDate": datum.isoformat()}
+        antwort = client.get("positions", params=params)
+        pruefe_antwort(antwort, {200}, "IMC")
+        positionen = IMC_POSITIONEN.validate_json(antwort.content)
+        bestaetigte_positionen = []
+        for position in positionen:
+            if position.deliveryDate != datum or position.energyCommunityId != gemeinschaft:
+                raise ValueError("IMC liefert eine Position eines anderen Tages oder einer anderen EG")
+            if position.status == "PROCESSED":
+                bestaetigte_positionen.append(position)
+            elif position.status not in ("CANCELLED", "REJECTED"):
+                raise ValueError("IMC-Positionsstatus passt nicht zum abgeschlossenen Markt")
+        if not bestaetigte_positionen:
+            return IMCTagesabschluss(status="keine_position", lokal=lokal)
+        (position,) = bestaetigte_positionen
+
+        antwort = client.get(f"{marktpfad}/trades", params={
+            "energyCommunityId": str(gemeinschaft), "positionId": str(position.id),
+        })
+        pruefe_antwort(antwort, {200}, "IMC")
+        geschaefte = IMC_GESCHAEFTE.validate_json(antwort.content)
+        pruefe_tagesgeschaefte(datum, position.seite, gemeinschaft, position.id, geschaefte)
+        if sum(geschaeft.quantityKwh for geschaeft in geschaefte) > position.quantityKwh:
+            raise ValueError("IMC handelt mehr als die Positionsmenge")
+        return IMCTagesabschluss(status="abgeschlossen", lokal=lokal, position=position, geschaefte=geschaefte)
+
+
+def schliesse_lokalen_testmarkt(datum: dt.date) -> None:
+    if os.getenv("EG_PARTNER_TEST") != "1":
+        raise HTTPException(403, "Abschluss ist nur für den lokalen Testmarkt verfügbar")
+    with partner_client("IMC") as client:
+        antwort = client.post(f"test/markets/{datum}/settle")
+        if antwort.status_code == 409:
+            raise HTTPException(409, "Für diesen Liefertag fehlt eine Position im lokalen Testmarkt")
+        pruefe_antwort(antwort, {204}, "IMC")
