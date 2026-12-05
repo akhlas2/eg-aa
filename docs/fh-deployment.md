@@ -40,9 +40,7 @@ Diese Befehle rendern YAML, bauen ein lokales Docker-Image und führen die Backe
 
 1. **GHCR geprüft.** Backend und Importer verwenden das private Image `ghcr.io/akhlas2/eg-aa:fh-a5d65fd`, fixiert auf dessen Digest. Ein temporärer Pod in `grp-eg-aa` hat dieses Image mit dem vorhandenen Registry-Secret `eg-aa-ghcr` heruntergeladen und den Testbefehl ausgeführt. Der Test-Pod wurde anschließend entfernt.
 2. **PostgreSQL-Netzwerkregel.** INFRA um die NetworkPolicy `eg-aa-postgres` aus `deploy/fh/networkpolicy.yaml` bitten. Das Teamkonto darf NetworkPolicies nur lesen. Die Regel vor dem Start der Datenbank durch INFRA einrichten lassen und beim ersten Start ihre Wirksamkeit prüfen.
-3. **Zugangsdaten.** Drei eigene Secrets im Zielnamespace bereitstellen. Die Werte kommen aus geschützter Konfiguration und gehören weder in die Manifeste noch in die Registry. Der vorbereitete Build-Kontext enthält keine `.env`.
-
-   Das FH-Datenbankpasswort und der technische API-Schlüssel sind in den lokalen, Git-ignorierten Dateien `.env.fh.postgres` und `.env.fh.api` vorbereitet. Im FH-Namespace wurden die App-Secrets noch nicht angelegt. Für `eg-aa-octomesh` den gültigen, gegebenenfalls ausgetauschten Dienstzugang verwenden.
+3. **Zugangsdaten geprüft.** Die drei App-Secrets sind in `grp-eg-aa` angelegt. Der OctoMesh-Teamclient hat erfolgreich ein Token erhalten. Die Werte kommen aus geschützter Konfiguration und gehören weder in die Manifeste noch in die Registry. Der vorbereitete Build-Kontext enthält keine `.env`.
 
    | Secret im FH-Cluster | Schlüssel |
    | --- | --- |
