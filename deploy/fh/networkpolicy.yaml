@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: eg-aa-postgres
+  namespace: grp-eg-aa
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: eg-aa-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: eg-aa
+              eg-aa-db-client: "true"
+      ports:
+        - protocol: TCP
+          port: 5432

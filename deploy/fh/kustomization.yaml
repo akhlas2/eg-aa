@@ -14,5 +14,6 @@ configMapGenerator:
       - EG_POSTGRES_PORT=5432
 images:
   - name: eg-aa-backend
-    newName: registry.invalid/eg-aa/backend
-    newTag: fh-vorbereitung
+    newName: ghcr.io/akhlas2/eg-aa
+    newTag: fh-a5d65fd
+    digest: sha256:3bf5420db801099ef1dd46b06febaf57792315af98d8e3074f82c271c43616ac

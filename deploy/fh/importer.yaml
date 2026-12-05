@@ -17,6 +17,8 @@ spec:
         eg-aa-db-client: "true"
     spec:
       automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: eg-aa-ghcr
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001

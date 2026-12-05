@@ -74,6 +74,8 @@ Der Befehl speichert in PostgreSQL die kWh, das Qualitätskennzeichen und die UT
 
 ## Labor 4b · Eigene Messwerte melden
 
+Im OctoMesh-Portal von `eg-aa` sind für den Speicher ein Verbrauchs- und ein Erzeugungszählpunkt angelegt. Die Testwerte entstehen im Kommandozeilenprogramm `backend/melde_zaehler.py`. Im EG-AA-Dashboard gibt es bislang keine Eingabe für die Meldung. Das Dashboard dient dem anschließenden Abgleich der D+1-Verteilung.
+
 Für den lokalen Test erzeugt `plan` die Viertelstundenwerte eines Speichers. Er lädt um 12:00 Uhr Wiener Zeit mit 1 kWh und entlädt um 18:00 Uhr mit 0,8 kWh. Die anderen Intervalle enthalten explizit 0 kWh. An Zeitumstellungstagen umfasst der Plan 92 oder 100 Intervalle je Zählpunkt. Der folgende Aufruf verwendet Beispielnummern und zeigt eine Vorschau im Terminal.
 
 ```bash
@@ -98,7 +100,7 @@ Den Zugang nach der Freischaltung zuerst lesend prüfen. Dieser Aufruf verwendet
 .venv/bin/python backend/melde_zaehler.py zugang
 ```
 
-1. Mit den freigegebenen Nummern und dem vorgesehenen Liefertag `anmelden` anstelle von `plan` verwenden. Der Aufruf meldet beide Zählpunkte mit der jeweiligen Richtung und dem vorgesehenen Teilnahmestart an.
+1. Mit der Betreuung klären, ob die im Portal angelegten Zählpunkte am Melde-Adapter bereits registriert sind. Wenn sie noch registriert werden müssen, `anmelden` anstelle von `plan` verwenden. Der Aufruf registriert die Zählpunkte mit ihrer Richtung und dem Teilnahmestart. Bei gleicher Nummer und Richtung ist die Registrierung laut Kursvertrag wiederholbar.
 2. Für denselben Liefertag `melden` verwenden. Für den vollständigen Tagesplan liegt das Zeitfenster nach Ende des Liefertags und vor dem Meldeschluss um **06:00 Uhr Wiener Zeit am Folgetag**. Der Melde-Adapter bestätigt den fachlichen Status in der Antwort.
 3. Optional lässt sich mit `bilanz` und beiden Nummern die vorläufige Adapterbilanz der letzten vier Intervalle abrufen. Dafür entfällt der Liefertag im Aufruf. Den endgültigen Nachweis nach der abendlichen Verteilung **D+1** im Portal unter **Energiemengen** erbringen. Die gemeldeten Zählpunkte, den Liefertag und die verteilten Mengen festhalten und mit Tagesbilanz und Deckungsgrad im EG-AA-Dashboard abgleichen.
 

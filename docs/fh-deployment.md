@@ -13,10 +13,11 @@ Der eigene FH-Betrieb steht aus. Die lokalen Ergebnisse für Abrechnung, Partner
 | [kustomization.yaml](../deploy/fh/kustomization.yaml) | Setzt den Zielnamespace, erzeugt die nicht geheime Konfiguration und legt das Image für Backend und Importer zentral fest |
 | [backend.yaml](../deploy/fh/backend.yaml) | FastAPI und Dashboard auf Container-Port 8080, interner Service auf Port 80, Start-, Liveness- und Readiness-Prüfungen |
 | [importer.yaml](../deploy/fh/importer.yaml) | Ein Importer mit dem bestehenden automatischen Nachimport. Bei Updates wird die alte Instanz vor der neuen beendet. |
-| [postgres.yaml](../deploy/fh/postgres.yaml) | PostgreSQL 16 mit persistenter Speichernachfrage von 2 GiB. Zugriff über den internen Service `eg-aa-postgres`. Die NetworkPolicy erlaubt eingehend Port 5432 von Backend und Importer im Teamnamespace, sofern das FH-Netzwerk sie durchsetzt. |
+| [postgres.yaml](../deploy/fh/postgres.yaml) | PostgreSQL 16 mit einem 2-GiB-PVC und dem internen Service `eg-aa-postgres` |
+| [networkpolicy.yaml](../deploy/fh/networkpolicy.yaml) | Separate NetworkPolicy für INFRA. Sie erlaubt eingehend Port 5432 von Backend und Importer im Teamnamespace. |
 | [ingress.yaml](../deploy/fh/ingress.yaml) | Separater Entwurf für den Zugang über den vorgeschlagenen Host `eg-aa-backend.machasing.com` mit der im Labor verwendeten Klasse `nginx` |
 
-`kubectl kustomize deploy/fh` rendert nur die internen Ressourcen. Der Ingress ist separat, damit der Zugang von außen erst nach Abstimmung eingerichtet wird. Die Ressourcengrenzen liegen mit 1,5 CPU, 1,5 GiB RAM und 2 GiB persistentem Speicher für den Einzelbetrieb unter dem geprüften Teamkontingent von 4 CPU, 8 GiB RAM und 20 GiB Speicher. [INFRA-Vorgaben](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/07-team-infrastruktur.md) · [Ingress-Beispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/cluster/ingress.yaml)
+`kubectl kustomize deploy/fh` rendert die internen Ressourcen, die das Team selbst verwalten darf. INFRA legt die separate NetworkPolicy vor dem App-Start an. Der Ingress kommt erst bei der Freigabe des externen Zugangs hinzu. Die Ressourcengrenzen liegen mit 1,5 CPU, 1,5 GiB RAM und 2 GiB persistentem Speicher für den Einzelbetrieb unter dem geprüften Teamkontingent von 4 CPU, 8 GiB RAM und 20 GiB Speicher. [INFRA-Vorgaben](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/07-team-infrastruktur.md) · [Ingress-Beispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/cluster/ingress.yaml)
 
 ## Jetzt in WSL prüfen
 
@@ -37,9 +38,11 @@ Diese Befehle rendern YAML, bauen ein lokales Docker-Image und führen die Backe
 
 ## Vor dem ersten internen Rollout
 
-1. **GHCR.** Der INFRA-Service-Katalog sieht `ghcr.io` vor. Den konkreten Paketpfad und die Schreibrechte für das eigene GitHub-Repository prüfen. Bei einem privaten Paket benötigt der Cluster einen Lesezugang. Das getestete Image unter einem eindeutigen Tag veröffentlichen und `registry.invalid/eg-aa/backend` samt Vorbereitungstag in `deploy/fh/kustomization.yaml` ersetzen. Backend und Importer verwenden dieselbe Image-Version.
-2. **PostgreSQL-Netzwerkregel.** INFRA um die NetworkPolicy `eg-aa-postgres` aus `deploy/fh/postgres.yaml` bitten. Das Teamkonto darf NetworkPolicies nur lesen. Die Regel erlaubt eingehend PostgreSQL-Verbindungen von Backend und Importer. Für spätere Rollouts die Regel in der Zuständigkeit von INFRA belassen und beim ersten Start ihre Wirksamkeit prüfen.
+1. **GHCR geprüft.** Backend und Importer verwenden das private Image `ghcr.io/akhlas2/eg-aa:fh-a5d65fd`, fixiert auf dessen Digest. Ein temporärer Pod in `grp-eg-aa` hat dieses Image mit dem vorhandenen Registry-Secret `eg-aa-ghcr` heruntergeladen und den Testbefehl ausgeführt. Der Test-Pod wurde anschließend entfernt.
+2. **PostgreSQL-Netzwerkregel.** INFRA um die NetworkPolicy `eg-aa-postgres` aus `deploy/fh/networkpolicy.yaml` bitten. Das Teamkonto darf NetworkPolicies nur lesen. Die Regel vor dem Start der Datenbank durch INFRA einrichten lassen und beim ersten Start ihre Wirksamkeit prüfen.
 3. **Zugangsdaten.** Drei eigene Secrets im Zielnamespace bereitstellen. Die Werte kommen aus geschützter Konfiguration und gehören weder in die Manifeste noch in die Registry. Der vorbereitete Build-Kontext enthält keine `.env`.
+
+   Das FH-Datenbankpasswort und der technische API-Schlüssel sind in den lokalen, Git-ignorierten Dateien `.env.fh.postgres` und `.env.fh.api` vorbereitet. Im FH-Namespace wurden die App-Secrets noch nicht angelegt. Für `eg-aa-octomesh` den gültigen, gegebenenfalls ausgetauschten Dienstzugang verwenden.
 
    | Secret im FH-Cluster | Schlüssel |
    | --- | --- |
