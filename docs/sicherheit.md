@@ -1,6 +1,6 @@
 # Sicherheitsmodell und Prüfplan
 
-[Architektur und Fachmodell](architektur.md) · [Schnittstellen](schnittstellen.md) · [M3-Testprotokoll](m3-testprotokoll.md) · [FH-Bereitstellung](fh-deployment.md)
+[Applikationsdesign und Fachmodell](architektur.md) · [Schnittstellen](schnittstellen.md) · [M3-Testprotokoll](m3-testprotokoll.md) · [FH-Bereitstellung](fh-deployment.md)
 
 **Stand 04.12.2026 · Codebasis `17c1853`.** Geltungsbereich sind Browser, FastAPI-Backend, Importer, PostgreSQL und die EG-AA-Seite der Schnittstellen zu OctoMesh, AIT und IMC. Der lokale Partnerdienst liefert Prüfnachweise für die Vertragsintegration. Für den FH-Betrieb zählen die bereitgestellte Konfiguration und die vereinbarten Partnerdienste als eigene Prüfumgebung.
 
@@ -19,6 +19,10 @@ Die Einstufung ist ein Vorschlag für die Abstimmung mit dem Security-Board. Auf
 Die Einstufung gilt auch für abgeleitete Kopien. PostgreSQL-Backups können personenbezogene Einzelmessungen und Tagessummen je Zählpunkt enthalten. Die AIT-Antwort enthält Aggregate auf EG-Ebene. [Datenquellen und Speicherumfang](architektur.md#datenflüsse)
 
 ## Zugriffsgrenzen
+
+### Datenflussdiagramm (DFD) mit Vertrauensgrenzen
+
+Das Diagramm zeigt, welche Daten EG-AA im geplanten FH-Betrieb zwischen Browser, FH-Namespace und externen Diensten austauscht. Diese Übergänge über Vertrauensgrenzen sind die Grundlage für das [STRIDE-Bedrohungsmodell](#stride-bedrohungsmodell-v1).
 
 ```mermaid
 flowchart LR

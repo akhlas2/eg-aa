@@ -1,4 +1,4 @@
-# Architektur und Daten
+# Applikationsdesign der Energiegemeinschaft EG-AA
 
 [Start](../README.md) · [Dashboard](dashboard.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Sicherheitsmodell](sicherheit.md) · [Projektstand](projektstand.md)
 
@@ -28,6 +28,8 @@
 Die WSL-App läuft als eigenständiger Prozess neben der kind-Übung und verwendet direkt OctoMesh. Für `cloud-lab / grp-eg-aa` sind Backend, Importer, PostgreSQL mit eigenem persistentem Speicher und ein separater Ingress-Entwurf vorbereitet. Der geplante Browserpfad führt über Ingress → Service (Port 80) → Backend (Container-Port 8080). Der Importer und das Backend nutzen dort PostgreSQL über den internen Service. Die lokale Datenbank und der FH-Speicher sind getrennt. Der FH-Import beginnt mit einem leeren Datenbestand. FH-Rollout, Partnerlauf und Browser-Anmeldung stehen aus. [Lokaler Betrieb](betrieb.md#lokal-starten) · [FH-Bereitstellung](fh-deployment.md)
 
 ## Datenflüsse
+
+Das folgende Datenflussdiagramm (DFD) zeigt, wie die Daten im lokalen Betrieb zwischen Dashboard, Backend, Importer, Datenbank und angebundenen Diensten fließen. [DFD für den FH-Betrieb mit Vertrauensgrenzen](sicherheit.md#datenflussdiagramm-dfd-mit-vertrauensgrenzen)
 
 Die Pfeile zeigen, **wer eine Anfrage startet**. Die Antwort läuft über dieselbe Verbindung zurück. Die Bereiche markieren die Grenzen zwischen Browser, den lokal betriebenen Komponenten und dem externen OctoMesh-Mandanten. Der Partner-Testdienst läuft lokal in einem eigenen Prozess. Für den FH-Lauf liegen AIT und IMC außerhalb der EG-AA-Anwendung.
 

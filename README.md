@@ -40,8 +40,8 @@ bash scripts/test-lokal.sh
 | Seite | Inhalt |
 |---|---|
 | [Dashboard-Rundgang](docs/dashboard.md) | Alle sieben Menüs, Screenshots und das lokale Prognosebeispiel |
-| [Architektur und Daten](docs/architektur.md) | Vogelperspektive, Datenflüsse, Fachmodell und Ablauf eines Liefertags |
-| [Sicherheitsmodell und Prüfplan](docs/sicherheit.md) | Datenklassifikation, Vertrauensgrenzen, STRIDE und ASVS-Prüfungen |
+| [Applikationsdesign der EG-AA](docs/architektur.md) | Komponenten, lokales Datenflussdiagramm (DFD), Fachmodell und Ablauf eines Liefertags |
+| [Sicherheitsmodell und Prüfplan](docs/sicherheit.md) | Datenklassifikation, [DFD mit Vertrauensgrenzen](docs/sicherheit.md#datenflussdiagramm-dfd-mit-vertrauensgrenzen), [STRIDE-Bedrohungsmodell](docs/sicherheit.md#stride-bedrohungsmodell-v1) und ASVS-Prüfungen |
 | [Betrieb und Tests](docs/betrieb.md) | WSL-Start, Konfiguration, Datenimport, Diagnose und Git-Workflow |
 | [FH-Bereitstellung](docs/fh-deployment.md) | Manifeste, lokale Prüfung, Registry, Speicher und Zugänge |
 | [Schnittstellen und Zugriffe](docs/schnittstellen.md) | EG-AA-API, Rollen, AIT-Datenabruf und IMC-Testmarkt |
