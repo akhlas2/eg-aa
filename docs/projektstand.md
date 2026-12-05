@@ -59,8 +59,8 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 
 Die Manifeste für das **eigene EG-AA-Deployment** in `cloud-lab / grp-eg-aa` sind lokal vorbereitet. Der frühere Lehrdienst ist aus dem Namespace entfernt. Das eigene Backend bezieht Tagessummen direkt aus OctoMesh.
 
-1. Mit INFRA die zugelassene Registry, Namenskonventionen, Ingress, Secret-Provisionierung und Speicheroptionen abgleichen.
-2. Die geprüften Manifeste mit dem freigegebenen Image und der Speicherklasse konfigurieren. Die FH-Historie nach der Bereitstellung aus OctoMesh nachimportieren.
+1. GHCR-Paketpfad sowie Push- und Pull-Zugriff prüfen. INFRA um die PostgreSQL-NetworkPolicy bitten. Die Standard-StorageClass `local-path` ist per FH-Server-Dry-Run bestätigt.
+2. Das geprüfte Image veröffentlichen, die drei FH-Secrets bereitstellen und intern ausrollen. Prüfen, ob der PVC gebunden ist. Die FH-Historie anschließend aus OctoMesh nachimportieren.
 3. Fachbackend mit dem vereinbarten Sicherheitskontext, Health/Readiness und Logs im Zielnamespace prüfen. Die Benutzer- und Dienstzugänge getrennt absichern.
 4. Mit INFRA die OIDC-Client-ID, Redirect-URIs, Issuer/JWKS, Audience, Rollen und die Zählpunktzuordnung verifizieren. Danach den Browser- und Benutzerzugriff im FH-Cluster testen.
 5. Für den gemeinsamen Partnerlauf AIT- und IMC-URLs sowie Dienstberechtigungen abstimmen. Den geschützten Historienabruf, die Prognose und die freigegebene Marktposition als zusammenhängenden Test ausführen.

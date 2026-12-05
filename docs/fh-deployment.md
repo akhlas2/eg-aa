@@ -29,10 +29,16 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/ -q
 
 Diese Befehle rendern YAML, bauen ein lokales Docker-Image und führen die Backend-Tests aus. Der Manifest-Satz und der Ingress wurden zusätzlich per Server-Dry-Run im vorhandenen lokalen kind-Cluster geprüft. Der lokale Containertest umfasste PostgreSQL, `/healthz`, `/readyz` mit OctoMesh und den geschützten Tagessummenabruf. Bei deaktiviertem Entwicklungsmodus blieb die Dashboard-Datenroute ohne Anmeldung gesperrt. Der Importer schrieb den Testtag 23.10.2026 mit 36 vollständigen Tagesaggregaten in eine leere temporäre PostgreSQL-Datenbank.
 
-## Vor der späteren Freigabe
+## FH-Prüfstand vom 05.12.2026
 
-1. **Registry und CI/CD.** Den von INFRA freigegebenen Registry-Pfad und die CI/CD-Vorlage übernehmen. Das getestete Image einem Release-Commit zuordnen und in `deploy/fh/kustomization.yaml` `registry.invalid/eg-aa/backend` sowie den Vorbereitungstag durch das veröffentlichte Image ersetzen. Backend und Importer verwenden dadurch denselben Stand.
-2. **Speicher.** INFRA soll die Standard-StorageClass und `ReadWriteOnce` für PostgreSQL bestätigen. Der Teamaccount kann StorageClasses nicht auflisten. Wenn es keine passende Standardklasse gibt, vorab `storageClassName` unter `volumeClaimTemplates` eintragen. Prüfen, ob die FH-Plattform die PostgreSQL-NetworkPolicy durchsetzt.
+- Der Zugang zu `cloud-lab / grp-eg-aa` über FH-VPN und die persönliche kubeconfig funktioniert.
+- Das lokale Image `eg-aa:fh-a5d65fd` (`linux/amd64`) wurde direkt aus dem Git-Stand `a5d65fd` gebaut. Health, OctoMesh-Zugang, Dashboard, API-Zugriffsschutz und der lesende PostgreSQL-Zugriff waren erfolgreich. Der Importer-Einstiegspunkt wurde geprüft. Alle 160 Backend-Tests einschließlich PostgreSQL-Nachmeldetest und der Server-Dry-Run im lokalen kind-Cluster waren erfolgreich.
+- Ein Server-Dry-Run im FH-Namespace hat dem 2-GiB-PVC mit `ReadWriteOnce` automatisch `local-path` zugewiesen. Die Standardklasse muss im Manifest nicht angegeben werden. Der Dry-Run hat keinen PVC gespeichert. Beim Rollout prüfen, ob der PVC den Status `Bound` erreicht.
+
+## Vor dem ersten internen Rollout
+
+1. **GHCR.** Der INFRA-Service-Katalog sieht `ghcr.io` vor. Den konkreten Paketpfad und die Schreibrechte für das eigene GitHub-Repository prüfen. Bei einem privaten Paket benötigt der Cluster einen Lesezugang. Das getestete Image unter einem eindeutigen Tag veröffentlichen und `registry.invalid/eg-aa/backend` samt Vorbereitungstag in `deploy/fh/kustomization.yaml` ersetzen. Backend und Importer verwenden dieselbe Image-Version.
+2. **PostgreSQL-Netzwerkregel.** INFRA um die NetworkPolicy `eg-aa-postgres` aus `deploy/fh/postgres.yaml` bitten. Das Teamkonto darf NetworkPolicies nur lesen. Die Regel erlaubt eingehend PostgreSQL-Verbindungen von Backend und Importer. Für spätere Rollouts die Regel in der Zuständigkeit von INFRA belassen und beim ersten Start ihre Wirksamkeit prüfen.
 3. **Zugangsdaten.** Drei eigene Secrets im Zielnamespace bereitstellen. Die Werte kommen aus geschützter Konfiguration und gehören weder in die Manifeste noch in die Registry. Der vorbereitete Build-Kontext enthält keine `.env`.
 
    | Secret im FH-Cluster | Schlüssel |
