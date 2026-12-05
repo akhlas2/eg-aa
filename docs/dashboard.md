@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
 
-Die Screenshots zeigen Beispiele aus der lokalen EG-AA-Anwendung mit Messdaten aus der Laborumgebung. Zählpunkt-, Kunden- und Positionskennungen sind in den Bildern anonymisiert. Der Handelsablauf verwendet den lokalen Testmarkt. Die Beschreibung enthält spätere Ergänzungen wie Tagesprofil und Verteilungsabgleich.
+Die Screenshots wurden am 05.12.2026 im lokalen EG-AA-Dashboard aufgenommen. Sie zeigen Messdaten aus der Laborumgebung sowie den lokalen Testmarkt. Kunden-, Zählpunkt- und Positionskennungen sind in den Bildern anonymisiert.
 
 ## Inhaltsverzeichnis
 
@@ -51,6 +51,8 @@ Sind für den gewählten Tag vollständige Tagessummen vorhanden, lädt **Profil
 
 Für den lokalen Vergleich sind der **21.06.2026** (Sommer), der **21.12.2025** (Winter) und der **23.10.2026** (Pilotimport) verfügbar. Der Sommertag hat einen deutlich längeren Sonnenbogen und im OctoMesh-Datensatz knapp die doppelte Stromerzeugung des Wintertags.
 
+![Tagesprofil mit Viertelstundenwerten und berechneten Tag- und Nachtphasen](screenshots/10-tagesprofil.png)
+
 ## Datenqualität
 
 Die Einzeltagsprüfung zeigt vollständige und auffällige Messreihen. **Datenqualität von–bis** prüft direkt in OctoMesh, ob Viertelstundenintervalle fehlen, doppelt vorkommen oder ungültig sind. Ein Klick auf einen Liefertag öffnet die zugehörigen Details.
@@ -60,6 +62,8 @@ Der **Verteilungsabgleich** prüft für den Einzeltag anhand der vorhandenen Tag
 Das **Importprotokoll** zeigt in der Admin-Ansicht die letzten 20 abgeschlossenen Importversuche aus PostgreSQL. Pro Liefertag stehen dort Beginn in Wiener Zeit, Dauer, Importart, Ergebnis und Anzahl gelesener, fehlender und geänderter Datensätze. Bei einer Wiederholung ohne Änderungen steht bei „Geänderte Register“ eine Null. Fehler erscheinen mit einer kurzen Ursache.
 
 ![Datenqualität mit Einzeltag und Ergebnissen der Von-bis-Prüfung](screenshots/05-datenqualitaet.png)
+
+![Ausschnitt aus dem Importprotokoll mit Dauer, Ergebnis und geänderten Registern](screenshots/12-importprotokoll.png)
 
 ## Zählpunkte
 
@@ -77,13 +81,15 @@ Unter **Zählpunkte mit Hinweisen** stehen fehlende Viertelstunden, ausgeschloss
 
 ### Lokale Marktabrechnung
 
-Im lokalen Admin-Dashboard für bereits abgerechnete Positionen unter **Marktabrechnung (lokaler Test)** die Option **Abgeschlossene IMC-Geschäfte** auswählen und **Grundabrechnung laden** anklicken. **Marktanteile je Kunde · IMC** zeigt den Betrag aus dem Testmarkt, die eigene Positions-ID und die Aufteilung nach OctoMesh-Messwerten. Vor dem Abschluss meldet die Ansicht, dass die Abrechnung des Marktes noch aussteht.
+Im lokalen Admin-Dashboard unter **Marktabrechnung (lokaler Test)** die Option **Abgeschlossene IMC-Geschäfte** auswählen und **Grundabrechnung laden** anklicken. **Marktanteile je Kunde · IMC** zeigt den Betrag aus dem Testmarkt und die eigene Positions-ID. Bei vollständiger Messbasis und Kundenzuordnung zeigt die Ansicht auch die Aufteilung nach OctoMesh-Messwerten. Vor dem Abschluss meldet sie, dass die Abrechnung des Marktes noch aussteht.
 
 Unter **Bestätigte Position und Ist** steht die eingereichte Netto-Position aus IMC neben der gespeicherten D+1-Tagesbilanz desselben Liefertags. Für den **26.10.2026** sind das **−476,265 kWh** und **−487,425 kWh**. Die Differenz **Ist minus Position** beträgt **−11,160 kWh**. Der Bedarf war damit um **11,160 kWh** höher als gemeldet. Fehlt die vollständige Ist-Bilanz, bleibt die Differenz offen und der Marktabschluss ist weiterhin sichtbar.
 
+![Lokaler IMC-Abschluss mit Vergleich der bestätigten Position und der Ist-Bilanz](screenshots/11-imc-marktabrechnung.png)
+
 Mit **EG kauft Energie** oder **EG verkauft Energie** lassen sich die festen Simulationsbeispiele unabhängig vom Testmarkt anschauen. Die Tabelle **Marktanteile je Kunde · Simulation** zeigt dabei Messbasis, Marktkosten oder Markterlös.
 
-Für den **24.10.2026** verteilt **EG kauft Energie** den simulierten Betrag von **14,00 €** auf zwölf Verbraucher. **EG verkauft Energie** verteilt **8,00 €** auf vier Erzeuger. Beide Fälle verwenden echte OctoMesh-Messwerte als Verteilungsgrundlage. Zwei neue Testzählpunkte erscheinen mit **Keine Teilnahme an diesem Liefertag**.
+Für den **24.10.2026** zeigt **EG kauft Energie** den simulierten Betrag von **14,00 €**. Beim aktuellen Abruf bleibt die Aufteilung offen, weil ein Zählpunkt keinem Kunden zugeordnet ist. **EG verkauft Energie** verteilt **8,00 €** auf vier Erzeuger. Beide Fälle verwenden echte OctoMesh-Messwerte als Verteilungsgrundlage.
 
 Fehlen Messwerte bei einem teilnehmenden Punkt, bleibt die endgültige Zuordnung offen. Die Vorschau zeigt **vorläufige** Beiträge für die übrigen Kunden mit vollständiger Messbasis, sofern die Kundenzuordnung eindeutig ist. Auf ausdrücklichen Klick zeigt **Mit Beispielwerten testen** dieselbe Rechenregel an zwei fiktiven Kunden. [Verteilungsregel und Datenvertrag](schnittstellen.md#marktgeschäfte-in-der-lokalen-abrechnung)
 
@@ -97,7 +103,7 @@ Die Kundenauswahl öffnet den **30-Tage-Verlauf**. Das Diagramm zeigt die Energi
 
 Die Ansicht führt vom Prognoseauftrag über das Ergebnis zur abgeleiteten Position. Im lokalen Beispiel für den **26.10.2026** zeigt die grüne Bestätigungskarte den Liefertag, die Bedarfsmenge, den Positionsstatus und die Positions-ID.
 
-Nach dem Positionsversand auf **Testmarkt abschließen** und danach auf **Geschäfte in der Abrechnung ansehen** klicken. Für den 26.10.2026 liefert der lokale IMC-Testdienst einen Abschluss über **476,265 kWh**. Die Mitgliederabrechnung verteilt die **66,68 €** auf zwölf Verbraucher. Der lokale Testmarkt hält Positionen und Abschlüsse bis zum Neustart seines Dienstes im Arbeitsspeicher.
+Nach dem Positionsversand auf **Testmarkt abschließen** und danach auf **Geschäfte in der Abrechnung ansehen** klicken. Für den **26.10.2026** liefert der lokale IMC-Testdienst einen Abschluss über **476,265 kWh** und **66,68 €**. Beim aktuellen Abruf bleibt die Aufteilung auf Verbraucher wegen einer fehlenden Kundenzuordnung offen. Die frühere Aufteilung auf zwölf Verbraucher ist im [Projektstand](projektstand.md#meilensteine) dokumentiert. Der lokale Testmarkt hält Positionen und Abschlüsse bis zum Neustart seines Dienstes im Arbeitsspeicher.
 
 Sobald das Prognoseergebnis vorliegt, zeigt **Prognose und Ist** die prognostizierte und die in PostgreSQL gespeicherte Ist-Nettoenergie desselben Liefertags. Die **absolute Abweichung** zeigt den Abstand in kWh. Die darunterstehende Rechnung **Ist − Prognose** zeigt zusätzlich die Richtung. Der Vergleich bleibt ohne Ist-Wert, wenn die Tagesbilanz fehlt oder unvollständig ist. Im lokalen Beispiel stehen **−476,265 kWh Prognose**, **−487,425 kWh Ist** und **11,160 kWh absolute Abweichung**. [M3-Testprotokoll](m3-testprotokoll.md)
 
