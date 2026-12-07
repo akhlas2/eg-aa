@@ -38,6 +38,8 @@ spec:
             - configMapRef:
                 name: eg-aa-config
           env:
+            - name: OTEL_SERVICE_NAME
+              value: eg-aa-backend
             - name: OCTO_CLIENT_ID
               valueFrom:
                 secretKeyRef:
@@ -63,6 +65,36 @@ spec:
                 secretKeyRef:
                   name: eg-aa-api
                   key: EG_AIT_TAGESSUMMEN_KEY
+                  optional: true
+            - name: EG_AIT_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: eg-aa-partner
+                  key: EG_AIT_URL
+                  optional: true
+            - name: EG_IMC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: eg-aa-partner
+                  key: EG_IMC_URL
+                  optional: true
+            - name: EG_IMC_COMMUNITY_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: eg-aa-partner
+                  key: EG_IMC_COMMUNITY_ID
+                  optional: true
+            - name: EG_AIT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-partner
+                  key: EG_AIT_API_KEY
+                  optional: true
+            - name: EG_IMC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-partner
+                  key: EG_IMC_API_KEY
                   optional: true
             - name: DASHBOARD_DEV_MODE
               value: "0"

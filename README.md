@@ -10,9 +10,11 @@ EG-AA ist die Anwendung von Team AA im Labor **Verteilte Systeme und Cloud-Techn
 
 ## Projektstand
 
-Die **eigene FastAPI-Anwendung** läuft zur Entwicklung in WSL auf Port **8000**. Das Dashboard zeigt Tagesbilanzen, Monats- und Viertelstundenprofile, das Importprotokoll, den Verteilungsabgleich und die Grundabrechnung mit 30-Tage-Kundenverlauf. Die Prognoseansicht und die Marktabrechnung vergleichen Prognose und bestätigte IMC-Position jeweils mit dem gespeicherten Ist desselben Liefertags. PostgreSQL enthält Tagessummen für **730 vollständige Liefertage** vom 02.12.2024 bis 01.12.2026. **160 Backend-Tests** einschließlich des lokalen PostgreSQL-Nachmeldetests und der lokale AIT-/IMC-Ablauf bis zur Marktabrechnung sind geprüft. [M3-Testprotokoll](docs/m3-testprotokoll.md) · [Lokale Marktabrechnung](docs/dashboard.md#lokale-marktabrechnung)
+EG-AA läuft lokal in WSL und intern im FH-Kubernetes-Namespace `grp-eg-aa`. Im FH-Cluster laufen Backend, Rollen-Demo, Importer und PostgreSQL. Die FH-Historie umfasste bei der Prüfung am 07.12.2026 **734 vollständige Liefertage**. Lokal sind **163 Backend-Tests** und der Ablauf mit simuliertem AIT-Prognosedienst und IMC-Testmarkt geprüft.
 
-Die Bereitstellung des eigenen Backends in `grp-eg-aa` ist lokal vorbereitet. Für Labor 4b ist der Meldeablauf lokal getestet. Offen sind die Freischaltung des Meldezugangs, der Nachweis der Verteilung D+1, das FH-Deployment und der gemeinsame Test mit AIT und IMC. [FH-Bereitstellung](docs/fh-deployment.md) · [Projektstand](docs/projektstand.md)
+- [Aktueller Stand und nächste Schritte](docs/projektstand.md)
+- [FH-Dashboard und Rollen-Demo öffnen](docs/fh-deployment.md#dashboard-für-die-vorführung-öffnen)
+- [Nachweise für M3](docs/m3-testprotokoll.md)
 
 ## Schnellstart
 
@@ -42,10 +44,11 @@ bash scripts/test-lokal.sh
 | [Dashboard-Rundgang](docs/dashboard.md) | Alle sieben Menüs, Screenshots und das lokale Prognosebeispiel |
 | [Applikationsdesign der EG-AA](docs/architektur.md) | Komponenten, lokales Datenflussdiagramm (DFD), Fachmodell und Ablauf eines Liefertags |
 | [Sicherheitsmodell und Prüfplan](docs/sicherheit.md) | Datenklassifikation, [DFD mit Vertrauensgrenzen](docs/sicherheit.md#datenflussdiagramm-dfd-mit-vertrauensgrenzen), [STRIDE-Bedrohungsmodell](docs/sicherheit.md#stride-bedrohungsmodell-v1) und ASVS-Prüfungen |
+| [ASVS-Level-1-Matrix](docs/asvs-level-1.md) | Sicherheitsnachweise und offene Prüfungen nach OWASP ASVS 5.0.0 |
 | [Betrieb und Tests](docs/betrieb.md) | WSL-Start, Konfiguration, Datenimport, Diagnose und Git-Workflow |
-| [FH-Bereitstellung](docs/fh-deployment.md) | Manifeste, lokale Prüfung, Registry, Speicher und Zugänge |
+| [FH-Bereitstellung](docs/fh-deployment.md) | Beide FH-Dashboard-Zugänge, Manifeste und offene Betriebsaufgaben |
 | [Schnittstellen und Zugriffe](docs/schnittstellen.md) | EG-AA-API, Rollen, AIT-Datenabruf und IMC-Testmarkt |
-| [Projektstand und nächste Schritte](docs/projektstand.md) | Geprüfte Ergebnisse, Meilensteine, FH-Vorbereitung und bisherige Nachweise |
-| [M3-Testprotokoll](docs/m3-testprotokoll.md) | Lokale Nachweise für Abrechnung, Prognose, Testposition und Zugriffsmatrix sowie offene FH-Prüfungen |
+| [Projektstand und nächste Schritte](docs/projektstand.md) | Geprüfte Ergebnisse, Meilensteine, Zuständigkeiten und frühere Nachweise |
+| [M3-Testprotokoll](docs/m3-testprotokoll.md) | Lokale Partner-Simulation, FH-Rollentest, AIT-Historientest und Dash0-Nachweis |
 
 [Lehr-Repository und Aufgabenstellung](https://github.com/fhgerald/vsct-lab-studierende)

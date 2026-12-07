@@ -112,6 +112,10 @@ Die lokale Suite bestand mit **160 Tests** einschließlich des PostgreSQL-Nachme
 
 V16 und V17 enthalten in Version 5.0.0 keine Level-1-Anforderungen. Protokollierung und Fehlerverhalten bleiben aus dem STRIDE-Modell eigenständige Arbeitsaufgaben. [STRIDE-Modell](sicherheit.md#stride-bedrohungsmodell-v1)
 
+## Nachweis vom 07.12.2026
+
+Die spätere FH-Prüfung bestätigt die Mitglieds- und Adminrechte der separaten Rollen-Demo sowie die Prüfung des technischen Dienstschlüssels am regulären FH-Backend. Die historische Einstufung der Matrix bleibt nachvollziehbar. Die Prüfung mit echten FH-Identitäten, die OIDC-Sitzung und die Einsicht ins Dash0-Dataset stehen aus. Die aktuelle Backend-Suite umfasst 163 bestandene Tests. [M3-Testprotokoll](m3-testprotokoll.md)
+
 ## Nächste Prüfungen
 
 1. **Mit INFRA und Security-Board.** Zielwerte für Login, Rollen, Sitzung, Logout, HTTPS, Header und Protokollierung abstimmen. Die Zugriffsmatrix anschließend mit den vorgesehenen FH-Identitäten in der Zielumgebung prüfen.

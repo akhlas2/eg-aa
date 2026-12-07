@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Dashboard](dashboard.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Sicherheitsmodell](sicherheit.md) · [Projektstand](projektstand.md)
 
-**Stand 04.12.2026, abgeglichen mit Code-Commit `17c1853`.** OctoMesh liefert Stammdaten und Messwerte. Das EG-AA-Backend berechnet Bilanzen und Abrechnungen, liefert das Dashboard aus und steuert den Austausch mit den Partnerdiensten. PostgreSQL hält eine lokale Kopie der Messdaten für Historie und Auswertung. AIT und IMC werden beim lokalen Start durch einen EG-AA-Testdienst simuliert.
+**Stand 07.12.2026.** OctoMesh liefert Stammdaten und Messwerte. Das EG-AA-Backend berechnet Bilanzen und Abrechnungen, liefert das Dashboard aus und steuert den Austausch mit den Partnerdiensten. PostgreSQL hält je Umgebung eine Kopie der Messdaten für Historie und Auswertung. AIT und IMC werden beim lokalen Start durch einen EG-AA-Testdienst simuliert.
 
 ## Inhaltsverzeichnis
 
@@ -22,10 +22,10 @@
 | Importer | Eigener Docker-Compose-Container im selben Projekt | Ruft OctoMesh ab und schreibt über das Compose-Netz an `postgres:5432`. |
 | Lokaler Partner-Testdienst | WSL, `127.0.0.1:8001`, Pfade `/ait` und `/imc` | Simuliert AIT und den IMC-Testmarkt. Testaufträge und Marktzustand liegen im Arbeitsspeicher. |
 | Lokale Kubernetes-Übung | kind-Cluster `vsct`, Kontext `kind-vsct`, Namespace `grp-uebung` | Lehr-Referenzdienst und Ausfallübungen |
-| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Ziel für das eigene Deployment. Der frühere Lehrdienst ist entfernt. |
+| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Backend, separate Rollen-Demo, Importer und persistentes PostgreSQL. |
 | OctoMesh | Mandant `eg-aa` | Fachliche Stammdaten und Viertelstundenwerte |
 
-Die WSL-App läuft als eigenständiger Prozess neben der kind-Übung und verwendet direkt OctoMesh. Für `cloud-lab / grp-eg-aa` sind Backend, Importer, PostgreSQL mit eigenem persistentem Speicher und ein separater Ingress-Entwurf vorbereitet. Der geplante Browserpfad führt über Ingress → Service (Port 80) → Backend (Container-Port 8080). Der Importer und das Backend nutzen dort PostgreSQL über den internen Service. Die lokale Datenbank und der FH-Speicher sind getrennt. Der FH-Import beginnt mit einem leeren Datenbestand. FH-Rollout, Partnerlauf und Browser-Anmeldung stehen aus. [Lokaler Betrieb](betrieb.md#lokal-starten) · [FH-Bereitstellung](fh-deployment.md)
+Die WSL-App und der FH-Cluster greifen auf denselben OctoMesh-Mandanten zu. Sie verwenden getrennte PostgreSQL-Datenbanken. Im FH-Cluster nutzen Backend und Importer den internen Datenbankservice. Dashboard und Rollen-Demo sind per Port-Forward erreichbar. Der separate Ingress-Entwurf sieht für das reguläre Backend künftig den Weg über HTTPS vor. Die Browser-Anmeldung und die echte Partnerverbindung stehen aus. [Lokaler Betrieb](betrieb.md#lokal-starten) · [FH-Bereitstellung](fh-deployment.md)
 
 ## Datenflüsse
 
@@ -65,9 +65,9 @@ flowchart LR
 |---|---|
 | Gewählter Liefertag, Einzeltagsbilanz und Einzeltags-Datenqualität | Direktes OctoMesh-Lesen |
 | Technische API-Routen `/eg/tagessummen` und `/eg/tagesbilanz` | Dieselben OctoMesh-Tagessummen wie im Dashboard |
-| Datenqualität von–bis | Zeitstempel aller erfassten Messreihen direkt aus OctoMesh, nacheinander je Liefertag |
-| Zählpunktliste | Zählpunkte mit zugeordneten OctoMesh-Messreihen und Prüfstatus für den gewählten Tag |
-| Nettoverlauf, Monatsprofile und Importprotokoll | Lokales PostgreSQL |
+| Datenqualität von–bis | Zeitstempel der am jeweiligen Liefertag erwarteten Messreihen direkt aus OctoMesh |
+| Zählpunktliste | OctoMesh-Stammdaten, Teilnahmezeitraum und zugeordnete Messreihen, sofern vorhanden |
+| Nettoverlauf, Monatsprofile und Importprotokoll | PostgreSQL der jeweiligen Umgebung |
 | Viertelstundenprofil eines Tages | Neueste Revisionen aus PostgreSQL. Ein expliziter Nachimport verlangt vollständige gespeicherte Tagessummen. Das Backend holt dann die Viertelstunden aus OctoMesh, prüft sie gegen die Tagessummen und speichert sie. |
 | Verteilungsabgleich | Drei OctoMesh-Tagessummen. Die Datenqualität zeigt die Differenz zwischen G.03 und G.01T − P.01T. |
 | Grundabrechnung und Kundenverlauf | OctoMesh-Stammdaten, Viertelstundenwerte mit Qualität L1/L2 und aktuelle Demotarife. Die Gesamtsicht zeigt fehlende Kundenzuordnungen. |
@@ -76,7 +76,7 @@ flowchart LR
 | Positionsvergleich | Die bestätigte IMC-Positionsmenge kommt aus dem Markt. Das Ist desselben Liefertags kommt aus der vollständigen gespeicherten PostgreSQL-Tagesbilanz. |
 | Eigene Zählermeldung | Separates WSL-Kommando für den Labor-Adapter. Vorschau und Zugriffsmatrix sind lokal geprüft. Für die Meldung in OctoMesh ist der Meldezugang offen. |
 
-EG-AA ermittelt Messreihen und ihre Zählpunkte aus den OctoMesh-Stammdaten. Der gemessene Zustand des Referenzdatensatzes umfasst **16 Zählpunkte und 36 Messreihen**. Die Zeitstempelprüfung verwendet **Europe/Vienna** für den Liefertag und UTC für Archivabfragen. Ein Tag hat normalerweise 96 Viertelstunden, bei Zeitumstellung 92 oder 100. Fehlende, doppelte und ungültige Intervallzeitpunkte werden getrennt gezählt. Eine inhaltliche Plausibilitätsprüfung sämtlicher Energiewerte gehört zum weiteren Ausbau.
+EG-AA ermittelt Messreihen und ihre Zählpunkte aus den OctoMesh-Stammdaten. Am Referenztag 24.10.2026 nahmen **16 Zählpunkte mit 36 Messreihen** teil. Neuere Zählpunkte erscheinen in den Stammdaten, während die Auswertungen ihre individuellen Teilnahmezeiträume berücksichtigen. Fehlende Messwerte bleiben leer. Gemessene Nullwerte bleiben 0 kWh. Die Zeitstempelprüfung verwendet **Europe/Vienna** für den Liefertag und UTC für Archivabfragen. Ein Tag hat normalerweise 96 Viertelstunden, bei Zeitumstellung 92 oder 100. Fehlende, doppelte und ungültige Intervallzeitpunkte werden getrennt gezählt. Eine inhaltliche Plausibilitätsprüfung sämtlicher Energiewerte gehört zum weiteren Ausbau.
 
 Die Datenbank enthält Tagesaggregate je Mandant, Liefertag, Zählpunkt und Register. Für ausgewählte Liefertage speichert sie zusätzlich die Viertelstunden mit UTC-Endzeit, kWh und Qualitätskennzeichen. Eine Änderung am Messwert oder an der Qualität wird als neue Revision gespeichert. Der Archivimport zählt vorhandene Werte. Die unmittelbare Qualitätsabfrage prüft die tatsächlichen Zeitstempel. **Alle Daten** bezieht sich bei Nettoverlauf und Monatsprofilen auf die gespeicherten Tagessummen bis zum gewählten Stichtag.
 

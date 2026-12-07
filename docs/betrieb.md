@@ -48,16 +48,16 @@ Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://127.0.0.1:8000/
 
 ## Historie importieren
 
-Der automatische Import berücksichtigt die OctoMesh-Verteilung bis **20:30 UTC**. Er gleicht die letzten sieben Liefertage ab und holt bei einer Unterbrechung zusätzliche fehlende Tage bis zum letzten abgeschlossenen Liefertag nach.
+Der automatische Import verwendet ab **20:30 UTC** den Vortag als jüngsten erwarteten abgeschlossenen Liefertag. Er gleicht die letzten sieben Liefertage ab und holt bei einer Unterbrechung zusätzliche fehlende Tage bis zum letzten abgeschlossenen Liefertag nach.
 
-Für eine neue Datenbank oder ein gezieltes Auffüllen sind Start- und Enddatum inklusiv. Dieser Lauf ergänzt die belegte Zweijahreshistorie und überspringt vollständig gespeicherte Tage.
+Für eine neue Datenbank oder ein gezieltes Auffüllen sind Start- und Enddatum inklusiv. Dieser Lauf ergänzt die belegte Zweijahreshistorie und überspringt Tage, deren gespeicherte Register und Intervalle vollständig zur erwarteten Teilnahme passen.
 
 ```bash
 cd ~/projekte/eg-aa
 PYTHONPATH=backend .venv/bin/python backend/import_tagessummen.py 2024-12-02 --bis 2026-12-01 --historie
 ```
 
-`--historie` arbeitet mit aggregierten OctoMesh-Werten und speichert jeden Tag einzeln. Für die erneute Auswertung eines konkreten Tags aus den Viertelstundenwerten den Importer mit diesem Datum ohne `--historie` aufrufen. Nach einem Import in der Übersicht **Aktualisieren** wählen. Längere Auswertungen zeigen den gespeicherten Stand, auch wenn OctoMesh vorübergehend nicht verfügbar ist.
+`--historie` arbeitet mit aggregierten OctoMesh-Werten und speichert jeden Tag einzeln. Für die Historie und den automatischen Import zählt die Teilnahme am jeweiligen Liefertag. Fehlende erwartete Mengen bleiben leer. Für die erneute Auswertung eines konkreten Tags aus den Viertelstundenwerten den Importer mit diesem Datum ohne `--historie` aufrufen. Nach einem Import in der Übersicht **Aktualisieren** wählen. Längere Auswertungen zeigen den gespeicherten Stand, auch wenn OctoMesh vorübergehend nicht verfügbar ist.
 
 Das **Importprotokoll** im Reiter **Datenqualität** füllt sich ab dem ersten Importversuch mit dem aktualisierten Importer. Für den laufenden Compose-Importer das neue Image mit `docker compose -p eg-aa up -d --build importer` übernehmen. Fehler vor dem ersten Liefertag oder bei einem Ausfall der Datenbank stehen in der Terminalausgabe beziehungsweise den Importer-Logs.
 
@@ -203,12 +203,12 @@ Zugriff erfolgt aus WSL über FH-VPN mit der separaten persönlichen kubeconfig 
 
 ```bash
 kubectl --kubeconfig ~/.kube/cloud-lab --context cloud-lab -n grp-eg-aa \
-  get deployment,statefulset,service,ingress,pvc
+  get deployment,statefulset,service,ingress,networkpolicy,pvc
 ```
 
 Der frühere FH-Lehrdienst `tagessummen` ist entfernt. Der lokale Übungsdienst liegt in `kind-vsct`, Namespace `grp-uebung`. Bei einem FH-VPN-Timeout zuerst Netzwerk und Kontext prüfen. Die damalige Diagnose zu WSL-Netzwerk, DNS und PodSecurity steht bei den [historischen Nachweisen](projektstand.md#historische-nachweise).
 
-Der [FH-Bereitstellungsplan](fh-deployment.md) beschreibt die vorbereiteten Manifeste, die lokale Prüfung und die offenen Punkte für den ersten Betrieb im Zielnamespace.
+Die [FH-Bereitstellung](fh-deployment.md) beschreibt den laufenden Betrieb, die Port-Forwards für beide Dashboards und die offenen Betriebsaufgaben.
 
 ## Git und Zusammenarbeit
 

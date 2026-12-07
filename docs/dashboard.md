@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
 
-Die Screenshots wurden am 05.12.2026 im lokalen EG-AA-Dashboard aufgenommen. Sie zeigen Messdaten aus der Laborumgebung sowie den lokalen Testmarkt. Kunden-, Zählpunkt- und Positionskennungen sind in den Bildern anonymisiert.
+Die Screenshots zeigen den lokalen Stand vom 05.12.2026. Die Texte beschreiben auch die später ergänzte Anzeige der Teilnahme und fehlender Werte. Sie zeigen Messdaten aus der Laborumgebung sowie den lokalen Testmarkt. Kunden-, Zählpunkt- und Positionskennungen sind in den Bildern anonymisiert.
 
 ## Inhaltsverzeichnis
 
@@ -19,7 +19,7 @@ Die Screenshots wurden am 05.12.2026 im lokalen EG-AA-Dashboard aufgenommen. Sie
 
 Im [lokalen Dashboard](http://127.0.0.1:8000/dashboard) öffnet **Admin** die vollständige Betreiberansicht. **Mitglied-Demo** öffnet **Meine Messreihen** mit der Viertelstundenprüfung für einen fest zugeordneten Demo-Haushalt. Beim Start ist der Testtag **23.10.2026** ausgewählt. Über **Messreihen prüfen** lässt sich auch ein anderer Liefertag prüfen.
 
-Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Die Rollenwahl steht nur im lokalen Entwicklungsmodus zur Verfügung. [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
+Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Die Rollenwahl steht beim lokalen Entwicklungsstart und in der separaten FH-Rollen-Demo zur Verfügung. [FH-Rollen-Demo öffnen](fh-deployment.md#dashboard-für-die-vorführung-öffnen) [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
 
 ## Übersicht
 
@@ -55,7 +55,7 @@ Für den lokalen Vergleich sind der **21.06.2026** (Sommer), der **21.12.2025** 
 
 ## Datenqualität
 
-Die Einzeltagsprüfung zeigt vollständige und auffällige Messreihen. **Datenqualität von–bis** prüft direkt in OctoMesh, ob Viertelstundenintervalle fehlen, doppelt vorkommen oder ungültig sind. Ein Klick auf einen Liefertag öffnet die zugehörigen Details.
+Die Einzeltagsprüfung zeigt vollständige und auffällige Messreihen, die für den gewählten Tag erwartet werden. **Datenqualität von–bis** prüft direkt in OctoMesh, ob Viertelstundenintervalle fehlen, doppelt vorkommen oder ungültig sind. Ein Klick auf einen Liefertag öffnet die zugehörigen Details.
 
 Der **Verteilungsabgleich** prüft für den Einzeltag anhand der vorhandenen Tagessummen, ob die EG-Deckung (G.03) innerhalb von 0,001 kWh mit der eingebrachten Erzeugung abzüglich Überschuss (G.01T − P.01T) übereinstimmt. Bei einer Abweichung zeigt die Ansicht die Differenz, den Liefertag, den Mandanten und die relevanten Anker für die Rückmeldung an die Betreuung. [Auftrag zur Datenqualität](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md#zuständigkeiten)
 
@@ -67,7 +67,7 @@ Das **Importprotokoll** zeigt in der Admin-Ansicht die letzten 20 abgeschlossene
 
 ## Zählpunkte
 
-Die Liste gruppiert die Messreihen nach Zählpunkt und zeigt ihren Prüfstatus für den gewählten Liefertag. Über die Suche sind Zählpunktname und -nummer auffindbar.
+Die Liste zeigt Zählpunkte aus den Stammdaten auch ohne Messreihe. Für den gewählten Liefertag unterscheidet sie **Keine Teilnahme**, **Noch keine Messreihe**, **Noch keine Messwerte** und vorhandene Messwerte mit ihrem Prüfstatus. Über die Suche sind Zählpunktname und -nummer auffindbar.
 
 ![Zählpunktliste mit Suche und Prüfstatus pro Liefertag](screenshots/06-zaehlpunkte.png)
 
@@ -75,7 +75,7 @@ Die Liste gruppiert die Messreihen nach Zählpunkt und zeigt ihren Prüfstatus f
 
 Für den gewählten Liefertag zeigt die Tabelle gedeckten Verbrauch, verteilte Erzeugung, die Euro-Vorschau und die Anzahl berücksichtigter, fehlender und ausgeschlossener Intervalle.
 
-Unter **Zählpunkte mit Hinweisen** stehen fehlende Viertelstunden, ausgeschlossene Qualitätswerte und offene Kundenzuordnungen. Bei **Keine Teilnahme an diesem Liefertag** erwartet die Abrechnung für den Zählpunkt keine Messwerte. Die Kundensummen verwenden die Viertelstunden aus den in OctoMesh hinterlegten Teilnahmezeiträumen. [Geprüftes Abrechnungsbeispiel](m3-testprotokoll.md#lokale-ergebnisse)
+Unter **Zählpunkte mit Hinweisen** stehen fehlende Viertelstunden, ausgeschlossene Qualitätswerte und offene Kundenzuordnungen. Bei **Keine Teilnahme an diesem Liefertag** erwartet die Abrechnung für den Zählpunkt keine Messwerte. Die Kundensummen verwenden die Viertelstunden aus den in OctoMesh hinterlegten Teilnahmezeiträumen. Kunden bleiben sichtbar, auch wenn am ausgewählten Tag keine abrechenbaren Werte vorliegen. Eine fehlende Menge erscheint als `–`. Ein tatsächlich gemessener Nullwert erscheint als 0 kWh. [Geprüftes Abrechnungsbeispiel](m3-testprotokoll.md#lokale-ergebnisse)
 
 ![Grundabrechnung mit Energiewerten und Euro-Vorschau je Kunde](screenshots/07-grundabrechnung.png)
 

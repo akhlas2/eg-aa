@@ -18,6 +18,8 @@ Die Einstufung ist ein Vorschlag für die Abstimmung mit dem Security-Board. Auf
 
 Die Einstufung gilt auch für abgeleitete Kopien. PostgreSQL-Backups können personenbezogene Einzelmessungen und Tagessummen je Zählpunkt enthalten. Die AIT-Antwort enthält Aggregate auf EG-Ebene. [Datenquellen und Speicherumfang](architektur.md#datenflüsse)
 
+**Ergänzung vom 07.12.2026.** Der eigene Dienst läuft intern im FH-Cluster. Der [FH-Rollentest](m3-testprotokoll.md#rollen--und-dienstprüfung-in-fh--07122026) bestätigt die Einschränkungen der separaten Demo und den Schutz der technischen API. Für den regulären Browser-Zugang stehen OIDC, echte FH-Testidentitäten und die PostgreSQL-Netzwerkregel als separate Nachweise aus.
+
 ## Zugriffsgrenzen
 
 ### Datenflussdiagramm (DFD) mit Vertrauensgrenzen
@@ -31,7 +33,7 @@ flowchart LR
     Octo["OctoMesh-Daten · eg-aa"]
     AIT["AIT-Dienst"]
     IMC["IMC-Testmarkt"]
-    subgraph FH["Geplant · FH-Namespace grp-eg-aa"]
+    subgraph FH["FH-Namespace grp-eg-aa · interne Dienste und geplanter Ingress"]
         Ingress["Ingress und interner Service"]
         API["EG-AA-Backend · Rollen und Objektzugriff"]
         Import["Importer"]
@@ -50,7 +52,7 @@ flowchart LR
     API -.->|"Eigene Geschäfte lesen · Positionsversand offen"| IMC
 ```
 
-Die gestrichelten Pfeile beschreiben die FH-Zielarchitektur. Der technische OctoMesh-Zugang, die FH-Browser-Anmeldung und die Partnerzugänge haben jeweils eigene Aufgaben und Zugangsdaten. Die Netzwerkgrenze ersetzt keine Berechtigungsprüfung im Backend.
+Die gestrichelten Pfeile skizzieren die FH-Datenflüsse. Backend, Importer und Datenbank laufen intern. Ingress, Browser-Anmeldung und die echten Partnerpfade sind vorgesehen. Der technische OctoMesh-Zugang, die FH-Browser-Anmeldung und die Partnerzugänge haben jeweils eigene Aufgaben und Zugangsdaten. Die Netzwerkgrenze ersetzt keine Berechtigungsprüfung im Backend.
 
 | Übergang | Aktuelle Durchsetzung | FH-Prüfung |
 |---|---|---|

@@ -38,6 +38,8 @@ spec:
             - configMapRef:
                 name: eg-aa-config
           env:
+            - name: OTEL_SERVICE_NAME
+              value: eg-aa-importer
             - name: OCTO_CLIENT_ID
               valueFrom:
                 secretKeyRef:

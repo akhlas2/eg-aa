@@ -31,11 +31,32 @@ cd ~/projekte/eg-aa
 bash scripts/test-lokal.sh
 ```
 
+## Rollen- und Dienstprüfung in FH · 07.12.2026
+
+| Prüfung in `grp-eg-aa` | Ergebnis |
+|---|---|
+| Admin in der separaten Rollen-Demo | EG-Gesamtdaten für den 24.10.2026 verfügbar (HTTP 200). |
+| Mitglied in der Rollen-Demo | Eigene Messreihe verfügbar (HTTP 200). Andere Messreihe desselben Mandanten, EG-Gesamtdaten und Grundabrechnung abgewiesen (HTTP 403). |
+| Technische Tagessummen am regulären Backend | Ohne Schlüssel HTTP 401, mit dem vorgesehenen Dienstschlüssel HTTP 200. |
+| AIT-Historie am regulären Backend | HTTP 503. Die separate Dienstfreigabe ist in FH noch nicht konfiguriert. |
+
+Der Test mit einer gültig signierten fremden Testidentität ist lokal belegt. Für den Nachweis mit echten FH-Tokens fehlen die bestätigte Client-Konfiguration und eine vom Security-Board freigegebene Testidentität. Der INFRA-Servicekatalog vom 26.11.2026 sieht OctoMesh Identity für Gruppendienste und Client Credentials für Dienstzugriffe vor. INFRA klärt, wie die Anmeldung für EG-AA angebunden wird.
+
+## Dash0-Nachweis vorbereiten · 07.12.2026
+
+Backend, Rollen-Demo und Importer verwenden die stabilen Service-Namen `eg-aa-backend`, `eg-aa-dashboard-demo` und `eg-aa-importer`. In den drei laufenden Pods sind der OTLP-Endpunkt und die Python-Instrumentierung injiziert. Nach dem Rollout waren alle drei Deployments bereit.
+
+Der autorisierte GET-Aufruf von `/eg/tagessummen` für den 24.10.2026 lieferte HTTP 200. Der Eintrag ist im Backend-Pod-Log bestätigt. Für den Abgleich in Dash0 das Dataset `grp-eg-aa` und den Service `eg-aa-backend` auswählen. Zeitpunkt 07.12.2026, 20:36:30 Uhr Wien. Mitgesendete Trace-ID `ab3dca8e438468433b19dd26b7a56994`. Das Dataset existiert. Das geprüfte FH-Konto erhält dort `No access`. Der Eingang im Dataset ist damit noch nicht bestätigt.
+
+## FH-AIT-Historienabruf · 07.12.2026
+
+Ein isolierter Testprozess im FH-Backend-Pod verwendete einen kurzlebigen Schlüssel und dieselbe PostgreSQL-Datenbank wie das reguläre Backend. Ohne oder mit falschem Schlüssel lieferte die Route 401, mit dem Testschlüssel 200. Für den Prognosetag 26.10. lieferte sie den gespeicherten Stand vom 24.10.2026 mit −476,265 kWh netto. Die reguläre Route antwortete bei fehlender Partnerfreigabe weiterhin mit 503. Eine Anfrage aus dem AIT-Dienst steht aus. In der vorliegenden AIT-OpenAPI steht nur `http://localhost:8080`. Der IMC-FH-Host ist im Vertrag ein Platzhalter. Ohne bestätigte Marktadresse wurde der IMC-Readiness-Endpunkt nicht aufgerufen.
+
 ## Nachweise für den gemeinsamen FH-Lauf
 
 | Aufgabe | Nachweis bei der Abnahme |
 |---|---|
-| Betrieb | Eigene EG-AA-Anwendung im Namespace `grp-eg-aa` bereitstellen. Anfrage und Ablauf in Dash0 wiederfinden. |
+| Betrieb | Eigene EG-AA-Anwendung läuft im Namespace `grp-eg-aa`. Nach Lesezugriff auf das Dataset dort die Anfrage und den Trace bestätigen. |
 | AIT-Integration | Historienzugriff mit vereinbartem Dienstzugang prüfen. AIT-Auftrag und Ergebnis zum vereinbarten historischen Liefertag dokumentieren. Datenstand D−2 und die zugehörige Fehlerkennzahl festhalten. |
 | Testmarkt | Die Tagesposition aus der erhaltenen Prognose für den vorgegebenen Liefertag senden. Bestätigung mit Menge, Richtung und Positions-ID sichern. Teilnahme von mindestens zwei Gemeinschaften im gemeinsamen Lauf mit der Betreuung koordinieren. |
 | Zugriffsmatrix | Mit freigegebenen FH-Testidentitäten erlaubte Rollen und die Ablehnung eines fremden Mandantentokens am eigenen EG-AA-Dienst nachweisen. Datum, Route, Rolle und HTTP-Status erfassen. |

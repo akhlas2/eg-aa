@@ -8,6 +8,7 @@
 - [Zugriffsmatrix](#zugriffsmatrix)
 - [Einzelabrufe mit JSON](#einzelabrufe-mit-json)
 - [Benutzer und Dienstzugriffe](#benutzer-und-dienstzugriffe)
+- [Partnerzugänge im FH-Cluster vorbereiten](#partnerzugänge-im-fh-cluster-vorbereiten)
 - [AIT liest die EG-Historie](#ait-liest-die-eg-historie)
 - [EG-AA fragt eine Prognose an](#eg-aa-fragt-eine-prognose-an)
 - [Position am IMC-Testmarkt](#position-am-imc-testmarkt)
@@ -20,7 +21,7 @@ Unter **Schemas** beschreiben `AITHistorie` und `AITTag` die freigegebenen Aggre
 
 ## Zugriffsmatrix
 
-Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen die geprüften Benutzerrollen. Das lokale Demo-Cookie setzt eine dieser Rollen für den Loopback-Zugriff. **Dashboard-Admin** umfasst zusätzlich die lokale Adminansicht beim Start im Entwicklungsmodus. Der vollständige FH-Browserzugang und die Prüfung mit FH-Identitäten stehen aus.
+Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen die geprüften Benutzerrollen. Das Demo-Cookie setzt eine dieser Rollen für den Loopback-Zugriff in WSL oder in der separaten FH-Demo. **Dashboard-Admin** umfasst zusätzlich die lokale Adminansicht beim Start im Entwicklungsmodus. Der vollständige FH-Browserzugang und die Prüfung mit FH-Identitäten stehen aus.
 
 | Methode und Pfad | Erforderlicher Zugriff | Daten und Aktion |
 |---|---|---|
@@ -65,7 +66,7 @@ Im lokalen Zugriffslog stehen die aktualisierten Aufrufpfade ohne Kundennummer u
 
 **Authorize** hinterlegt die Zugangsdaten für die nachfolgenden Swagger-Aufrufe. `EGAAApiKey` verwendet den lokalen `API_KEY` als Header `X-API-Key`. `EGAAUserToken` verwendet ein persönliches OIDC-Zugriffstoken und `AITTagessummen` den separaten `EG_AIT_TAGESSUMMEN_KEY`. Bei den beiden Bearer-Feldern nur den Tokenwert eingeben. Swagger ergänzt `Bearer` im HTTP-Header.
 
-Die Gesamtansicht verlangt die Adminrolle für EG-AA. Für die Entwicklung ermöglicht `DASHBOARD_DEV_MODE=1` den direkten Loopback-Zugriff über `localhost` oder `127.0.0.1` ohne Authentifizierungsheader. Der lokale Rollenumschalter setzt ein Sitzungscookie für eine Demo-Identität. Das Mitglied darf damit über die Benutzer-API nur Messreihen des in `EG_DASHBOARD_DEMO_ZAEHLPUNKT` hinterlegten Zählpunkts prüfen. Im FH-Manifestsatz ist der Entwicklungsmodus deaktiviert. Für die spätere Browser-Anmeldung ist ein eigener, registrierter OIDC-Client vorgesehen. [Lokale Demo im Dashboard](dashboard.md#lokale-rollen-demo)
+Die Gesamtansicht verlangt die Adminrolle für EG-AA. Für die Entwicklung ermöglicht `DASHBOARD_DEV_MODE=1` den direkten Loopback-Zugriff über `localhost` oder `127.0.0.1` ohne Authentifizierungsheader. Der lokale Rollenumschalter setzt ein Sitzungscookie für eine Demo-Identität. Das Mitglied darf damit über die Benutzer-API nur Messreihen des in `EG_DASHBOARD_DEMO_ZAEHLPUNKT` hinterlegten Zählpunkts prüfen. Im FH-Manifestsatz für das reguläre Backend ist der Entwicklungsmodus deaktiviert. Für die spätere Browser-Anmeldung ist ein eigener, registrierter OIDC-Client vorgesehen. [Lokale Demo im Dashboard](dashboard.md#lokale-rollen-demo)
 
 Das Backend prüft bereits RS256-Signatur, JWKS, Aussteller, Audience, Ablaufdatum, Client-ID und Mandant. Die Rolle aus dem validierten Token steuert den Zugriff. Bei Mitgliedern liefert eine serverseitige Zuordnungsdatei die erlaubten Zählpunkte für die Einzelprüfung. Die Tests verwenden signierte Testtokens und eine simulierte JWKS-Antwort. Die Browser-Anmeldung mit der echten FH-Konfiguration steht aus.
 
@@ -77,6 +78,20 @@ Das Backend prüft bereits RS256-Signatur, JWKS, Aussteller, Audience, Ablaufdat
 | `EG_OIDC_MITGLIEDER_DATEI` | Geschützte lokale Zuordnung von Benutzer-ID zu Zählpunkt-`rtId` |
 
 Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Partnerzugänge haben unterschiedliche Zwecke. Das Backend verwaltet die Schlüssel. Das Browser-JavaScript ruft die Dashboard-Routen und die Benutzer-API auf demselben Ursprung auf. [Backend-Konfiguration](betrieb.md#konfiguration)
+
+## Partnerzugänge im FH-Cluster vorbereiten
+
+Das FH-Manifest liest die Partnerwerte optional aus einer ConfigMap und einem Secret im Namespace `grp-eg-aa`. Damit kann das laufende Backend ohne Partnerkonfiguration starten. Sobald bestätigte Werte im Cluster vorliegen, übernimmt das Backend sie beim nächsten Start.
+
+| Richtung | FH-Konfiguration | Aktuell unterstützter Zugriff |
+|---|---|---|
+| AIT → EG-AA · eigene Historie | `EG_AIT_TAGESSUMMEN_KEY` im Secret `eg-aa-api` | Eigener Bearer-Schlüssel für `GET /ait/v1/tagessummen`. Die Freigabe und der erreichbare EG-AA-Endpunkt sind für den Partnerlauf zu bestätigen. |
+| EG-AA → AIT · Prognose | `EG_AIT_URL` in der ConfigMap `eg-aa-partner`, `EG_AIT_API_KEY` im Secret `eg-aa-partner` | HTTPS mit Bearer-Zugang gemäß AIT-OpenAPI. |
+| EG-AA → IMC · Markt und Abschlüsse | `EG_IMC_URL` und `EG_IMC_COMMUNITY_ID` in der ConfigMap `eg-aa-partner`, `EG_IMC_API_KEY` im Secret `eg-aa-partner` | HTTPS mit `X-API-Key` gemäß IMC v0.3.1. Der Live-Positionsversand bleibt ein eigener Umsetzungsschritt. |
+
+Der INFRA-Servicekatalog vom 26.11.2026 nennt `<gruppe>-<dienst>.machasing.com` als Namensschema und OctoMesh Identity Client Credentials als Vorgabe für Dienstzugriffe. Der AIT-Vertrag verwendet einen Bearer-Header. Der vorliegende IMC-Vertrag beschreibt für Dienste API-Schlüssel. Die konkrete Authentisierung am jeweils zugewiesenen Dienst muss zu dieser Schnittstelle passen. Die AIT-OpenAPI-Datei nennt als Server nur `http://localhost:8080` und einen Bearer-API-Key je EG-Team. Der FH-Hostname ist in der IMC-OpenAPI-Datei ein Platzhalter. URLs und Gemeinschafts-ID gehören in die ConfigMap. Zugangsdaten gehören in das Secret.
+
+Der erste FH-Test beginnt mit lesenden Aufrufen. AIT-Historie mit fehlendem und gültigem Zugang prüfen, die Erreichbarkeit der bestätigten Partnerziele aus dem Backend prüfen und bei IMC den zugewiesenen Markt und die eigene Gemeinschafts-ID prüfen. Den gemeinsamen Schreibtest erst mit dem vereinbarten Liefertag und der dafür vorgesehenen Versandfunktion durchführen.
 
 ## AIT liest die EG-Historie
 
