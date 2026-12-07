@@ -42,23 +42,27 @@ def pruefe_vollstaendigkeit(datum: dt.date, vorhandene_werte: int) -> dict:
 
 
 
+VIERTELSTUNDE = dt.timedelta(minutes=15)
+
+
+def tagesintervalle(datum: dt.date):
+    beginn, ende = tagesfenster(datum)
+    return beginn, ende, {
+        beginn + nummer * VIERTELSTUNDE
+        for nummer in range(1, (ende - beginn) // VIERTELSTUNDE + 1)
+    }
+
+
 def pruefe_zeitstempel(
     datum: dt.date,
-    zeitstempel: list[str]
+    zeitstempel: list[str],
+    erwartet: set[dt.datetime] | None = None,
 ) -> dict:
-    """Prüft 15-Minuten-Intervalle anhand ihrer UTC-Endzeitstempel."""
-
-    beginn, ende = tagesfenster(datum)
-
-    schritt = dt.timedelta(minutes=15)
-
-    # Erwartete Endzeitpunkte der Viertelstunden
-    erwartet = set()
-    zeit = beginn + schritt
-
-    while zeit <= ende:
-        erwartet.add(zeit)
-        zeit += schritt
+    """Prüft die UTC-Endzeitstempel der am Liefertag erwarteten Viertelstunden."""
+    _, _, tag = tagesintervalle(datum)
+    volle_pruefung = erwartet is None
+    if erwartet is None:
+        erwartet = tag
 
     # Tatsächlich gelieferte Zeitstempel
     vorhanden = []
@@ -68,7 +72,8 @@ def pruefe_zeitstempel(
             wert.replace("Z", "+00:00")
         ).astimezone(dt.timezone.utc)
 
-        vorhanden.append(zeit)
+        if volle_pruefung or zeit in erwartet or zeit not in tag:
+            vorhanden.append(zeit)
 
     eindeutige = set(vorhanden)
 

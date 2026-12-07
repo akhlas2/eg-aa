@@ -89,6 +89,19 @@ def test_nachmeldung_schliesst_luecke_und_korrektur_bleibt_versioniert(isolierte
     del verbrauch[erstes_ende]
     monkeypatch.setattr(importer, "lade_messreihen", lambda *_: iter(reihen))
 
+    def tagessummen(datum):
+        zeilen = []
+        for punkt, register, anker, werte in reihen:
+            mengen = importer.summiere_intervalle(intervalle, [werte])
+            zeilen.append((
+                importer.TENANT, datum, punkt, register, anker,
+                sum(wert for wert, _ in werte.values()) if werte else None,
+                mengen["kwh"], len(werte), mengen["fehlend"], mengen["ausgeschlossen"],
+            ))
+        return zeilen
+
+    monkeypatch.setattr(importer, "lade_tag", tagessummen)
+
     importer.importiere_zeitraum(TAG, TAG)
     (tag,) = tagessummen_db.lade_nettoverlauf(MANDANT, TAG, 1)["tage"]
     assert tag["status"] == "unvollstaendig" and tag["netto_kwh"] is None

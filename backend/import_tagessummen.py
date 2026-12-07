@@ -11,16 +11,17 @@ from functools import partial
 import httpx
 import psycopg
 
-from data_quality import erwartete_intervalle, tagesfenster
+from data_quality import erwartete_intervalle, pruefe_zeitstempel, tagesintervalle, tagesfenster
 from grundabrechnung import (
     ABRECHENBAR,
-    ANKER_ABFRAGE,
-    einziger_verweis,
+    STAMMDATEN,
     lade_messreihe,
+    messreihen_am_tag,
     octomesh_abfrage,
     summiere_intervalle,
     vollstaendige_liste,
 )
+from octomesh_client import lade_zeitstempel_mehrerer_anker
 from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, TENANT, token
 from tagessummen_db import (
     IMPORTLAEUFE_SCHEMA,
@@ -88,44 +89,52 @@ query($archiv: OctoObjectId!, $anker: [OctoObjectId!], $von: DateTime!, $bis: Da
 """
 
 
-def tagesintervalle(datum):
-    von, bis = tagesfenster(datum)
-    schritt = dt.timedelta(minutes=15)
-    intervalle = {von + i * schritt for i in range(1, (bis - von) // schritt + 1)}
-    return von, bis, intervalle
+def octomesh_client():
+    return httpx.Client(timeout=30, headers={"Authorization": f"Bearer {token()}"})
 
 
 def lade_messreihen(von, bis, intervalle):
     url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
-    with httpx.Client(timeout=10, headers={"Authorization": f"Bearer {token()}"}) as client:
+    with octomesh_client() as client:
         abfrage = partial(octomesh_abfrage, client, url)
-        daten = abfrage(ANKER_ABFRAGE)["runtime"]
-        anker = vollstaendige_liste(daten["basicEnergyEnergyMeasurement"])
-        if not anker:
-            raise ValueError("OctoMesh liefert keine Messreihen für den Mandanten")
-
-        schluessel = set()
-        for reihe in anker:
-            punkt = einziger_verweis(reihe["parent"])
-            register = reihe["obisCode"]
-            if not register or (punkt, register) in schluessel:
-                raise ValueError("Register fehlt oder ist mehrfach zugeordnet")
-            schluessel.add((punkt, register))
-            nummer = reihe["rtId"]
-            yield punkt, register, nummer, lade_messreihe(abfrage, ARCHIVE_ID, nummer, von, bis, intervalle)
+        stammdaten = abfrage(STAMMDATEN)["runtime"]
+        for punkt, erwartet, register in messreihen_am_tag(stammdaten, intervalle):
+            if not erwartet:
+                continue
+            for code, anker in register.items():
+                werte = lade_messreihe(abfrage, ARCHIVE_ID, anker or None, von, bis, intervalle)
+                yield punkt["rtId"], code, anker, {ende: wert for ende, wert in werte.items() if ende in erwartet}
 
 
 def lade_tag(datum):
-    von, bis, intervalle = tagesintervalle(datum)
-    datensaetze = []
-    for punkt, register, anker, werte in lade_messreihen(von, bis, intervalle):
-        qualitaet = summiere_intervalle(intervalle, [werte])
-        datensaetze.append((
-            TENANT, datum, punkt, register, anker,
-            sum(menge for menge, _ in werte.values()) if werte else None,
-            qualitaet["kwh"], len(werte), qualitaet["fehlend"], qualitaet["ausgeschlossen"],
-        ))
-    return datensaetze
+    url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+    with octomesh_client() as client:
+        abfrage = partial(octomesh_abfrage, client, url)
+        return tagessummen_am_tag(abfrage, abfrage(STAMMDATEN)["runtime"], datum, pruefe_raster=True)
+
+
+def schreibe_tagessummen(db, datum, datensaetze, *, historie=False):
+    """Ersetzt die Erwartung des Liefertags atomar mit der geprüften Teilnahme."""
+    entfernt = db.execute(
+        """
+        DELETE FROM tagessummen AS alt
+        WHERE mandant = %s AND liefertag = %s
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(%s::text[], %s::text[]) AS neu(zaehlpunkt, register)
+            WHERE neu.zaehlpunkt = alt.zaehlpunkt AND neu.register = alt.register
+          )
+        """,
+        (TENANT, datum, [z[2] for z in datensaetze], [z[3] for z in datensaetze]),
+    ).rowcount
+    upsert = UPSERT
+    if historie:
+        upsert += """ AND (
+          tagessummen.fehlend <> 0 OR tagessummen.kwh IS NULL
+          OR tagessummen.gelesen + tagessummen.fehlend <> EXCLUDED.gelesen + EXCLUDED.fehlend
+        )"""
+    with db.cursor() as cursor:
+        cursor.executemany(upsert, datensaetze)
+        return entfernt + cursor.rowcount
 
 
 @contextmanager
@@ -169,9 +178,7 @@ def importiere_zeitraum(von, bis, *, automatisch=False):
                 db.execute(SCHEMA)
                 db.execute(IMPORTSTATUS_SCHEMA)
                 datensaetze = lade_tag(datum)
-                with db.cursor() as cursor:
-                    cursor.executemany(UPSERT, datensaetze)
-                    geaendert = cursor.rowcount
+                geaendert = schreibe_tagessummen(db, datum, datensaetze)
                 gelesen = sum(zeile[7] for zeile in datensaetze)
                 fehlend = sum(zeile[8] for zeile in datensaetze)
                 db.execute(IMPORTSTATUS_SPEICHERN, (TENANT, datum, gelesen, fehlend))
@@ -207,9 +214,8 @@ def importiere_viertelstunden(datum, *, falls_fehlend=False):
         von, bis, intervalle = tagesintervalle(datum)
         reihen = list(lade_messreihen(von, bis, intervalle))
         gelesen = sum(len(werte) for _, _, _, werte in reihen)
-        fehlend = len(reihen) * len(intervalle) - gelesen
-        if fehlend:
-            raise PilotabgleichFehlgeschlagen(f"Für den {datum:%d.%m.%Y} fehlen {fehlend} Viertelstundenwerte.")
+        # Die Sollanzahl pro Reihe wird in den Tagessummen gespeichert.
+        # Der anschließende Registerabgleich prüft auch Teilnahmetage mit kürzerer Sollzeit.
         if any(not isinstance(qualitaet, str) or not qualitaet.strip()
                for _, _, _, werte in reihen for _, qualitaet in werte.values()):
             raise PilotabgleichFehlgeschlagen(f"Für {datum} fehlen Qualitätskennzeichen.")
@@ -217,7 +223,7 @@ def importiere_viertelstunden(datum, *, falls_fehlend=False):
         register, bilanz = gleiche_tagessummen_ab(db, TENANT, datum, ABRECHENBAR)
         db.execute(
             IMPORTLAUF_SPEICHERN,
-            (TENANT, datum, "viertelstunden", beginn, "erfolg", gelesen, fehlend, geaendert, None),
+            (TENANT, datum, "viertelstunden", beginn, "erfolg", gelesen, 0, geaendert, None),
         )
     print(
         f"{datum} · {register} Register geprüft · {gelesen} Viertelstundenwerte · "
@@ -226,7 +232,7 @@ def importiere_viertelstunden(datum, *, falls_fehlend=False):
     )
 
 
-def aggregierte_tagessummen(datum, anker, gruppen):
+def aggregierte_tagessummen(datum, anker, gruppen, *, leere_reihen=False):
     erwartet = erwartete_intervalle(datum)
     summen = {}
     for zeile in gruppen:
@@ -248,7 +254,7 @@ def aggregierte_tagessummen(datum, anker, gruppen):
             ausgeschlossen += anzahl
         summen[nummer] = (gesamt + summe, abrechenbar, gelesen + anzahl, ausgeschlossen)
 
-    if not summen:
+    if not summen and not leere_reihen:
         return []
     datensaetze = []
     for nummer, (punkt, register) in anker.items():
@@ -256,69 +262,95 @@ def aggregierte_tagessummen(datum, anker, gruppen):
         if gelesen > erwartet:
             raise ValueError("Zu viele Messwerte für einen Liefertag")
         datensaetze.append((
-            TENANT, datum, punkt, register, nummer, gesamt, abrechenbar, gelesen, erwartet - gelesen, ausgeschlossen,
+            TENANT, datum, punkt, register, nummer, gesamt,
+            abrechenbar if gelesen > ausgeschlossen else None, gelesen, erwartet - gelesen, ausgeschlossen,
         ))
     return datensaetze
 
 
-def importiere_historie(von, bis):
-    """Ergänzt Lücken mit serverseitig aggregierten Tageswerten aus dem Roharchiv."""
-    url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
-    with httpx.Client(timeout=30, headers={"Authorization": f"Bearer {token()}"}) as client, verbinde_tagessummen() as db:
-        abfrage = partial(octomesh_abfrage, client, url)
-        daten = abfrage(ANKER_ABFRAGE)["runtime"]
-        anker = {
-            reihe["rtId"]: (einziger_verweis(reihe["parent"]), reihe["obisCode"])
-            for reihe in vollstaendige_liste(daten["basicEnergyEnergyMeasurement"])
+def tagessummen_am_tag(abfrage, stammdaten, datum, *, pruefe_raster=False):
+    von, bis, intervalle = tagesintervalle(datum)
+    punkte = list(messreihen_am_tag(stammdaten, intervalle))
+    if not punkte:
+        raise ValueError("Keine Zählpunkt-Stammdaten für den Mandanten")
+
+    volle_reihen = {}
+    datensaetze = []
+    for punkt, erwartet, register in punkte:
+        if not erwartet:
+            continue
+        punkt_id = punkt["rtId"]
+        for code, anker in register.items():
+            if anker and erwartet == intervalle:
+                volle_reihen[anker] = (punkt_id, code)
+                continue
+            werte = lade_messreihe(abfrage, ARCHIVE_ID, anker or None, von, bis, intervalle)
+            werte = {ende: wert for ende, wert in werte.items() if ende in erwartet}
+            qualitaet = summiere_intervalle(erwartet, [werte])
+            datensaetze.append((
+                TENANT, datum, punkt_id, code, anker,
+                sum(menge for menge, _ in werte.values()) if werte else None,
+                qualitaet["kwh"], len(werte), qualitaet["fehlend"], qualitaet["ausgeschlossen"],
+            ))
+    if volle_reihen:
+        if pruefe_raster:
+            zeitstempel = lade_zeitstempel_mehrerer_anker(abfrage, ARCHIVE_ID, list(volle_reihen), datum)
+            for werte in zeitstempel.values():
+                pruefung = pruefe_zeitstempel(datum, werte)
+                if pruefung["doppelte_zeitstempel"] or pruefung["ungueltige_intervalle"]:
+                    raise ValueError("Ungültiges Messintervall im Tagesarchiv")
+        variablen = {
+            "archiv": ARCHIVE_ID, "anker": list(volle_reihen), "von": von.isoformat(), "bis": bis.isoformat(),
         }
-        if not anker or len(set(anker.values())) != len(anker) or any(not register for _, register in anker.values()):
-            raise ValueError("Ungültige Zählpunkt- oder Registerliste")
+        daten = abfrage(TAGESSUMMEN_ABFRAGE, variablen)["streamData"]["transientStreamDataQuery"]
+        ergebnisse = daten["groupingAggregation"]["items"]
+        gruppen = vollstaendige_liste(ergebnisse[0]["rows"]) if ergebnisse else []
+        datensaetze.extend(aggregierte_tagessummen(datum, volle_reihen, gruppen, leere_reihen=True))
+    return datensaetze
+
+
+def importiere_historie(von, bis):
+    """Ergänzt historische Lücken anhand der zum Liefertag aktiven Register."""
+    url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
+    with octomesh_client() as client, verbinde_tagessummen() as db:
+        abfrage = partial(octomesh_abfrage, client, url)
+        stammdaten = abfrage(STAMMDATEN)["runtime"]
         db.execute(IMPORT_SPERRABFRAGE)
         db.execute(SCHEMA)
         db.execute(IMPORTSTATUS_SCHEMA)
-        bereits_vollstaendig = {
-            tag for (tag,) in db.execute(
-                """
-                SELECT liefertag FROM tagessummen
-                WHERE mandant = %s AND liefertag BETWEEN %s AND %s
-                GROUP BY liefertag
-                HAVING count(*) = %s AND bool_and(fehlend = 0 AND kwh IS NOT NULL)
-                """,
-                (TENANT, von, bis, len(anker)),
-            )
-        }
+        vorhandene = {}
+        for tag, punkt, code, gelesen, fehlend, menge_vorhanden in db.execute(
+            """
+            SELECT liefertag, zaehlpunkt, register, gelesen, fehlend, kwh IS NOT NULL
+            FROM tagessummen WHERE mandant = %s AND liefertag BETWEEN %s AND %s
+            """,
+            (TENANT, von, bis),
+        ):
+            vorhandene.setdefault(tag, {})[punkt, code] = gelesen if menge_vorhanden and not fehlend else None
         db.commit()
+
         for offset in range((bis - von).days + 1):
             datum = von + dt.timedelta(days=offset)
-            if datum in bereits_vollstaendig:
+            _, _, intervalle = tagesintervalle(datum)
+            soll = {
+                (punkt["rtId"], code): len(erwartet)
+                for punkt, erwartet, register in messreihen_am_tag(stammdaten, intervalle)
+                if erwartet
+                for code in register
+            }
+            if soll and soll == vorhandene.get(datum):
                 continue
             with importtransaktion(db, datum, "historie") as importbeginn:
-                beginn, ende = tagesfenster(datum)
-                variablen = {
-                    "archiv": ARCHIVE_ID, "anker": list(anker), "von": beginn.isoformat(), "bis": ende.isoformat(),
-                }
-                daten = abfrage(TAGESSUMMEN_ABFRAGE, variablen)["streamData"]["transientStreamDataQuery"]
-                (ergebnis,) = daten["groupingAggregation"]["items"]
-                datensaetze = aggregierte_tagessummen(datum, anker, vollstaendige_liste(ergebnis["rows"]))
-                if not datensaetze:
-                    db.execute(
-                        IMPORTLAUF_SPEICHERN,
-                        (TENANT, datum, "historie", importbeginn, "keine_daten", 0, None, 0, None),
-                    )
-                    print(f"{datum} · keine archivierten Messwerte", flush=True)
-                    continue
+                datensaetze = tagessummen_am_tag(abfrage, stammdaten, datum)
+                geaendert = schreibe_tagessummen(db, datum, datensaetze, historie=True)
                 gelesen = sum(zeile[7] for zeile in datensaetze)
                 fehlend = sum(zeile[8] for zeile in datensaetze)
-                with db.cursor() as cursor:
-                    cursor.executemany(
-                        UPSERT + " AND (tagessummen.fehlend <> 0 OR tagessummen.kwh IS NULL)", datensaetze,
-                    )
-                    geaendert = cursor.rowcount
                 if geaendert:
                     db.execute(IMPORTSTATUS_SPEICHERN, (TENANT, datum, gelesen, fehlend))
                 db.execute(
                     IMPORTLAUF_SPEICHERN,
-                    (TENANT, datum, "historie", importbeginn, "erfolg", gelesen, fehlend, geaendert, None),
+                    (TENANT, datum, "historie", importbeginn, "erfolg" if gelesen else "keine_daten",
+                     gelesen, fehlend, geaendert, None),
                 )
             print(f"{datum} · {len(datensaetze)} Registerreihen · {gelesen} Werte · {fehlend} fehlen", flush=True)
 

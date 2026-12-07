@@ -88,4 +88,17 @@ def test_historie_erhaelt_qualitaetsmengen_und_markiert_fehlende_register():
     anker = {"a": ("punkt-a", "G.01"), "b": ("punkt-b", "G.03")}
     vorhandene, fehlende = aggregierte_tagessummen(datum, anker, [gruppe("L1", 99, "8.5"), gruppe("L3", 1, "1.5")])
     assert vorhandene[5:] == (Decimal(10), Decimal("8.5"), 100, 0, 1)
-    assert fehlende[5:] == (None, Decimal(0), 0, 100, 0)
+    assert fehlende[5:] == (None, None, 0, 100, 0)
+
+
+def test_import_unterscheidet_gemessene_null_von_fehlendem_wert():
+    datum = dt.date(2026, 12, 7)
+    anker = {"a": ("punkt-a", "G.01"), "b": ("punkt-b", "G.01")}
+    werte = {
+        "rtId": "a", "ObisCode": "G.01", "DataQuality": "L1", "Amount.Unit": "KWh",
+        "amountvalue_count": 96, "amountvalue_sum": 0, "amountvalue_min": 0,
+    }
+    gruppe = {"cells": {"items": [{"attributePath": feld, "value": wert} for feld, wert in werte.items()]}}
+    null, fehlend = aggregierte_tagessummen(datum, anker, [gruppe])
+    assert null[5:] == (Decimal(0), Decimal(0), 96, 0, 0)
+    assert fehlend[5:] == (None, None, 0, 96, 0)

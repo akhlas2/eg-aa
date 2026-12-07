@@ -9,11 +9,13 @@ configMapGenerator:
   - name: eg-aa-config
     literals:
       - OCTO_TENANT=eg-aa
+      - OCTO_ASSETS_URL=https://assets.machasing.com
+      - OCTO_TOKEN_URL=https://connect.machasing.com/connect/token
       - ZEITZONE=Europe/Vienna
       - EG_POSTGRES_HOST=eg-aa-postgres
       - EG_POSTGRES_PORT=5432
 images:
   - name: eg-aa-backend
     newName: ghcr.io/akhlas2/eg-aa
-    newTag: fh-a5d65fd
-    digest: sha256:3bf5420db801099ef1dd46b06febaf57792315af98d8e3074f82c271c43616ac
+    newTag: fh-teilnahme-b51bdf2112
+    digest: sha256:7f51e978facee151a764381f533fdfcee9bb8a6726896a2a338903c8d0d80199

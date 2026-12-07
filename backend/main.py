@@ -29,8 +29,8 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from auth import authentifiziere_benutzer, authentifiziere_service
 from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
-from grundabrechnung import KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
-from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden
+from grundabrechnung import STAMMDATEN, KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
+from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden, lade_tag
 from marktabrechnung import Marktseite, marktabrechnung_mit_beispielwerten
 from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, CLIENT_ID, CLIENT_SECRET, TENANT, token
 from tagessummen_db import (
@@ -234,7 +234,19 @@ def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict):
 
     # 3. Tagessummen abrufen und Tagesbilanz berechnen
     try:
-        tagessummen = tagessummen_daten(datum, datum)
+        if "zaehlpunkte" in qualitaet:
+            register = {}
+            for _, _, _, code, _, kwh, _, anzahl, fehlend, _ in lade_tag(datum):
+                if kwh is None or fehlend:
+                    raise ValueError("Erwartete Messwerte fehlen")
+                summe = register.setdefault(code, {"kwh": Decimal(0), "anzahl_werte": 0})
+                summe["kwh"] += kwh
+                summe["anzahl_werte"] += anzahl
+            tagessummen = {"mandant": TENANT, "tage": [
+                {"datum": datum.isoformat(), "register": register},
+            ]}
+        else:
+            tagessummen = tagessummen_daten(datum, datum)
         bilanz = berechne_tagesbilanz(tagessummen)
 
     except (httpx.HTTPError, RuntimeError) as fehler:
@@ -305,7 +317,7 @@ def qualitaet_eines_ankers(datum: dt.date, anker_id: str):
 
 
 
-from eg_data_quality import pruefe_eg_datenqualitaet, pruefe_eg_zeitraumtag
+from eg_data_quality import pruefe_eg_datenqualitaet, pruefe_stammdaten_tag
 
 
 @app.get(
@@ -329,7 +341,7 @@ def gesamtqualitaet(datum: dt.date):
             **ergebnis,
         }
 
-    except (httpx.HTTPError, RuntimeError):
+    except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError):
         raise HTTPException(
             status_code=502,
             detail="OctoMesh-Daten konnten nicht geladen werden",
@@ -489,16 +501,25 @@ def datenqualitaet_zeitraum_stream(von: dt.date, bis: dt.date):
     """Liefert je abgeschlossenem Prüftag eine JSON-Zeile."""
     datum = von
     try:
-        anker_ids = [reihe["rtId"] for reihe in lade_messdaten_anker()]
-        if not anker_ids or len(set(anker_ids)) != len(anker_ids):
-            raise ValueError("Keine eindeutigen Messreihen für den Mandanten")
         url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=30, headers={"Authorization": f"Bearer {token()}"}) as client:
             abfrage = partial(octomesh_abfrage, client, url)
+            stammdaten = abfrage(STAMMDATEN)["runtime"]
             for offset in range((bis - von).days + 1):
                 datum = von + dt.timedelta(days=offset)
                 client.headers["Authorization"] = f"Bearer {token()}"
-                ergebnis = pruefe_eg_zeitraumtag(abfrage, ARCHIVE_ID, anker_ids, datum)
+                tag = pruefe_stammdaten_tag(abfrage, ARCHIVE_ID, stammdaten, datum)
+                qualitaet = [zeile["datenqualitaet"] for zeile in tag["ergebnisse"]]
+                ergebnis = {
+                    "datum": datum.isoformat(),
+                    "messreihen": tag["anzahl_anker"],
+                    "vollstaendig": tag["zusammenfassung"]["vollstaendig"],
+                    "unvollstaendig": tag["zusammenfassung"]["unvollstaendig"],
+                    **{
+                        feld: sum(reihe[feld] for reihe in qualitaet)
+                        for feld in ("fehlende_intervalle", "doppelte_zeitstempel", "ungueltige_intervalle")
+                    },
+                }
                 yield json.dumps(ergebnis) + "\n"
     except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError) as fehler:
         log.warning("Datenqualitätsprüfung für %s fehlgeschlagen (%s)", datum, type(fehler).__name__)

@@ -1300,8 +1300,15 @@
         zeile.insertCell().textContent = punkt.name ?? "–";
         zeile.insertCell().textContent = punkt.nummer ?? "–";
         zeile.insertCell().textContent = `${punkt.vollstaendig} / ${punkt.gesamt}`;
-        const status = punkt.fehler ? "fehler" : punkt.vollstaendig < punkt.gesamt ? "unvollstaendig" : "vollstaendig";
-        zeile.insertCell().append(statusmarke(status));
+        const status = punkt.status ?? (punkt.fehler ? "fehler" : punkt.vollstaendig < punkt.gesamt ? "unvollstaendig" : "vollstaendig");
+        const meldung = {
+          keine_teilnahme: "Keine Teilnahme an diesem Liefertag",
+          keine_messreihe: "Noch keine Messreihe",
+          keine_messwerte: "Noch keine Messwerte"
+        }[status];
+        const zelle = zeile.insertCell();
+        if (meldung) zelle.textContent = meldung;
+        else zelle.append(statusmarke(status));
       }
       document.getElementById("zaehlpunktliste-tabelle").hidden = !auswahl.length;
       anzeigen("zaehlpunktliste-meldung", auswahl.length
@@ -1384,7 +1391,9 @@
         anzeigen("unvollstaendig", zusammenfassung.unvollstaendig);
         anzeigen("fehler", zusammenfassung.fehler);
         messreihen = datenqualitaet.ergebnisse;
-        zaehlpunkte = gruppiereZaehlpunkte(messreihen);
+        zaehlpunkte = datenqualitaet.zaehlpunkte
+          ? datenqualitaet.zaehlpunkte.map(punkt => ({ ...punkt, name: punkt.zaehlpunkt, nummer: punkt.zaehlpunktnummer }))
+          : gruppiereZaehlpunkte(messreihen);
         zeigeVerteilungsabgleich(tagesbilanz?.datenqualitaet?.verteilungsabgleich, datum, mandant);
         zeigeQualitaetsliste();
         zeigeZaehlpunktliste();
@@ -2732,6 +2741,12 @@
             ladeKundenverlauf(kunde.kundennummer, datum);
           });
           nummer.append(verlaufButton);
+          if (kunde.messstatus) {
+            const status = document.createElement("small");
+            status.textContent = kunde.messstatus === "keine_teilnahme"
+              ? "Keine Teilnahme an diesem Liefertag" : "Noch keine abrechenbaren Messwerte";
+            nummer.append(document.createElement("br"), status);
+          }
           zeile.append(nummer);
           for (const [feld] of abrechnungFelder) {
             zeile.insertCell().textContent = abrechnungWert(feld, kunde[feld]);

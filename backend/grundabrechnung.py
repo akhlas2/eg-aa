@@ -6,11 +6,12 @@ from functools import partial
 
 import httpx
 
-from data_quality import ZEITZONE
+from data_quality import VIERTELSTUNDE, ZEITZONE
 from marktabrechnung import IMCTagesabschluss, Marktseite, ordne_imc_abschluss_zu, simuliere_marktabrechnung
 
 VERBRAUCH = "1-1:2.9.0 G.03"
 GESAMTVERBRAUCH = "1-1:1.9.0 G.01"
+GESAMTERZEUGUNG = "1-1:2.9.0 G.01"
 ANGEBOT = "1-1:2.9.0 G.01T"
 UEBERSCHUSS = "1-1:2.9.0 P.01T"
 ABRECHENBAR = {"L1", "L2"}
@@ -69,7 +70,7 @@ STAMMDATEN = """
   ...MessdatenAnker
 } }
 fragment Verbraucher on EnergyCommunityConsumer {
-  rtId name state
+  rtId name state meteringPointNumber
   periods(ckTypeIds: ["EnergyCommunity/ParticipationPeriod"], first: 100) {
     totalCount pageInfo { hasNextPage } items { ...Abrechnungsteilnahme }
   }
@@ -78,7 +79,7 @@ fragment Verbraucher on EnergyCommunityConsumer {
   }
 }
 fragment Erzeuger on EnergyCommunityProducer {
-  rtId name state
+  rtId name state meteringPointNumber
   periods(ckTypeIds: ["EnergyCommunity/ParticipationPeriod"], first: 100) {
     totalCount pageInfo { hasNextPage } items { ...Abrechnungsteilnahme }
   }
@@ -139,6 +140,28 @@ def teilnahmeintervalle(punkt: dict, intervalle: set[dt.datetime], schritt: dt.t
         zeit for zeit in intervalle
         if any(beginn <= zeit - schritt < ende for beginn, ende in zeitraeume)
     }
+
+
+def messreihen_am_tag(stammdaten: dict, intervalle: set[dt.datetime]):
+    """Verbindet Zählpunkte, ihre Teilnahme und die Register des Mandanten."""
+    vorhandene_anker = {}
+    for messreihe in vollstaendige_liste(stammdaten["basicEnergyEnergyMeasurement"]):
+        punkt_id = einziger_verweis(messreihe["parent"])
+        register = messreihe["obisCode"]
+        anker = vorhandene_anker.setdefault(punkt_id, {})
+        if not register or register in anker:
+            raise ValueError("Register fehlt oder ist mehrfach zugeordnet")
+        anker[register] = messreihe["rtId"]
+
+    for typ, pflichtregister in (
+        ("energyCommunityConsumer", (GESAMTVERBRAUCH, VERBRAUCH)),
+        ("energyCommunityProducer", (GESAMTERZEUGUNG, ANGEBOT, UEBERSCHUSS)),
+    ):
+        for punkt in vollstaendige_liste(stammdaten[typ]):
+            erwartet = teilnahmeintervalle(punkt, intervalle, VIERTELSTUNDE)
+            anker = vorhandene_anker.get(punkt["rtId"], {})
+            register = {**dict.fromkeys(pflichtregister, ""), **anker}
+            yield punkt, erwartet, register
 
 
 def summiere_intervalle(intervalle, reihen) -> dict:
@@ -368,9 +391,11 @@ def lade_grundabrechnung(
         }
     ausgabe = []
     for kunde in kunden.values():
-        if not (kunde["verbrauch"] or kunde["erzeugung"]):
-            continue
         zeile = {"kundennummer": kunde["kundennummer"], **abrechnungszeile(kunde)}
+        if not (kunde["verbrauch"] or kunde["erzeugung"]):
+            zeile["messstatus"] = "keine_teilnahme"
+        elif not zeile["beruecksichtigt"]:
+            zeile["messstatus"] = "keine_werte"
         if angefragte_seite:
             marktmengen = kunde["marktmengen"]
             zeile["markt_basis_kwh"] = vollstaendige_menge(marktmengen)
