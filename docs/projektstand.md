@@ -2,11 +2,13 @@
 
 [Start](../README.md) · [Dashboard](dashboard.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md)
 
-**Prüfstand 09.12.2026.** EG-AA läuft lokal in WSL und im FH-Namespace `grp-eg-aa`. Öffentlich ist ausschließlich der Health-Check erreichbar. Die formale FH-Abnahme ist offen.
+**Prüfstand 09.12.2026.** EG-AA lässt sich lokal in WSL starten und läuft im FH-Namespace `grp-eg-aa`. Öffentlich ist ausschließlich der Health-Check erreichbar. Die formale FH-Abnahme ist offen.
 
 ## Inhaltsverzeichnis
 
 - [Nächste Schritte](#nächste-schritte)
+- [Vorführung am 11.12.2026](#vorführung-am-11122026)
+- [Bewusst zurückgestellt](#bewusst-zurückgestellt)
 - [Geprüfte Ergebnisse](#geprüfte-ergebnisse)
 - [Meilensteine](#meilensteine)
 - [Offene Zugänge und Zuständigkeiten](#offene-zugänge-und-zuständigkeiten)
@@ -22,6 +24,25 @@
 | **AIT- und IMC-Partnerlauf** | AIT-Historienabruf mit Testschlüssel aus der FH-Datenbank geprüft. Ausgehende AIT-Prognose und IMC-Testmarkt sind lokal durchgespielt. Optionale Partner-Referenzen im FH-Manifest vorbereitet und per Server-Dry-Run geprüft. Sie sind im laufenden Backend noch nicht aktiv. | Freigabe und erreichbarer EG-AA-Endpunkt für AIT, bestätigte AIT-/IMC-HTTPS-Ziele und Dienstzugänge, IMC-EG-ID und abgestimmter Liefertag. Positionsversand für den zugewiesenen FH-Testmarkt umsetzen und gemeinsam testen. [Partnerkonfiguration](schnittstellen.md#partnerzugänge-im-fh-cluster-vorbereiten) |
 | **Anmeldung und Netzgrenzen** | Reguläres Backend und separate FH-Rollen-Demo laufen. Demo-Mitgliedsrechte und technischer Dienstschlüssel im FH-Cluster sind geprüft. | INFRA/Security-Board bestätigen die OIDC-Registrierung und freigegebene Testrollen. INFRA muss die PostgreSQL-NetworkPolicy einrichten. Der öffentliche Health-Check hat eine geprüfte HTTPS-Adresse. Für das Dashboard fehlen persönlicher Browser-Login und der Test mit echten FH-Rollen. [FH-Nachweise und offene Punkte](fh-deployment.md#nachweise-und-offene-punkte) |
 | **Stammdaten und Labor 4b** | Neue Kunden und Zählpunkte bleiben bei fehlenden Werten sichtbar. Teilnahme wird pro Liefertag geprüft. Das separate Meldeprogramm ist lokal getestet. | Die Prüfung neuer Verteilungswerte bleibt zurückgestellt. Für den separaten Labor-4b-Auftrag fehlen bestätigte Adapteradresse und `MeterReporter`-Zugang. [Meldeablauf](betrieb.md#labor-4b--eigene-messwerte-melden) |
+
+## Vorführung am 11.12.2026
+
+| Anforderung aus Teams | Vorzeigbarer Stand |
+| --- | --- |
+| Laufendes Dashboard im FH-Kubernetes | Interne Rollen-Demo per Port-Forward. Für Bilanz und Rollen den **24.10.2026** wählen. Eigene Messreihe des Demo-Mitglieds und abgewiesenen Fremdzugriff anhand des [M3-Testprotokolls](m3-testprotokoll.md) zeigen. Für den Umgang mit fehlenden Messwerten eignet sich der [geprüfte 06.12.](liefertage.md#nachweis-im-dezember), solange die Lücke noch besteht. |
+| Lokale Simulation der Handelsplattform-Anbindung | Docker Desktop und den [lokalen Start](betrieb.md#lokal-starten) verwenden. Mit **26.10.2026** AIT-Testprognose aus Historie bis 24.10., IMC-Testposition, Testabschluss und Marktabrechnung zeigen. |
+| Applikationsdesign | [Architektur und Fachmodell](architektur.md) mit Umgebungen und Datenflüssen öffnen. |
+| DFD und Threat Model der eigenen EG | [DFD mit Vertrauensgrenzen](sicherheit.md#datenflussdiagramm-dfd-mit-vertrauensgrenzen) und [STRIDE-Modell](sicherheit.md#stride-bedrohungsmodell-v1) zeigen. |
+| Vorläufige Planung | Die [nächsten Schritte](#nächste-schritte) und [Zuständigkeiten](#offene-zugänge-und-zuständigkeiten) dieses Dokuments verwenden. |
+
+Das gesonderte Infrastruktur-Update kommt vom Infra-Team. Für die eigene Vorführung ist der interne Zugriff auf die Rollen-Demo bereits geprüft. Die formale Abnahme und der gemeinsame Partnerlauf stehen aus. [Aufgaben Team EG](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)
+
+## Bewusst zurückgestellt
+
+- Der öffentliche Ingress bleibt bei `/healthz`. Die Freigabe des regulären Dashboards hängt von OctoMesh-OIDC und dem Nachweis mit tatsächlichen FH-Rollen ab. Öffentliche Partnerpfade hängen von bestätigten Dienstidentitäten und dem freigegebenen Datenumfang ab. Die Rollen-Demo bleibt intern.
+- Der FH-Rollout der vorbereiteten AIT-/IMC-Referenzen folgt mit bestätigten Zielen und Zugangsdaten. Die lokale Simulation und der isolierte AIT-Abruf im FH-Cluster sind als getrennte Nachweise dokumentiert.
+- Die weitere Prüfung neuer Verteilungswerte bleibt offen und ist für die Vorführung kein Wartepunkt. EG-AA erzeugt keine Ersatzwerte und stößt die offizielle Verteilung nicht an. Für den Labor-4b-Meldeversuch fehlen bestätigter Adapter und `MeterReporter`. [Liefertage und Nachimport](liefertage.md)
+- Eine eigene CI/CD- oder Infrastrukturvorlage wurde für die Vorführung zurückgestellt. Den belegten manuellen Betrieb beibehalten, bis die gemeinsame Vorlage und die Rahmenbedingungen des Infra-Teams bestätigt sind. Der Service-Katalog nennt geplante Termine, die aktuelle Verfügbarkeit muss im Kurskanal bestätigt werden.
 
 ## Geprüfte Ergebnisse
 
@@ -70,7 +91,7 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 
 ## FH-Bereitstellung
 
-Das eigene EG-AA-Deployment läuft intern in `cloud-lab / grp-eg-aa`. Backend, Rollen-Demo und Importer nutzen das private Image `fh-liefertage-e343014fab`. Der PostgreSQL-Speicher ist gebunden. Die Rollen-Demo steht separat per Port-Forward bereit. Beim regulären Dashboard ist die Browser-Anmeldung offen. Der FH-Ingress veröffentlicht ausschließlich `/healthz`. Der Browser-Test ohne FH-VPN und die internen Port-Forwards waren erfolgreich. Beim Abgleich am 09.12. stimmte der Ingress mit dem Manifest überein. Die bereits vorbereiteten optionalen AIT-/IMC-Verweise sind die verbleibende Abweichung im internen Kustomize-Set. [Betriebsnachweis und Befehle](fh-deployment.md#öffentlicher-health-check)
+Das eigene EG-AA-Deployment läuft intern in `cloud-lab / grp-eg-aa`. Backend, Rollen-Demo und Importer nutzen das private Image `fh-liefertage-e343014fab`. Der Funktionsstand ist Commit `a8ab667`. Der PostgreSQL-Speicher ist gebunden. Die Rollen-Demo steht separat per Port-Forward bereit. Beim regulären Dashboard ist die Browser-Anmeldung offen. Der FH-Ingress veröffentlicht ausschließlich `/healthz`. Der Browser-Test ohne FH-VPN und die internen Port-Forwards waren erfolgreich. Beim Abgleich am 09.12. stimmte der Ingress mit dem Manifest überein. Die bereits vorbereiteten optionalen AIT-/IMC-Verweise sind die verbleibende Abweichung im internen Kustomize-Set. [Betriebsnachweis und Befehle](fh-deployment.md#öffentlicher-health-check)
 
 1. Lokalen AIT-/IMC-Ablauf und Backend-Zugriffsmatrix für die Vorführung vorbereiten. Testprotokoll nach Route, Rolle oder Client, erwarteter Entscheidung und HTTP-Status führen.
 2. AIT-Dienstzugang und Datenumfang bestätigen, dann den gemeinsamen Marktlauf mit AIT, IMC und Betreuung planen. Für die FH-Zugriffsmatrix freigegebene Testidentitäten beim Security-Board erfragen.

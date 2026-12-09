@@ -62,7 +62,7 @@ Die Service-Referenz bestimmt den Backend-Pod und den Zielport. Das Demo-Deploym
 
 ### Nachweis und Selbsttest
 
-**Abgleich mit dem FH-Cluster.** `kubectl diff` meldete für `deploy/fh/ingress.yaml` keine Abweichung. Das interne Kustomize-Set unterscheidet sich beim Backend nur durch die fünf vorbereiteten optionalen AIT-/IMC-Umgebungsvariablen. Ihre Verweise auf `eg-aa-partner` sind im laufenden Backend noch nicht ausgerollt. Backend, Rollen-Demo und Importer nutzen das festgelegte EG-AA-Image `fh-teilnahme-b51bdf2112`. PostgreSQL läuft mit gebundenem 2-GiB-PVC. Die getrennt gepflegte Rollen-Demo läuft mit Entwicklungsmodus, das reguläre Backend mit `DASHBOARD_DEV_MODE=0`. Bei der Abschlussprüfung wurde nichts neu ausgerollt.
+**Abgleich mit dem FH-Cluster.** `kubectl diff` meldete für `deploy/fh/ingress.yaml` keine Abweichung. Das interne Kustomize-Set unterscheidet sich beim Backend nur durch die fünf vorbereiteten optionalen AIT-/IMC-Umgebungsvariablen. Ihre Verweise auf `eg-aa-partner` sind im laufenden Backend noch nicht ausgerollt. Beim damaligen Ingress-Abgleich verwendeten Backend, Rollen-Demo und Importer noch das Image `fh-teilnahme-b51bdf2112`. Der aktuelle Funktionsstand `a8ab667` läuft mit `fh-liefertage-e343014fab`. PostgreSQL läuft mit gebundenem 2-GiB-PVC. Die getrennt gepflegte Rollen-Demo läuft mit Entwicklungsmodus, das reguläre Backend mit `DASHBOARD_DEV_MODE=0`. Bei der Abschlussprüfung wurde nichts neu ausgerollt.
 
 | Geprüft am 09.12.2026 | Ergebnis |
 | --- | --- |
