@@ -1,17 +1,19 @@
-# Hostname vor dem Einsatz mit INFRA bestätigen. Separat vom internen Dienst verwalten.
+# Separat anwenden. Nur der Health-Check ist öffentlich; TLS stellt die FH bereit.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: eg-aa-backend
   namespace: grp-eg-aa
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
 spec:
   ingressClassName: nginx
   rules:
     - host: eg-aa-backend.machasing.com
       http:
         paths:
-          - path: /
-            pathType: Prefix
+          - path: /healthz
+            pathType: Exact
             backend:
               service:
                 name: eg-aa-backend

@@ -81,7 +81,7 @@ Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Pa
 
 ## Partnerzugänge im FH-Cluster vorbereiten
 
-Das FH-Manifest liest die Partnerwerte optional aus einer ConfigMap und einem Secret im Namespace `grp-eg-aa`. Damit kann das laufende Backend ohne Partnerkonfiguration starten. Sobald bestätigte Werte im Cluster vorliegen, übernimmt das Backend sie beim nächsten Start.
+Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die ausgehenden AIT-/IMC-Zugriffe in `grp-eg-aa`. Beim Clusterabgleich am 09.12.2026 standen diese Referenzen nur im vorbereiteten Manifest. Für den gemeinsamen Partnerlauf die bestätigten Werte in `eg-aa-partner` bereitstellen und das Backend mit den Manifest-Verweisen ausrollen. Der öffentliche Ingress veröffentlicht derzeit ausschließlich den [Health-Check](fh-deployment.md#öffentlicher-health-check). Der technische AIT-Historienabruf wurde intern mit einem Testschlüssel nachgewiesen.
 
 | Richtung | FH-Konfiguration | Aktuell unterstützter Zugriff |
 |---|---|---|
