@@ -28,6 +28,7 @@ from ait_tagessummen import router as ait_router
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from auth import authentifiziere_benutzer, authentifiziere_service
+from dashboard_liefertag import beobachtete_rohmengen, quellenstatus, termine
 from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
 from grundabrechnung import STAMMDATEN, KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden, lade_tag
@@ -36,6 +37,7 @@ from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, CLIENT_ID, CLIENT_SECRET, TEN
 from tagessummen_db import (
     lade_importlaeufe,
     lade_importstatus,
+    lade_tagesimport,
     lade_monatsprofil,
     lade_nettoverlauf,
     lade_ist_vergleich,
@@ -216,7 +218,7 @@ def eg_tagesbilanz(datum: dt.date):
     return bilanz_mit_qualitaet(datum, qualitaet)
 
 
-def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict):
+def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict, datensaetze=None):
     zusammenfassung = qualitaet["zusammenfassung"]
 
     if (
@@ -236,7 +238,8 @@ def bilanz_mit_qualitaet(datum: dt.date, qualitaet: dict):
     try:
         if "zaehlpunkte" in qualitaet:
             register = {}
-            for _, _, _, code, _, kwh, _, anzahl, fehlend, _ in lade_tag(datum):
+            reihen = lade_tag(datum) if datensaetze is None else datensaetze
+            for _, _, _, code, _, kwh, _, anzahl, fehlend, _ in reihen:
                 if kwh is None or fehlend:
                     raise ValueError("Erwartete Messwerte fehlen")
                 summe = register.setdefault(code, {"kwh": Decimal(0), "anzahl_werte": 0})
@@ -799,24 +802,56 @@ def dashboard_uebersicht(
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
-    qualitaet = gesamtqualitaet(datum)
-    bilanzfehler = None
+    jetzt = dt.datetime.now(dt.timezone.utc)
+    heute = jetzt.astimezone(ZEITZONE).date()
+    ergebnis = {
+        "mandant": TENANT, "datum": datum.isoformat(), "tagesbilanz": None,
+        "bilanzfehler": None, "datenqualitaet": None, "rohmengen": None,
+        "werte_ausserhalb_l1_l2": None,
+    }
+    if datum > heute:
+        return {**ergebnis, "status": "zukunft", "termine": {}, "postgresql_status": None}
+
+    geplant = termine(datum)
+    ergebnis["termine"] = geplant
+    if datum == heute:
+        return {**ergebnis, "status": "laeuft", "postgresql_status": "nicht_faellig"}
+
     try:
-        bilanz = bilanz_mit_qualitaet(datum, qualitaet)
+        speicherstatus = lade_tagesimport(TENANT, datum)
+    except (RuntimeError, psycopg.Error):
+        speicherstatus = "db_fehler"
+    if speicherstatus == "nicht_importiert" and jetzt < geplant["import"]:
+        speicherstatus = "nicht_faellig"
+    ergebnis["postgresql_status"] = speicherstatus
+
+    try:
+        qualitaet = gesamtqualitaet(datum)
+    except HTTPException as fehler:
+        if fehler.status_code != 502:
+            raise
+        return {**ergebnis, "status": "abruffehler", "bilanzfehler": fehler.detail}
+    ergebnis["datenqualitaet"] = qualitaet
+
+    datensaetze = []
+    try:
+        if "zaehlpunkte" in qualitaet and qualitaet["anzahl_anker"]:
+            datensaetze = lade_tag(datum)
+            ergebnis["werte_ausserhalb_l1_l2"] = sum(zeile[9] for zeile in datensaetze)
+        ergebnis["tagesbilanz"] = bilanz_mit_qualitaet(datum, qualitaet, datensaetze)
+    except (httpx.HTTPError, RuntimeError):
+        return {**ergebnis, "status": "abruffehler",
+                "bilanzfehler": "Tagessummen konnten nicht aus OctoMesh geladen werden."}
+    except (ValueError, KeyError, TypeError, ArithmeticError):
+        return {**ergebnis, "status": "unvollstaendig", "bilanzfehler": "Messdaten oder Intervalle sind ungültig."}
     except HTTPException as fehler:
         if fehler.status_code not in (422, 502):
             raise
-        bilanz = None
-        bilanzfehler = (
-            "Messdaten unvollständig oder ungültig."
-            if fehler.status_code == 422
-            else "Tagessummen konnten nicht aus OctoMesh geladen werden."
-        )
+        if fehler.status_code == 502:
+            return {**ergebnis, "status": "abruffehler", "bilanzfehler": fehler.detail}
+        ergebnis["bilanzfehler"] = "Die vollständige Tagesbilanz ist noch nicht verfügbar."
 
-    return {
-        "mandant": TENANT,
-        "datum": datum.isoformat(),
-        "tagesbilanz": bilanz,
-        "bilanzfehler": bilanzfehler,
-        "datenqualitaet": qualitaet,
-    }
+    ergebnis["status"] = quellenstatus(qualitaet, ergebnis["tagesbilanz"], datensaetze, geplant, jetzt)
+    if datensaetze and ergebnis["tagesbilanz"] is None:
+        ergebnis["rohmengen"] = beobachtete_rohmengen(datensaetze)
+    return ergebnis

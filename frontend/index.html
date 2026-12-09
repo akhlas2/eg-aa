@@ -463,7 +463,7 @@
       </div>
       <div class="bereich">
         <div class="steuerung">
-          <div><label for="monatsprofil-bis">Bis Liefertag</label><input id="monatsprofil-bis" type="date"></div>
+          <div><label for="monatsprofil-bis">Bis Liefertag (D)</label><input id="monatsprofil-bis" type="date"></div>
           <button id="monatsprofil-laden" class="sekundaer" type="button">Aktualisieren</button>
         </div>
         <p id="monatsprofil-status" class="zeitraum statuszeile" role="status"></p>
@@ -519,7 +519,7 @@
             <p class="hinweis">EG-AA · kWh je Viertelstunde · Gespeichert in PostgreSQL</p>
           </div>
           <form id="tagesprofil-formular" class="steuerung">
-            <div><label for="tagesprofil-datum">Liefertag auswählen</label><input id="tagesprofil-datum" type="date" required></div>
+            <div><label for="tagesprofil-datum">Liefertag (D) auswählen</label><input id="tagesprofil-datum" type="date" required></div>
             <button type="submit" class="sekundaer">Profil laden</button>
           </form>
         </div>
@@ -565,7 +565,7 @@
         <button id="importstatus-laden" class="sekundaer" type="button">Übersicht aktualisieren</button>
       </header>
       <section class="bereich uebersicht-tag" aria-labelledby="uebersicht-tag-titel">
-        <h2 id="uebersicht-tag-titel">Gewählter Liefertag</h2>
+        <h2 id="uebersicht-tag-titel">Gewählter Liefertag (D)</h2>
         <div id="platz-uebersicht"></div>
         <dl class="kennzahlen" id="uebersicht-tag-ergebnis" hidden>
           <div class="kennzahl"><dt>Nettoenergie am Liefertag</dt><dd class="kennzahl-wert" id="uebersicht-tag-netto">–</dd><dd class="hinweis" id="uebersicht-tag-position"></dd></div>
@@ -654,10 +654,20 @@
         <div id="platz-tagesbilanz">
           <form class="bereich" id="tagesansichten-steuerung">
             <div class="steuerung">
-              <div><label for="tagesdatum">Liefertag auswählen</label><input id="tagesdatum" type="date" required></div>
+              <div><label for="tagesdatum">Liefertag (D) auswählen</label><input id="tagesdatum" type="date" aria-describedby="liefertag-hinweis" required></div>
               <button type="submit" id="tagesansichten-laden">Daten laden</button>
             </div>
+            <p class="hinweis" id="liefertag-hinweis">D ist der Tag, an dem Energie verbraucht oder erzeugt wird. Die Laborplattform simuliert den Vortag ab 05:30 Uhr im Winter und verteilt die Energie ab 21:00 Uhr (D+1, Wiener Zeit). Der automatische Import folgt ab 21:30 Uhr. Im Sommer liegen diese drei Zeiten eine Stunde später.</p>
             <p class="zeitraum statuszeile" id="tagesansichten-status" role="status"></p>
+            <p class="hinweis" id="tagesansichten-import" hidden></p>
+            <section id="tagesansichten-rohdaten" aria-labelledby="tagesansichten-rohdaten-titel" hidden>
+              <h3 id="tagesansichten-rohdaten-titel">Vorläufige Rohmengen</h3>
+              <p class="hinweis">Summe der verfügbaren Rohmesswerte (L1/L2). Fehlende Werte bleiben offen. Diese Mengen werden nur hier angezeigt.</p>
+              <dl class="kennzahlen">
+                <div class="kennzahl"><dt>Erfasster Verbrauch</dt><dd class="kennzahl-wert" id="rohmengen-verbrauch">–</dd><dd class="hinweis" id="rohmengen-verbrauch-werte"></dd></div>
+                <div class="kennzahl"><dt>Erfasste Erzeugung</dt><dd class="kennzahl-wert" id="rohmengen-erzeugung">–</dd><dd class="hinweis" id="rohmengen-erzeugung-werte"></dd></div>
+              </dl>
+            </section>
           </form>
         </div>
         <div class="bereich" id="tagesbilanz-fehlt" hidden>
@@ -696,7 +706,7 @@
       <div id="ansicht-nettoverlauf" hidden>
       <section class="bereich bilanzkarte" aria-labelledby="nettoverlauf-titel">
         <div class="steuerung analyse-filter">
-          <div><label for="nettoverlauf-bis">Bis Liefertag</label><input id="nettoverlauf-bis" type="date"></div>
+          <div><label for="nettoverlauf-bis">Bis Liefertag (D)</label><input id="nettoverlauf-bis" type="date"></div>
           <button id="nettoverlauf-laden" class="sekundaer" type="button">Aktualisieren</button>
         </div>
         <p id="nettoverlauf-status" class="zeitraum" role="status"></p>
@@ -771,8 +781,8 @@
         <h2 id="qualitaetszeitraum-titel">Datenqualität von–bis</h2>
         <p class="hinweis">Prüft die Viertelstunden-Zeitstempel aller EG-AA-Messreihen direkt in OctoMesh. Die Ergebnisse erscheinen Tag für Tag.</p>
         <form id="qualitaetszeitraum-formular" class="steuerung">
-          <div><label for="qualitaetszeitraum-von">Von Liefertag</label><input id="qualitaetszeitraum-von" type="date" required></div>
-          <div><label for="qualitaetszeitraum-bis">Bis Liefertag</label><input id="qualitaetszeitraum-bis" type="date" required></div>
+          <div><label for="qualitaetszeitraum-von">Von Liefertag (D)</label><input id="qualitaetszeitraum-von" type="date" required></div>
+          <div><label for="qualitaetszeitraum-bis">Bis Liefertag (D)</label><input id="qualitaetszeitraum-bis" type="date" required></div>
           <button type="submit" id="qualitaetszeitraum-start">Zeitraum prüfen</button>
           <button type="button" class="sekundaer" id="qualitaetszeitraum-stop" hidden>Abbrechen</button>
         </form>
@@ -830,10 +840,11 @@
     </section>
     <section class="bereich" id="ansicht-abrechnung" role="tabpanel" aria-labelledby="tab-abrechnung" hidden>
       <div id="datum-steuerung">
-        <label for="datum">Liefertag auswählen</label>
+        <label for="datum">Liefertag (D) auswählen</label>
         <input type="date" id="datum" value="2026-10-23">
       </div>
       <h2 id="abrechnung-titel">Grundabrechnung je Kunde</h2>
+      <p class="hinweis">Die Grundabrechnung für D setzt die Verteilungswerte des Folgetags (D+1) voraus.</p>
       <p class="hinweis">Berücksichtigt werden Viertelstundenwerte mit Qualität L1 oder L2. Gedeckter Verbrauch = G.03. Verteilte Erzeugung = eingebrachte Erzeugung (G.01T) minus Überschuss (P.01T).</p>
       <div id="markt-test-auswahl" hidden>
         <label for="markt-test">Marktabrechnung (lokaler Test)</label>
@@ -972,9 +983,10 @@
       </header>
       <section class="bereich">
         <div class="steuerung">
-          <div><label for="prognose-datum">Liefertag auswählen</label><input id="prognose-datum" type="date" value="2026-10-26"></div>
+          <div><label for="prognose-datum">Liefertag (D) auswählen</label><input id="prognose-datum" type="date" value="2026-10-26"></div>
           <button type="button" id="prognose-beispiel" class="sekundaer">Lokales Beispiel · 26.10.2026</button>
         </div>
+        <p class="hinweis">Für die Prognose für D zählt nur die Historie bis D−2. Die Tagesposition muss vor dem Marktschluss des gewählten Testmarkts vorliegen.</p>
         <ol class="prognose-schritte">
           <li id="prognose-schritt-auftrag" data-aktiv="true">
             <h3>1. Prognose anfragen</h3>
@@ -1073,6 +1085,15 @@
     const deutscheDatumsfelder = new Map();
     const deutschDatum = iso => iso ? iso.split("-").reverse().join(".") : "";
 
+    const wienDatumFormat = new Intl.DateTimeFormat("de-AT", {
+      timeZone: "Europe/Vienna", year: "numeric", month: "2-digit", day: "2-digit"
+    });
+    const wienerHeute = () => liesDeutschesDatum(wienDatumFormat.format(new Date()));
+    const wienTerminFormat = new Intl.DateTimeFormat("de-AT", {
+      timeZone: "Europe/Vienna", dateStyle: "short", timeStyle: "short"
+    });
+    const wienTermin = iso => wienTerminFormat.format(new Date(iso)) + " (Wiener Zeit)";
+
     function liesDeutschesDatum(text) {
       const eingabe = text.trim();
       if (!eingabe) return "";
@@ -1088,6 +1109,7 @@
       const textfeld = deutscheDatumsfelder.get(feld);
       textfeld.value = deutschDatum(feld.value);
       textfeld.setCustomValidity("");
+      if (feld.id !== "prognose-datum") feld.max = wienerHeute();
     }
 
     for (const feld of document.querySelectorAll('input[type="date"]')) {
@@ -1102,6 +1124,8 @@
       textfeld.inputMode = "numeric";
       textfeld.autocomplete = "off";
       textfeld.required = feld.required;
+      const hinweis = feld.getAttribute("aria-describedby");
+      if (hinweis) textfeld.setAttribute("aria-describedby", hinweis);
       beschriftung.htmlFor = textfeld.id;
       feld.required = false;
       feld.tabIndex = -1;
@@ -1118,7 +1142,9 @@
       textfeld.addEventListener("input", () => {
         const iso = liesDeutschesDatum(textfeld.value);
         feld.value = iso || "";
-        textfeld.setCustomValidity(iso === null ? "Bitte ein gültiges Datum als TT.MM.JJJJ eingeben." : "");
+        if (feld.id !== "prognose-datum") feld.max = wienerHeute();
+        textfeld.setCustomValidity(iso === null ? "Bitte ein gültiges Datum als TT.MM.JJJJ eingeben."
+          : feld.max && iso > feld.max ? "Dieser Liefertag liegt in der Zukunft." : "");
       });
       textfeld.addEventListener("change", () => {
         if (textfeld.validity.customError) return;
@@ -1201,7 +1227,8 @@
     const nurAuffaellige = document.getElementById("qualitaet-nur-auffaellig");
     const zaehlpunktSuche = document.getElementById("zaehlpunkt-suche");
     const messstatusText = { vollstaendig: "Vollständig", unvollstaendig: "Unvollständig", fehler: "Abruffehler" };
-    const tagesErgebnisIds = ["uebersicht-tag-ergebnis", "tagesbilanz-fehlt", "tagesbilanz-ergebnis", "datenqualitaet-ergebnis", "zaehlpunkte-ergebnis"];
+    const tagesErgebnisIds = ["uebersicht-tag-ergebnis", "tagesbilanz-fehlt", "tagesbilanz-ergebnis", "datenqualitaet-ergebnis", "zaehlpunkte-ergebnis",
+      "tagesansichten-import", "tagesansichten-rohdaten"];
     let tagesAnfrage;
     let messreihen = [];
     let zaehlpunkte = [];
@@ -1347,6 +1374,51 @@
       details.hidden = false;
     }
 
+    const liefertagStatus = {
+      zukunft: "Dieser Liefertag liegt in der Zukunft.",
+      laeuft: "Dieser Liefertag läuft noch.",
+      keine_teilnahme: "Für diesen Liefertag ist kein Zählpunkt zur Teilnahme vorgesehen.",
+      rohdaten_fehlen: "Rohmessdaten sind in OctoMesh noch nicht verfügbar.",
+      verteilung_ausstehend: "Rohmessdaten sind vorhanden. Die D+1-Verteilung steht aus.",
+      verteilung_fehlt: "Rohmessdaten sind vorhanden. Die Verteilungswerte fehlen nach dem geplanten D+1-Termin.",
+      unvollstaendig: "Messwerte sind teilweise unvollständig oder ungültig.",
+      vollstaendig: "Die Tagesbilanz aus OctoMesh ist vollständig.",
+      abruffehler: "Der Abruf aus OctoMesh ist fehlgeschlagen."
+    };
+    const tagesimportText = {
+      nicht_faellig: "Der Tagesimport nach PostgreSQL ist noch nicht fällig.",
+      nicht_importiert: "Der Liefertag ist noch nicht in PostgreSQL gespeichert.",
+      unvollstaendig: "PostgreSQL enthält eine unvollständige Fassung des Liefertags.",
+      gespeichert: "Die Tagessummen sind in PostgreSQL gespeichert.",
+      importfehler: "Der letzte Tagesimport ist fehlgeschlagen. Siehe Importprotokoll.",
+      db_fehler: "Der PostgreSQL-Status konnte gerade nicht abgerufen werden."
+    };
+
+    function zeigeLiefertagStatus(status, termine, postgresqlStatus, rohmengen, ausserhalbL1L2) {
+      const naechster = { laeuft: "rohdaten", rohdaten_fehlen: "rohdaten", verteilung_ausstehend: "verteilung" }[status];
+      const termin = termine[naechster];
+      const meldung = liefertagStatus[status];
+      tagesStatus.textContent = meldung + (termin && new Date(termin) > new Date()
+        ? ` Vorgesehen ab ${wienTermin(termin)}.` : "");
+      if (ausserhalbL1L2 > 0) {
+        tagesStatus.textContent += ` OctoMesh meldet ${ausserhalbL1L2} Werte außerhalb von L1/L2, etwa Schätzungen oder manuelle Korrekturen. Diese Werte zählen nicht für die Abrechnung.`;
+      }
+      tagesStatus.classList.toggle("fehler", status === "abruffehler");
+
+      const importMeldung = document.getElementById("tagesansichten-import");
+      importMeldung.hidden = !tagesimportText[postgresqlStatus];
+      importMeldung.textContent = (tagesimportText[postgresqlStatus] ?? "") + (postgresqlStatus === "nicht_faellig"
+        ? ` Vorgesehen ab ${wienTermin(termine.import)}.` : "");
+
+      if (rohmengen && Object.values(rohmengen).some(menge => menge.werte > 0)) {
+        for (const [richtung, menge] of Object.entries(rohmengen)) {
+          anzeigen(`rohmengen-${richtung}`, kwh(menge.kwh));
+          anzeigen(`rohmengen-${richtung}-werte`, `${menge.werte} / ${menge.erwartet} Viertelstundenwerte`);
+        }
+        document.getElementById("tagesansichten-rohdaten").hidden = false;
+      }
+    }
+
     async function ladeTagesansichten(initial = false) {
       tagesAnfrage?.abort();
       for (const id of tagesErgebnisIds) document.getElementById(id).hidden = true;
@@ -1376,10 +1448,12 @@
         schlageQualitaetszeitraumVor(datum);
         const antwort = await fetch(`/dashboard/api/uebersicht?datum=${encodeURIComponent(datum)}`, { cache: "no-store", signal });
         if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
-        const { tagesbilanz, bilanzfehler, datenqualitaet, mandant } = await antwort.json();
+        const { tagesbilanz, bilanzfehler, datenqualitaet, mandant, status, termine, postgresql_status, rohmengen, werte_ausserhalb_l1_l2 } = await antwort.json();
         if (signal.aborted) return;
 
-        zeigeEinzeltagesbilanz(tagesbilanz, bilanzfehler);
+        zeigeLiefertagStatus(status, termine, postgresql_status, rohmengen, werte_ausserhalb_l1_l2);
+        if (!datenqualitaet) return;
+        zeigeEinzeltagesbilanz(tagesbilanz, bilanzfehler ?? liefertagStatus[status]);
         const zusammenfassung = datenqualitaet.zusammenfassung;
         anzeigen("uebersicht-tag-netto", kwh(tagesbilanz?.netto_kwh));
         anzeigen("uebersicht-tag-position", tagesbilanz ? nettoPositionText[tagesbilanz.position] : "Tagesbilanz nicht verfügbar");
@@ -1400,7 +1474,6 @@
         document.getElementById("datenqualitaet-ergebnis").hidden = false;
         document.getElementById("zaehlpunkte-ergebnis").hidden = false;
         document.getElementById("uebersicht-tag-ergebnis").hidden = false;
-        tagesStatus.textContent = `OctoMesh-Daten für ${liefertag(datum)} geladen.`;
       } catch {
         if (!signal.aborted) {
           tagesStatus.className = "zeitraum statuszeile fehler";
@@ -1766,11 +1839,12 @@
     let monatswerte = [];
 
     const nettoStatusText = {
-      nicht_importiert: "Import fehlt",
+      nicht_importiert: "Noch nicht nach PostgreSQL importiert",
       unvollstaendig: "Messdaten unvollständig"
     };
     const nettoPositionText = { DEMAND: "Bedarf", OFFER: "Angebot", BALANCED: "Ausgeglichen" };
-    const nettoTagStatus = tag => nettoStatusText[tag.status] ?? nettoPositionText[tag.position];
+    const nettoTagStatus = tag => tag.status === "nicht_importiert" && tag.datum === wienerHeute()
+      ? "Liefertag läuft noch" : nettoStatusText[tag.status] ?? nettoPositionText[tag.position];
     const nettoText = netto => Math.abs(netto) >= 1000
       ? (netto / 1000).toLocaleString("de-AT", { maximumFractionDigits: 2, signDisplay: "exceptZero" }) + " MWh"
       : kwh(netto);
@@ -2133,6 +2207,10 @@
       tagesprofilZeilen.replaceChildren();
       tagesprofilErgebnis.hidden = true;
       tagesprofilStatus.className = "statuszeile";
+      if (datum === wienerHeute()) {
+        tagesprofilStatus.textContent = liefertagStatus.laeuft + " Das gespeicherte Profil folgt nach D+1.";
+        return;
+      }
       tagesprofilStatus.textContent = "Viertelstundenwerte werden geladen …";
       try {
         const parameter = new URLSearchParams(datum ? { datum } : {});
@@ -2150,7 +2228,7 @@
           profil = await nachimport.json();
           if (anfrage.signal.aborted) return;
           if (!nachimport.ok) {
-            tagesprofilStatus.classList.add("fehler");
+            if (nachimport.status !== 409) tagesprofilStatus.classList.add("fehler");
             tagesprofilStatus.textContent = [409, 502].includes(nachimport.status)
               ? profil.detail : "Die Viertelstundenwerte konnten gerade nicht nachgeladen werden.";
             return;

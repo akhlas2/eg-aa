@@ -25,18 +25,20 @@
 
 ## Geprüfte Ergebnisse
 
+[Zeitplan, vorläufige Rohmengen und FH-Prüfung der Liefertage](liefertage.md)
+
 | Bereich | Ergebnis |
 |---|---|
 | Eigene Anwendung | [Lokales Dashboard](http://127.0.0.1:8000/dashboard) mit Ist-Bilanz, Energieprofilen, Datenqualität und Kundenauswertung erreichbar. [Rundgang mit Screenshots](dashboard.md) |
-| Historie | PostgreSQL enthält **734 vollständige Tage** vom 02.12.2024 bis 05.12.2026. Am jüngsten gespeicherten Liefertag zeigte der Jahresfilter 365 von 365 vollständigen Tagen. |
+| Historie | Im FH-Speicher waren am 09.12.2026 alle **736 Tage** vom 02.12.2024 bis 07.12.2026 vorhanden. **735 Tage** sind vollständig. Am 06.12. fehlen nachweislich zwölf Viertelstundenwerte aus OctoMesh. [Importprüfstand](fh-deployment.md#messdaten-und-importstand-am-09122026) |
 | OctoMesh-Datenqualität | Für den historischen Prüfzeitraum 24.–26.10.2026 nahmen 16 Zählpunkte mit 36 Messreihen teil. Alle erwarteten Reihen waren vollständig. Damit ist der Zeitumstellungstag mit 100 Viertelstunden enthalten. |
 | Fachliche Referenzbilanz | Am **24.10.2026** betrugen der Verbrauch **1.438,391 kWh**, die Eigendeckung **816,124 kWh**, der Überschuss **146,002 kWh** und die Fehlmenge **622,267 kWh**. Die Ist-Nettoenergie ergibt **−476,265 kWh**. |
 | Lokaler AIT-/IMC-Ablauf | EG-Historie vom 24.10.2026, Testprognose für den **26.10.2026**, bestätigte lokale Position über **476,265 kWh Bedarf**. Wiederholung liefert dieselbe Positions-ID. |
 | Rollen-Demo | Lokal und im FH-Cluster geprüft. Für die eigene Messreihe erhielt das FH-Demo-Mitglied HTTP 200. Für eine andere Messreihe, die EG-Gesamtsicht und die Grundabrechnung erhielt es HTTP 403. |
 | Tagesprofile und Verteilung | Sechs Liefertage mit gespeicherten Viertelstunden am 04.12.2026 geprüft. Weitere Tage lassen sich bei vollständigen Tagessummen nachladen. Der Verteilungsabgleich ergab bei drei historischen Liefertagen 0,000 kWh Differenz. |
-| Tests | **163 Backend-Tests** mit aktiviertem PostgreSQL-Nachmeldetest bestanden. Geprüft sind unter anderem Grundabrechnung, Teilnahme am Liefertag, Dashboard-Zugriff, vertrauliche JSON-Einzelabrufe, eigene IMC-Geschäfte und der Positions-Ist-Vergleich. [M3-Testprotokoll](m3-testprotokoll.md) · [M4-Randfälle](betrieb.md#m4-randfälle-lokal-prüfen) |
+| Tests | **171 Backend-Tests** mit aktiviertem PostgreSQL-Nachmeldetest bestanden. Geprüft sind unter anderem Grundabrechnung, Teilnahme am Liefertag, Dashboard-Zugriff, vertrauliche JSON-Einzelabrufe, eigene IMC-Geschäfte und der Positions-Ist-Vergleich. [M3-Testprotokoll](m3-testprotokoll.md) · [M4-Randfälle](betrieb.md#m4-randfälle-lokal-prüfen) |
 | PostgreSQL-Wiederherstellung | Lokale Sicherung in separatem Testcontainer wiederhergestellt. Tagessummen, Viertelstunden, Importstatus und Importprotokoll stimmen zeilen- und prüfsummengenau überein. [Prüfbefehl und Ergebnis](betrieb.md#postgresql-wiederherstellung-prüfen) |
-| FH-Betrieb | Reguläres Backend, separate Rollen-Demo, Importer und PostgreSQL laufen. Der FH-Historienimport enthält 734 vollständige Liefertage. Das reguläre Dashboard und die Rollen-Demo sind per Port-Forward erreichbar. Der [öffentliche Health-Check](fh-deployment.md#öffentlicher-health-check) liefert HTTPS 200 und HTTP 308. |
+| FH-Betrieb | Reguläres Backend, separate Rollen-Demo, Importer und PostgreSQL laufen. Der tägliche FH-Import und die Wiederholung unvollständiger Liefertage sind im Importprotokoll nachgewiesen. Das reguläre Dashboard und die Rollen-Demo sind per Port-Forward erreichbar. Der [öffentliche Health-Check](fh-deployment.md#öffentlicher-health-check) liefert HTTPS 200 und HTTP 308. |
 
 Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Testdienst verwendet für seine Prognose reproduzierbare historische Daten, sodass die Beispielwerte übereinstimmen.
 
@@ -68,7 +70,7 @@ Die Ist-Bilanz und die lokale Testprognose sind zwei separate Nachweise. Der Tes
 
 ## FH-Bereitstellung
 
-Das eigene EG-AA-Deployment läuft intern in `cloud-lab / grp-eg-aa`. Backend und Importer nutzen das private Image `fh-teilnahme-b51bdf2112`. Der PostgreSQL-Speicher ist gebunden. Die Rollen-Demo steht separat per Port-Forward bereit. Beim regulären Dashboard ist die Browser-Anmeldung offen. Der FH-Ingress veröffentlicht ausschließlich `/healthz`. Der Browser-Test ohne FH-VPN und die internen Port-Forwards waren erfolgreich. Beim Abgleich am 09.12. stimmte der Ingress mit dem Manifest überein. Die bereits vorbereiteten optionalen AIT-/IMC-Verweise sind die verbleibende Abweichung im internen Kustomize-Set. [Betriebsnachweis und Befehle](fh-deployment.md#öffentlicher-health-check)
+Das eigene EG-AA-Deployment läuft intern in `cloud-lab / grp-eg-aa`. Backend, Rollen-Demo und Importer nutzen das private Image `fh-liefertage-e343014fab`. Der PostgreSQL-Speicher ist gebunden. Die Rollen-Demo steht separat per Port-Forward bereit. Beim regulären Dashboard ist die Browser-Anmeldung offen. Der FH-Ingress veröffentlicht ausschließlich `/healthz`. Der Browser-Test ohne FH-VPN und die internen Port-Forwards waren erfolgreich. Beim Abgleich am 09.12. stimmte der Ingress mit dem Manifest überein. Die bereits vorbereiteten optionalen AIT-/IMC-Verweise sind die verbleibende Abweichung im internen Kustomize-Set. [Betriebsnachweis und Befehle](fh-deployment.md#öffentlicher-health-check)
 
 1. Lokalen AIT-/IMC-Ablauf und Backend-Zugriffsmatrix für die Vorführung vorbereiten. Testprotokoll nach Route, Rolle oder Client, erwarteter Entscheidung und HTTP-Status führen.
 2. AIT-Dienstzugang und Datenumfang bestätigen, dann den gemeinsamen Marktlauf mit AIT, IMC und Betreuung planen. Für die FH-Zugriffsmatrix freigegebene Testidentitäten beim Security-Board erfragen.

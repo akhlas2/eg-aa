@@ -108,6 +108,38 @@ def lade_importstatus(mandant: str) -> dict:
     }
 
 
+def lade_tagesimport(mandant: str, datum: dt.date) -> str:
+    """Liest den Status des Tagesimports ohne einen Viertelstundenabruf einzubeziehen."""
+    with verbinde_tagessummen() as db:
+        summen, laeufe = db.execute(
+            "SELECT to_regclass('tagessummen'), to_regclass('importlaeufe')"
+        ).fetchone()
+        if laeufe:
+            letzter = db.execute(
+                """
+                SELECT status FROM importlaeufe
+                WHERE mandant = %s AND liefertag = %s
+                  AND modus IN ('automatisch', 'manuell', 'historie')
+                ORDER BY beginn DESC, id DESC LIMIT 1
+                """,
+                (mandant, datum),
+            ).fetchone()
+            if letzter == ("fehler",):
+                return "importfehler"
+        if not summen:
+            return "nicht_importiert"
+        anzahl, vollstaendig = db.execute(
+            """
+            SELECT count(*), bool_and(fehlend = 0 AND kwh IS NOT NULL)
+            FROM tagessummen WHERE mandant = %s AND liefertag = %s
+            """,
+            (mandant, datum),
+        ).fetchone()
+        if not anzahl:
+            return "nicht_importiert"
+        return "gespeichert" if vollstaendig else "unvollstaendig"
+
+
 def lade_importlaeufe(mandant: str) -> list[dict]:
     with verbinde_tagessummen() as db, db.cursor(row_factory=dict_row) as cursor:
         if cursor.execute("SELECT to_regclass('importlaeufe') AS tabelle").fetchone()["tabelle"] is None:

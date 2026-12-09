@@ -17,5 +17,5 @@ configMapGenerator:
 images:
   - name: eg-aa-backend
     newName: ghcr.io/akhlas2/eg-aa
-    newTag: fh-teilnahme-b51bdf2112
-    digest: sha256:7f51e978facee151a764381f533fdfcee9bb8a6726896a2a338903c8d0d80199
+    newTag: fh-liefertage-e343014fab
+    digest: sha256:b4243804ad535634ab4c81c26776182e44cfc0bdc10f967bd754f4ecad40caee

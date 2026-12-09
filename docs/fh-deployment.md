@@ -4,7 +4,7 @@
 
 Das Ziel ist `cloud-lab / grp-eg-aa`. Das eigene Backend liest OctoMesh direkt. Der frühere Dienst `tagessummen` war eine Übungsanwendung und ist aus dem Namespace entfernt.
 
-Der eigene FH-Dienst ist intern ausgerollt. Backend, Importer und PostgreSQL laufen gemeinsam mit einer separaten Rollen-Demo. Am 07.12.2026 waren 734 vollständige Liefertage in FH-PostgreSQL verfügbar. Das verwendete private Image ist `fh-teilnahme-b51bdf2112`. Die offenen Partner- und Security-Nachweise stehen im [M3-Testprotokoll](m3-testprotokoll.md).
+Der eigene FH-Dienst ist intern ausgerollt. Backend, Importer und PostgreSQL laufen gemeinsam mit einer separaten Rollen-Demo. Am 07.12.2026 waren 734 vollständige Liefertage in FH-PostgreSQL verfügbar. Backend, Rollen-Demo und Importer nutzen das private Image `fh-liefertage-e343014fab`. Der [FH-Test der Liefertagsanzeige](liefertage.md#nachweis-im-dezember) ist dokumentiert. Die offenen Partner- und Security-Nachweise stehen im [M3-Testprotokoll](m3-testprotokoll.md).
 
 ## Dashboard für die Vorführung öffnen
 
@@ -128,6 +128,21 @@ PYTHONPATH=backend .venv/bin/python -m pytest backend/ -q
 ```
 
 Diese Befehle rendern YAML, bauen ein lokales Docker-Image und führen die Backend-Tests aus. Der Manifest-Satz und der Ingress wurden zusätzlich per Server-Dry-Run im vorhandenen lokalen kind-Cluster geprüft. Der lokale Containertest umfasste PostgreSQL, `/healthz`, `/readyz` mit OctoMesh und den geschützten Tagessummenabruf. Bei deaktiviertem Entwicklungsmodus blieb die Dashboard-Datenroute ohne Anmeldung gesperrt. Der Importer schrieb den Testtag 23.10.2026 mit 36 vollständigen Tagesaggregaten in eine leere temporäre PostgreSQL-Datenbank.
+
+## Messdaten und Importstand am 09.12.2026
+
+Der FH-Importer war bereit und hatte keine Neustarts. In den Logs und in PostgreSQL sind die automatischen Läufe am 07. und 08.12. jeweils gegen 21:31 Uhr Wiener Zeit belegt. Beide Läufe haben den 06.12. erneut gelesen. Der letzte gespeicherte Liefertag war der 07.12. mit 54 von 54 vollständigen Reihen. Der Abruf erfolgte vor dem nächsten Importfenster am 09.12. um 21:30 Uhr.
+
+| Liefertag | OctoMesh und gespeicherter Stand |
+| --- | --- |
+| 06.12.2026 | 41 von 44 Reihen vollständig. Bei drei neu teilnehmenden Zählpunkten fehlen je vier Viertelstunden im Rohregister `G.01`, ein Verbraucher und zwei Erzeuger. Der Teilnahmezeitraum beginnt um 00:00 Uhr Wiener Zeit. Die fehlenden Intervalle enden um 00:15, 00:30, 00:45 und 01:00 Uhr. OctoMesh und PostgreSQL zeigen übereinstimmend je 92 von 96 Werten. |
+| 07.12.2026 | 54 von 54 Reihen vollständig. Der automatische Lauf am 08.12. hat den Tag in PostgreSQL gespeichert. |
+| 08.12.2026 | Alle 23 Rohmessreihen `G.01` vollständig. 31 Verteilungsreihen haben 0 von 96 Werten, darunter 15 × `G.03`, 8 × `G.01T` und 8 × `P.01T`. Davon entfallen 20 auf bereits am 05.12. teilnehmende Zählpunkte. Der Tag war vor dem Lauf am 09.12. noch nicht in PostgreSQL gespeichert. |
+| 09.12.2026 | Der laufende Liefertag war noch nicht für die D+1-Verteilung und den automatischen Import fällig. |
+
+Die FH-Kursanleitung nennt für die Verteilung des Vortags 20:00 UTC. Der EG-AA-Importer beginnt ab 20:30 UTC. Die 30-Tage-Ansicht bis 09.12. bestätigte 27 vollständige, einen unvollständigen und zwei noch nicht importierte Tage. Im gespeicherten Verlauf vom 02.12.2024 bis einschließlich 07.12.2026 waren alle 736 Kalendertage vorhanden. 735 waren vollständig. Der 06.12. war die einzige unvollständige Tagesbilanz. [FH-Kurs · Daten und Simulation](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/04-daten-und-simulation.md)
+
+Kunden ohne Teilnahme am Liefertag werden bei der Bilanz nicht als fehlend gezählt. Für einen teilnehmenden Zählpunkt bleiben fehlende Intervalle offen. Der EG-Gesamtsaldo bleibt unvollständig, weil eine Summe der vorhandenen Werte die EG nur teilweise abbilden würde. Separat ausgewiesene Rohmengen wären am 08.12. möglich, die Verteilung und die berechnete EG-Tagesbilanz brauchen die fehlenden Register. Der lokale Nachmeldetest bestätigte mit isoliertem PostgreSQL, dass ein erneuter Import eine Lücke nach Eingang der Werte schließt. Alle 163 Backend-Tests bestanden. [Läufe prüfen und einen älteren Liefertag erneut importieren](betrieb.md#fh-import-prüfen)
 
 ## Erster FH-Prüfstand vom 05.12.2026
 

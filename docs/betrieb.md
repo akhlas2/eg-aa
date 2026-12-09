@@ -61,6 +61,27 @@ PYTHONPATH=backend .venv/bin/python backend/import_tagessummen.py 2024-12-02 --b
 
 Das **Importprotokoll** im Reiter **Datenqualität** füllt sich ab dem ersten Importversuch mit dem aktualisierten Importer. Für den laufenden Compose-Importer das neue Image mit `docker compose -p eg-aa up -d --build importer` übernehmen. Fehler vor dem ersten Liefertag oder bei einem Ausfall der Datenbank stehen in der Terminalausgabe beziehungsweise den Importer-Logs.
 
+### FH-Import prüfen
+
+[Zeitplan, Dashboard-Status und Berechnungsregeln](liefertage.md)
+
+Der FH-Importer fragt alle fünf Minuten ab, ob der nächste Tageslauf fällig ist. Die Schwelle liegt bei 20:30 UTC, im Wiener Winter also bei 21:30 Uhr. Jeder Tageslauf liest die letzten sieben abgeschlossenen Liefertage erneut, einschließlich bereits gespeicherter, aber unvollständiger Tage. Bei einem technischen Fehler versucht der Dienst es nach fünf Minuten erneut. Ein erfolgreich gespeicherter Lauf kann weiterhin fehlende Intervalle enthalten. Die Oberfläche zeigt dann sowohl den Zeitpunkt des letzten erfolgreichen Imports als auch die Datenlücke.
+
+Mit verbundenem FH-VPN die Funktion `fh` aus dem [FH-Runbook](fh-deployment.md#nachweis-und-selbsttest) in WSL definieren und die letzten Läufe lesen.
+
+```bash
+fh get deployment eg-aa-importer
+fh logs deployment/eg-aa-importer --since=72h
+```
+
+In der internen Rollen-Demo unter **Datenqualität** den Liefertag wählen. Die Messreihenansicht zeigt die aktuell in OctoMesh verfügbaren Intervalle. Im **Importprotokoll** stehen die gespeicherten Läufe und ihre Zahl fehlender Werte. Unter **Tagesbilanz → Tageswerte als Tabelle** unterscheiden sich noch nicht importierte Tage und importierte, unvollständige Tage.
+
+Falls OctoMesh Werte für einen Liefertag außerhalb des Sieben-Tage-Fensters nachliefert, können wir diesen Tag gezielt im FH-Importer erneut einlesen. Beispiel für den 06.12.2026 nach bestätigter Nachlieferung.
+
+```bash
+fh exec deployment/eg-aa-importer -- python backend/import_tagessummen.py 2026-12-06
+```
+
 ### Viertelstunden für einen Liefertag speichern
 
 Für den Detailimport muss der Liefertag bereits vollständig in den Tagessummen gespeichert sein. Bei Bedarf zuerst den regulären manuellen Tagesimport ausführen.
