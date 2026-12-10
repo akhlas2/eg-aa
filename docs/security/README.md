@@ -16,7 +16,8 @@ one's current status. The threat models and the security tests are traced back t
 - **Scope:** all 70 level-1 requirements of OWASP ASVS 5.0.0 (the course requires level 1), plus
   9 level-2 requirements chosen because they cover our own threats or a mandatory course test
   (table below).
-- **Basis:** code review of commit `d976e53` on 27 November 2026. Statuses come from reading code
+- **Basis:** code review of commit `d976e53` on 27 November 2026; the login rows (V6) were
+  updated on 10 December 2026 after decision D14 (own login). Statuses come from reading code
   and manifests, not from runtime tests. Re-check them after every larger change.
 - **Requirement texts** are short paraphrases. The full wording is in
   `docs/OWASP_Application_Security_Verification_Standard_5.0.0_en.pdf` (OWASP, CC BY-SA 4.0).
@@ -28,7 +29,7 @@ one's current status. The threat models and the security tests are traced back t
 | 16.3.1, 16.3.2 | Course test: a foreign token is rejected _and recorded_; V16 has no level-1 requirement at all |
 | 16.4.2         | The audit log must not be changeable by the application (T9)       |
 | 8.4.1          | Course test: token of another community (T3)                        |
-| 6.8.2, 10.3.1  | Login via OctoMesh: token signature and audience (T3)               |
+| 6.8.2, 10.3.1  | Login via OctoMesh: token signature and audience (T3); `n/a` since D14 |
 | 13.3.2         | Least privilege for secrets (T12)                                   |
 | 12.3.1         | TLS on every connection, including PostgreSQL (T7)                  |
 | 15.1.2         | SBOM, part of the assignment                                        |
@@ -54,18 +55,24 @@ Status values:
   or the Infra team; to be confirmed with them and recorded.
 - `n/a`: does not apply to eg-aa; the evidence says why.
 
-### Summary (27 November 2026)
+### Summary (10 December 2026)
 
 | Status   | Level 1 | Level 2 | Total |
 | -------- | ------: | ------: | ----: |
 | done     |      15 |       1 |    16 |
 | partly   |       8 |       2 |    10 |
-| missing  |      19 |       6 |    25 |
-| external |      18 |       0 |    18 |
-| n/a      |      10 |       0 |    10 |
+| missing  |      26 |       4 |    30 |
+| external |       7 |       0 |     7 |
+| n/a      |      14 |       2 |    16 |
 | total    |      70 |       9 |    79 |
 
-Most `missing` items belong to the login and session (V7, V9, V10.3), which is planned for M3.
+Change since 27 November: with our own login (D14), eleven password and brute-force
+requirements (6.2.1 to 6.2.8, 6.3.1, 6.4.1, 6.4.2) are eg-aa's job instead of OctoMesh's and
+move from `external` to `missing`. The token checks 6.8.2, 9.1.1 to 9.1.3, 9.2.1 and 10.3.1 no
+longer apply, because the API accepts no self-contained tokens, only opaque session IDs.
+
+Most `missing` items belong to the login and session (V6, V7, V9, V10.3), planned right after
+the lab of 11 December.
 Items marked `now` need no new feature and can be fixed before then:
 
 - 8.2.1: deny routes without `@Roles` by default.
@@ -73,9 +80,8 @@ Items marked `now` need no new feature and can be fixed before then:
   bootstrap superuser; insert-only audit log.
 - 15.1.1, 15.1.2, 15.2.1: documented remediation time frames, SBOM, local scans.
 
-The `external` items (password rules, brute-force protection and the authorization server at
-OctoMesh; TLS settings and certificates at the ingress) become questions for the lecturers and
-the Infra team.
+The remaining `external` items (TLS settings and certificates at the ingress, OctoMesh's own
+controls) become questions for the lecturers and the Infra team.
 
 ## Secure-by-design checklist (`sbd-checklist.csv`)
 
@@ -110,17 +116,17 @@ Strong already: service design and data flow (AS-02 to AS-08, DM-03, DM-06, RR-0
 Weakest: access control and secure communication (16 of the 48 points) and incident
 readiness (11).
 
-### Proposed decisions (D11 to D21)
+### Decisions (D11 to D22)
 
-Every `No` maps to a proposed decision record. They continue the decisions D1 to D10 in
-`docs/architecture.pdf` and are proposals until the team agrees.
+Every `No` maps to a decision record. They continue the decisions D1 to D10 and were accepted on
+10 December 2026; the full records are in `docs/architecture.pdf` (section Decisions).
 
 | Decision | Topic                                                                                         | Closes                          | When |
 | -------- | --------------------------------------------------------------------------------------------- | ------------------------------- | ---- |
 | D11      | Default-deny network policy for `grp-eg-aa`, requested from the Infra team                    | AS-01, DM-02, AC-01, MT-04      | now  |
 | D12      | One Secret per workload; database roles (migrator, app), insert-only audit log                | AC-03, AC-05, MT-07             | now  |
 | D13      | Deny-by-default routes and per-member data scoping                                            | AC-03, MT-04                    | now  |
-| D14      | Login: OpenID Connect code flow with PKCE at OctoMesh, backend session, timeouts, MFA for admins | AC-02                        | M3   |
+| D14      | Own login for predetermined users: Argon2id, lockout, session in PostgreSQL, timeouts; OctoMesh login as a later option | AC-02 | M3 |
 | D15      | PostgreSQL: TLS, daily backup with tested restore, statement timeout, at-rest encryption       | DM-02, RR-06, AC-01             | M3   |
 | D16      | Position flow: local intent with idempotency key, correction before close, forecast fallback  | DM-04, RR-02                    | M3   |
 | D17      | Retention, owners and GDPR basis per data class                                               | DM-01, DM-05, AC-06, MT-07      | M3   |
@@ -128,9 +134,11 @@ Every `No` maps to a proposed decision record. They continue the decisions D1 to
 | D19      | Incident response runbook and one tabletop exercise                                           | MT-06                           | now  |
 | D20      | Operations: rate limit at the edge, alerts, central logs in dash0                             | RR-07, MT-01, MT-02, MT-04      | M3   |
 | D21      | Process separation: the API loads no integration clients; one external credential per job (forecast and trading as separate jobs) | AC-03 | now |
+| D22      | Local partner simulator (AIT stand-in, three IMC platforms); one platform per delivery day      | DM-04                           | now  |
 
 D21 came out of the C4 component view (`docs/diagrams/README.md`, differences from the current
-code).
+code). D22 was added for the local trading simulation. D14 changed on 10.12.: the first proposal
+was the OctoMesh login, but groups cannot create users or clients in OctoMesh (course page 2).
 
 Some controls cannot reach `Yes` within the course (for example mTLS through a service mesh on
 a cluster we do not operate). For those, the decision records the compensating control and the

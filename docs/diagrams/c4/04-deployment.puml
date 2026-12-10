@@ -28,14 +28,15 @@ Deployment_Node(cluster, "FH cluster cloud-lab", "Kubernetes, operated by the In
 
   Deployment_Node(ns, "Namespace grp-eg-aa", "TB2", $tags="trust_node") {
 
-    AddProperty("Secret", "eg-aa-api: database role eg_app, login client")
-    AddProperty("Egress", "PostgreSQL, OctoMesh identity, dash0")
+    AddProperty("Secret", "eg-aa-api: database role eg_app only (own login, D14)")
+    AddProperty("Egress", "PostgreSQL, OpenTelemetry collector")
+    AddProperty("Telemetry", "OTEL_SERVICE_NAME eg-aa-api; agent added by the cluster")
     Deployment_Node(dep_api, "Deployment eg-aa-api", "2 replicas") {
       Container(api, "API application", "NestJS", $tags="partly")
     }
 
     AddProperty("Secret", "eg-aa-postgres: superuser, administration only")
-    AddProperty("Storage", "5 GiB local-path; daily backup to add (D15)")
+    AddProperty("Storage", "5 GiB local-path on one node; no backup yet (D15, M4)")
     Deployment_Node(sts_db, "StatefulSet eg-aa-postgres", "1 replica") {
       ContainerDb(db, "Database", "PostgreSQL 18", $tags="built")
     }
@@ -53,15 +54,15 @@ Deployment_Node(cluster, "FH cluster cloud-lab", "Kubernetes, operated by the In
     }
 
     AddProperty("Secret", "eg-aa-forecast: eg_app, AIT API key")
-    AddProperty("Egress", "PostgreSQL, AIT")
+    AddProperty("Egress", "PostgreSQL, AIT namespace")
     Deployment_Node(cj_forecast, "CronJob forecast-position", "day before delivery") {
-      Container(job_forecast, "Forecast job", "Node.js", $tags="partly")
+      Container(job_forecast, "Forecast job", "Node.js", $tags="built")
     }
 
-    AddProperty("Secret", "eg-aa-trading: eg_app, IMC API key")
-    AddProperty("Egress", "PostgreSQL, IMC")
+    AddProperty("Secret", "eg-aa-trading: eg_app, IMC API key of the configured platform")
+    AddProperty("Egress", "PostgreSQL, IMC platform namespace")
     Deployment_Node(cj_trading, "CronJob trading", "before market close; after settlement") {
-      Container(job_trading, "Trading job", "Node.js", $tags="planned")
+      Container(job_trading, "Trading job", "Node.js", $tags="built")
     }
 
     AddProperty("Secret", "eg-aa-billing: eg_app")
@@ -84,12 +85,12 @@ Deployment_Node(machasing, "machasing.com", "OctoMesh, operated by the lecturers
   System_Ext(octo_adapter, "OctoMesh adapter routes")
 }
 
-Deployment_Node(teams, "Services of other teams", "TB3; location to confirm") {
+Deployment_Node(teams, "Services of other teams", "TB3; own namespaces in the same cluster (course page 7)") {
   System_Ext(ait, "AIT forecast")
-  System_Ext(imc, "IMC trading")
+  System_Ext(imc, "IMC trading platforms")
 }
 
-Deployment_Node(saas, "dash0", "SaaS, TB5") {
+Deployment_Node(saas, "dash0", "SaaS, TB5; dataset grp-eg-aa, read-only personal accounts") {
   System_Ext(dash0, "dash0")
 }
 
@@ -99,8 +100,8 @@ Rel(registry, api, "Image for all eg-aa workloads", "pulled by digest")
 Rel(spa, ingress, "HTTPS", "session cookie", $tags="personal")
 Rel(ingress, api, "HTTP inside the cluster", "TLS ends at the ingress (AC-01)", $tags="personal")
 Rel(api, db, "SQL over TLS", "eg_app", $tags="personal")
-Rel(api, octo_id, "Login", "OpenID Connect", $tags="planned")
-Rel(api, dash0, "Telemetry", "OTLP, no personal data", $tags="planned")
+Rel(api, dash0, "Telemetry", "through the cluster's OpenTelemetry collector; no personal data", $tags="planned")
+Rel(job_import, octo_id, "Token", "client credentials")
 Rel(job_import, octo_gql, "GraphQL", "StreamDataReader", $tags="personal")
 Rel(job_import, db, "SQL", "eg_app", $tags="personal")
 Rel(job_report, octo_adapter, "Adapter routes", "MeterReporter", $tags="planned")

@@ -1,0 +1,12 @@
+  BF1 & OctoMesh tenant eg-aa $\rightarrow$ Import job & Members, metering points, participation, prices, 15-minute values with quality \newline {\itshape HTTPS GraphQL, personal data} & TLS; read-only client bound to tenant eg-aa \\
+  BF2 & Import job $\rightarrow$ Master data mirror: members, factors, prices (with history) & Members, metering points, factors, prices, as new versions \newline {\itshape SQL, personal data} & History kept (D8) \\
+  BF3 & Import job $\rightarrow$ Readings with quality and revision & 15-minute values with quality and revision \newline {\itshape SQL, personal data} & Revisions, never overwritten (D4) \\
+  BF4 & Master data mirror: members, factors, prices (with history) $\rightarrow$ Billing job & Billing cycle, participation, price valid in the period \newline {\itshape SQL, personal data} & Read only \\
+  BF5 & Readings with quality and revision $\rightarrow$ Billing job & G.03 for consumers, G.01T minus P.01T for producers \newline {\itshape SQL, personal data} & Quality filter L1/L2 (D9) \\
+  BF6 & Trades of the community $\rightarrow$ Billing job & Revenue and costs of the community per day \newline {\itshape SQL, planned} & Each trade once \\
+  BF7 & Billing job $\rightarrow$ Statements, versioned, append-only & Amounts, quality counts, price version, readings revision \newline {\itshape SQL, personal data} & Append-only \\
+  BF8 & Billing job $\rightarrow$ Audit log, insert-only & Period, member, version \newline {\itshape SQL} & Insert-only \\
+  BF9 & Statements, versioned, append-only $\leftrightarrow$ Statements API: member own, admin all & Statements; release status set by an admin \newline {\itshape SQL, personal data} & Member scope in every query \\
+  BF10 & Statements API: member own, admin all $\rightarrow$ EG member (browser) & Statements of the member's own metering points \newline {\itshape HTTPS, personal data} & Session, role member, member scope \\
+  BF11 & EG admin (browser) $\leftrightarrow$ Statements API: member own, admin all & Statements of all members; release and correction requests \newline {\itshape HTTPS, personal data} & Session, role admin, origin check \\
+  BF12 & Statements API: member own, admin all $\rightarrow$ Audit log, insert-only & Actor, statement, action \newline {\itshape SQL} & Insert-only \\

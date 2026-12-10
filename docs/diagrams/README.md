@@ -10,12 +10,13 @@ security controls; colours show how far each part is built.
 | `c4/02-container.puml`        | 2 Container | API, dashboard, database and one container per job, with trust boundaries, protocols and credentials |
 | `c4/03-component-backend.puml` | 3 Component | Modules of the backend image, split into API process, job processes and shared core |
 | `c4/04-deployment.puml`       | Deployment | Namespace, pods, Secrets, database roles and allowed destinations per workload |
+| `c4/05-local-simulation.puml` | Container  | Local simulation: eg-aa's jobs against the partner simulator (AIT stand-in, three IMC platforms), D22 |
 | `c4/eg-aa-style.iuml`         |            | Shared colours, tags and legend                                              |
 
 Legend, as in the other eg-aa documents: green built, yellow partly built, red planned (dashed
 border) or to clarify (dotted border), blue external. Red dashed frames are trust boundaries
 TB1 to TB5 (same numbers as in `docs/security-concept.pdf`). Red arrows carry personal data.
-D11 to D21 refer to the proposed decisions in `docs/security/README.md`.
+D1 to D22 refer to the decisions in `docs/architecture.pdf` (D11 to D22 accepted on 10 December 2026).
 
 ## Render
 
@@ -41,10 +42,11 @@ traced to each other.
 | `octo_id`, `octo_gql`, `octo_adapter`    | OctoMesh identity, GraphQL interface, adapter routes   |
 | `ait`, `imc`, `dash0`                    | AIT forecast, IMC trading, dash0                       |
 | `operator`, `k8s_api`, `registry`        | Team member deploying, Kubernetes API server, image registry (deployment view) |
+| `sim_ait`, `sim_a`, `sim_b`, `sim_c`, `sim_eg` | Partner simulator, local only: AIT stand-in, platforms A to C, simulated communities |
 
 Components in the backend view use their own IDs (`edge`, `auth`, `guard`, `static`, `runner`,
-`importer`, `octo_client`, `position`, `trading`, `billing`, `audit`, `data_access`, ...); see
-`c4/03-component-backend.puml`.
+`importer`, `octo_client`, `position`, `trading`, `billing`, `accounts`, `audit`, `data_access`,
+...); see `c4/03-component-backend.puml`.
 
 ## Design rules shown in the diagrams
 
@@ -53,10 +55,10 @@ component.
 
 1. **One way in.** Only the ingress is reachable from outside; the namespace denies all other
    traffic, in and out (D11).
-2. **The browser holds no tokens.** It gets only an opaque `__Host-` session cookie; the login
-   code is exchanged by the backend (D14).
-3. **The API holds no partner credentials.** It talks only to the database, OctoMesh identity
-   and dash0. Calls to OctoMesh data, AIT and IMC happen in jobs only (D21).
+2. **The browser holds no tokens.** It gets only an opaque `__Host-` session cookie; the
+   password is checked by the backend against an Argon2id hash (D14).
+3. **The API holds no partner credentials.** It talks only to the database and the
+   OpenTelemetry collector. Calls to OctoMesh, AIT and IMC happen in jobs only (D21).
 4. **One external credential per job.** Each CronJob gets its own Secret with exactly the
    credential it needs; a leak in one job does not expose the others (D12, D21).
 5. **Only the migration job changes the schema.** The app role `eg_app` reads and writes data,
@@ -70,14 +72,18 @@ component.
 
 The diagrams show the target. Where the code differs today:
 
-- The API process also loads the OctoMesh, AIT and IMC clients (`apps/api/src/app.module.ts`
-  imports `ImportModule`, `ForecastModule`, `TradingModule` and `PositionModule`), and every
-  workload receives every secret. Rules 3 and 4 need D12 and D21.
-- `forecast-and-position` is one CronJob today and would need both the AIT and the IMC key. The
-  target splits it into `forecast-position` (AIT) and `trading` (IMC); the position stored in
-  the database is the hand-over between them.
+- The API process no longer loads the AIT and IMC clients (done 10.12.: it reads positions and
+  trades through `TradingReadModule`), but it still loads the OctoMesh client with `ImportModule`.
+  All job processes share one module tree, and every workload still receives every secret
+  (`envFrom: eg-aa-secrets`), so rules 3 and 4 still need D12 and the rest of D21.
+- Forecast and trading are separate jobs since 10.12. (`forecast-position` with the AIT key,
+  `trading` with the IMC key); the stored position is the hand-over between them.
 - The application connects to PostgreSQL as the bootstrap superuser; `eg_app` and `eg_owner`
   do not exist yet (D12).
+- Login is not built yet, so the API rejects every request outside development mode (D14); the
+  liveness route is still `/health` instead of `/healthz` (D20).
+- View 5: the partner simulator runs as one local Node process (`pnpm sim`), not yet in Docker
+  Compose; PostgreSQL runs in Docker Compose as before.
 
 ## Review notes (27 November 2026)
 
@@ -93,17 +99,28 @@ Fixed in the first review:
 - Deployment view: the operator path (personal kubeconfig over the FH VPN to the Kubernetes API)
   and the image registry. Both are attack paths: whoever controls them controls every workload.
 
-Assumptions in the diagrams that the team still has to confirm:
+## Update (10 December 2026)
 
-1. **Members log in with OctoMesh users.** Still open in the security concept (question 2 for
-   the Security Board). With eg-aa accounts, passwords become our job (ASVS V6.2 to V6.4).
-2. **Forecast and trading are separate jobs** (D21), handing over through the stored position.
-3. **Sessions are stored in PostgreSQL**, not in memory, so both API replicas share them.
-4. **Image registry:** `ghcr.io` as in `deploy/README.md`, or whatever the Infra template uses.
-5. **Where AIT and IMC run:** in other namespaces of the same cluster or elsewhere; the network
-   policy (D11) has to allow exactly those destinations.
-6. **AIT data product:** shown as "to clarify"; drop it if the course no longer requires it.
-7. **Backup target** for D15: a backup on the same node as the database does not survive the node.
+The seven assumptions of the first review, as settled with the team:
+
+1. **Login: changed.** People log in with eg-aa accounts for predetermined users, not with
+   OctoMesh users (D14). Groups may not create users or clients in OctoMesh (course page 2), so
+   the OctoMesh login would depend on the lecturers. Passwords are now our job (ASVS V6).
+2. **Forecast and trading are separate jobs** (D21), handing over through the stored position:
+   confirmed.
+3. **Sessions are stored in PostgreSQL**, so both API replicas share them: confirmed.
+4. **Image registry:** still open; it depends on the Infra template. Deployment waits for a new
+   kubeconfig anyway.
+5. **Where AIT and IMC run:** in their own namespaces of the same cluster (course page 7); the
+   network policy (D11) allows exactly those.
+6. **AIT data product:** still "to clarify"; asked at the lab on 11.12.
+7. **Backup target:** none in the cluster (local-path volumes on one node, no backup). Recorded as
+   an accepted risk until backup and restore with the Infra team at M4 (D15).
+
+Diagram changes: the OctoMesh login flows are gone (context, container, component and
+deployment views); the import job gets its token from OctoMesh identity; account administration
+jobs are in the component view; AIT is at contract v1.0; dash0 telemetry goes through the cluster's
+OpenTelemetry collector; view 5 shows the local simulation.
 
 The backend view is the busiest. If it is too dense for slides, split it into one view per
 process type (API process, job processes).

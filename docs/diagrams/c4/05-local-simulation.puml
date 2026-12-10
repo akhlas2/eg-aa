@@ -1,0 +1,47 @@
+@startuml 05-local-simulation
+' Local simulation of the trading platforms (decision D22): the same eg-aa containers as in the
+' cluster, talking to a partner simulator instead of the real AIT and IMC services.
+' Runs on a developer machine: `pnpm sim` and PostgreSQL in Docker Compose; nothing leaves the machine.
+!include <C4/C4_Container>
+!include eg-aa-style.iuml
+
+title eg-aa: local simulation of forecast and trading platforms (D22)
+
+Person(dev, "Team member", "Runs the jobs, opens and closes markets through the simulator's admin endpoints, watches the dashboard")
+
+Boundary(local, "Developer machine, localhost only: pnpm sim, PostgreSQL in Docker Compose") {
+  Container(spa, "Web dashboard", "React, Vite :5173", "Trading page: forecast, position, market result, trades", $tags="built")
+  Container(api, "API application", "NestJS :3000", "Reads forecasts, positions and trades; own login", $tags="partly")
+  ContainerDb(db, "Database", "PostgreSQL 18", "Daily totals, forecasts, positions, trades", $tags="built")
+  Container(job_forecast, "forecast-position job", "node dist/job.js", "AIT client; fallback from own daily totals; exactly one position per delivery day", $tags="built")
+  Container(job_trading, "trading job", "node dist/job.js", "IMC client for the one configured platform (A, B or C): submit, correct before close, fetch results", $tags="built")
+
+  Boundary(sim, "Partner simulator apps/partner-sim, stands in for TB3: one HTTP server per role", $tags="trust") {
+    Container(sim_ait, "AIT forecast stand-in", "AIT contract v1.0", "POST /v1/forecasts, GET /v1/forecasts/{requestId}; forecast from past daily totals with configurable error; can be slow, down, failing or absurd", $tags="built")
+    Container(sim_a, "Platform A", "IMC contract v0.3.1", "Oversupply: allocation proportional to offers", $tags="built")
+    Container(sim_b, "Platform B", "IMC contract v0.3.1", "Oversupply: allocation by price rank", $tags="built")
+    Container(sim_c, "Platform C", "IMC contract v0.3.1", "Oversupply as A; fails on purpose: flaky by default, also losing answers, down, slow, rejecting or without reserve plant", $tags="built")
+    Container(sim_eg, "Simulated communities", "Scenario runner", "Positions of eg-sim-1 to eg-sim-3: balanced market, undersupply, oversupply, no demand, no offers", $tags="built")
+  }
+}
+
+Lay_R(spa, api)
+Lay_R(api, db)
+Lay_D(db, job_forecast)
+Lay_R(job_forecast, job_trading)
+Lay_R(sim_ait, sim_a)
+Lay_R(sim_a, sim_b)
+Lay_R(sim_b, sim_c)
+Lay_D(sim_b, sim_eg)
+
+Rel_D(dev, spa, "Watches results", "HTTP, localhost")
+Rel_R(spa, api, "Reads data", "JSON, session cookie")
+Rel_R(api, db, "Reads", "SQL")
+Rel_U(job_forecast, db, "Reads daily totals; writes forecast and position", "SQL")
+Rel_U(job_trading, db, "Reads the position; writes results", "SQL")
+Rel_D(job_forecast, sim_ait, "Requests the forecast for day D", "Bearer key, idempotent requestId, polling")
+Rel_D(job_trading, sim_b, "Submits, corrects, reads allocations and trades (here: platform B)", "X-API-Key, Idempotency-Key, X-Request-Id")
+Rel_U(sim_eg, sim_b, "Submits other communities' positions to every platform", "contract v0.3.1")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,10 @@
+  PF1 & Forecast job $\leftrightarrow$ AIT forecast service & Request ID, community ID, delivery day; consumption, production, net, model version \newline {\itshape HTTPS REST} & TLS; Bearer API key; idempotent request ID \\
+  PF2 & Daily totals from the distribution $\rightarrow$ Forecast job & Same day last year, recent days: fallback and plausibility check \newline {\itshape SQL} & Read only \\
+  PF3 & Secret eg-aa-forecast: AIT key $\rightarrow$ Forecast job & AIT API key \newline {\itshape env} & Only in this job (D21) \\
+  PF4 & Forecast job $\rightarrow$ Forecasts and positions: one per day, idempotency key & Forecast (or marked fallback), OFFER, DEMAND or NONE, kWh, idempotency key \newline {\itshape SQL} & Unique per delivery day \\
+  PF5 & Forecast job $\rightarrow$ Audit log, insert-only & Delivery day, decision, source of the forecast \newline {\itshape SQL} & Insert-only \\
+  PF6 & Forecasts and positions: one per day, idempotency key $\leftrightarrow$ Trading job & Position to submit; back: platform position ID and status \newline {\itshape SQL} & Only positions in state PLANNED are submitted \\
+  PF7 & Trading job $\leftrightarrow$ IMC trading platform (the configured one) & Delivery day, type, kWh; status, result, allocations, trades, prices \newline {\itshape HTTPS REST} & TLS; \texttt{X-API-Key}, \texttt{Idempotency-Key}, \texttt{X-Request-Id} \\
+  PF8 & Trading job $\rightarrow$ Allocations, trades, prices & Market result, allocations, trades, prices, rejection reasons \newline {\itshape SQL} & Unique per trade \\
+  PF9 & Trading job $\rightarrow$ Audit log, insert-only & Request ID, idempotency key, kWh, platform answer \newline {\itshape SQL} & Insert-only \\
+  PF10 & Secret eg-aa-trading: IMC key $\rightarrow$ Trading job & API key of the configured platform \newline {\itshape env} & Only in this job (D21) \\

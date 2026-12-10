@@ -1,0 +1,64 @@
+  S1 & A plain HTTP request is redirected or refused; every response carries HSTS. & \stpartial \\
+  S2 & Load test with the Infra team (200 calls in 60 s) keeps p95 under 2 s; the login limit answers 429. & \stmissing \\
+  S3 & A pod in another namespace cannot connect to the API service. & \stmissing \\
+  S4 & A connection from another namespace fails; \texttt{eg\_app} cannot run \texttt{ALTER TABLE}. & \stpartial \\
+  S5 & gitleaks finds nothing in the history; each pod sees only its own Secret. & \stpartial \\
+  S6 & The trading pod has no AIT or OctoMesh credential in its environment. & \stpartial \\
+  S7 & Trivy finds no fixable critical or high vulnerability; every image has an SBOM. & \stpartial \\
+  S8 & The container runs as user 1000 with a read-only root filesystem. & \stdone \\
+  S9 & A token request for another tenant is refused by OctoMesh. & \stdone \\
+  S10 & A row with unit Wh or an unknown register is rejected and counted. & \stdone \\
+  S11 & \texttt{fill-gaps} after an interrupted run completes the missing days. & \stdone \\
+  S12 & Logs of a login and a member request contain no password, cookie or metering-point number. & \stpartial \\
+  S13 & Runbook exercise: revoke a kubeconfig and rotate every Secret. & \stpartial \\
+  S14 & A changed participation factor appears as a new version in the master-data history. & \stpartial \\
+  S15 & \texttt{UPDATE} or \texttt{DELETE} on the audit log as \texttt{eg\_app} fails. & \stpartial \\
+  S16 & Every pod spec has resource limits; a second run of a job does not start while the first runs. & \stdone \\
+  S17 & \texttt{/api/docs} answers 404 in production mode; a forced error returns no stack trace. & \stdone \\
+  L1 & The sixth wrong password within 15 minutes locks the account; every failure and the lock are in the audit log. & \stmissing \\
+  L2 & After logout the old cookie gets 401; the cookie carries HttpOnly, Secure and SameSite=Strict. & \stmissing \\
+  L3 & The session ID changes at login; two logins give unrelated IDs. & \stmissing \\
+  L4 & The accounts table holds no plain password; the sessions table holds no usable cookie value. & \stmissing \\
+  L5 & \texttt{POST /api/v1/auth/password} with a foreign Origin header gets 403. & \stmissing \\
+  L6 & A test lists every route and fails if one has neither \texttt{@Public} nor \texttt{@Roles}. & \stpartial \\
+  L7 & Member A asks for a metering point of member B: 404 and an audit entry. & \stmissing \\
+  L8 & A request with an OctoMesh token of another tenant gets 401 and an audit entry. & \stmissing \\
+  L9 & A failed login creates an audit entry without the password. & \stpartial \\
+  L10 & Unknown user and wrong password give identical answers. & \stmissing \\
+  L11 & A first password older than 72 hours is refused; after the first login only the new password works. & \stmissing \\
+  L12 & \texttt{create-user} writes an audit entry with operator and account. & \stmissing \\
+  L13 & 100 login attempts within a minute get 429 without saturating the CPU. & \stmissing \\
+  L14 & The log of a login contains no password and no cookie value. & \stpartial \\
+  L15 & Start with \texttt{AUTH\_MODE=dev} and \texttt{NODE\_ENV=production} fails. & \stdone \\
+  L16 & A request without session gets 401 and no data. & \stdone \\
+  P1 & Against a platform with an invalid certificate the job stops before sending the key. & \stpartial \\
+  P2 & An allocation above the submitted quantity is rejected and alerted. & \stpartial \\
+  P3 & No API route changes a position; a change by a job appears in the audit log. & \stpartial \\
+  P4 & Submitting twice with the same key gives the same position and one trade. & \stdone \\
+  P5 & No PUT is sent after close; a rejection by the platform is stored; the trade stays unchanged. & \stdone \\
+  P6 & Every submission has exactly one audit entry with request ID and response status. & \stdone \\
+  P7 & Recorded AIT requests contain only the three contract fields. & \stdone \\
+  P8 & The forecast pod has no IMC key; no log line contains an \texttt{X-API-Key} value. & \stpartial \\
+  P9 & With the AIT stand-in switched off, the position comes from the fallback and is marked. & \stdone \\
+  P10 & Platform C answers 503: retries, then status FAILED with reason and an alert. & \stpartial \\
+  P11 & The stand-in returns ten times the usual value: the fallback is used and marked. & \stdone \\
+  P12 & The environment of the forecast job holds only the AIT key and the database role. & \stpartial \\
+  B1 & For a day with L3 values those quarter-hours are excluded and counted on the statement. & \stmissing \\
+  B2 & A statement names its price version; a later price change does not alter it. & \stmissing \\
+  B3 & \texttt{UPDATE} of an issued version fails; a correction creates version 2. & \stmissing \\
+  B4 & Recomputing a statement from its recorded inputs gives the same amount. & \stmissing \\
+  B5 & Member A asks for a statement of member B: 404 and an audit entry. & \stmissing \\
+  B6 & A connection to PostgreSQL from outside the namespace fails. & \stmissing \\
+  B7 & A period with one undistributed day stays INCOMPLETE. & \stmissing \\
+  B8 & Billing the same period twice does not change the trade shares. & \stmissing \\
+  B9 & A member calling the release route gets 403 and an audit entry. & \stmissing \\
+  B10 & The billing pod cannot reach the internet. & \stmissing \\
+  PR1 & A member sees no other member's profile; the AIT and IMC requests contain no member data. & \stpartial \\
+  PR2 & The data product, if built, returns no field per member or metering point. & \stmissing \\
+  PR3 & Foreign and unknown metering-point IDs give identical answers. & \stmissing \\
+  PR4 & A day of logs contains no metering-point number. & \stpartial \\
+  PR5 & The privacy notice is reachable from every dashboard page. & \stmissing \\
+  PR6 & The retention job removes sessions after expiry and audit entries older than 12 months. & \stmissing \\
+  PR7 & Audit entries of member views contain no readings or amounts. & \stpartial \\
+  PR8 & Recorded IMC requests carry only day, type and kWh. & \stdone \\
+  PR9 & Only the import pod has the OctoMesh client secret. & \stpartial \\

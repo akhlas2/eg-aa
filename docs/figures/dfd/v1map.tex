@@ -1,0 +1,20 @@
+  T1 & Anonymous access through the public ingress & L16 \\
+  T2 & Stolen session used from elsewhere & L1, L2 \\
+  T3 & Token of another community accepted & S9, L8 \\
+  T4 & Someone poses as AIT and reads the data product & \emph{Not modelled yet: the data product for AIT is still to be clarified with the course; it gets its own DFD if it stays.} \\
+  T5 & Wrong or manipulated readings & S10 \\
+  T6 & Repeated or replayed submission creates a second trade & P4 \\
+  T7 & Pod in another namespace reaches PostgreSQL & S3, S4 \\
+  T8 & Master data changed by mistake & S14, B2 \\
+  T9 & Nobody can prove who changed a position or saw data & S15, L9, P6 \\
+  T10 & Member reads another member's data by changing an ID & L7, B5 \\
+  T11 & Personal data or credentials in logs and telemetry & S12, L14, PR4 \\
+  T12 & Secrets in Git, images, chats or AI tools & S5, P8 \\
+  T13 & Data product exposes member-level values & P7, PR2 \\
+  T14 & API documentation and internals exposed publicly & S17 \\
+  T15 & Flooding of the public ingress & S2, L13 \\
+  T16 & OctoMesh or AIT down before market close & S11, P9, P10 \\
+  T17 & Quota exhausted (rolling update, overlapping jobs) & S16 \\
+  T18 & Container escape or privileged access & S8 \\
+  T19 & Development login active in production & L15 \\
+  T20 & Malicious dependency or code & S6, S7 \\

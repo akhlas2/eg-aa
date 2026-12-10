@@ -1,34 +1,41 @@
-% Trading cycle for one delivery day D: forecast, position, market, result, deviation.
+% Trading cycle for one delivery day D (decisions D16, D21): the forecast job holds only the AIT
+% key and stores the position; the trading job holds only the IMC key and submits it.
 \begin{tikzpicture}
-  \def\xJOB{0}\def\xDB{4.2}\def\xAIT{8.4}\def\xIMC{12.6}
-  \def\yBot{-16.2}
+  \def\xAIT{0}\def\xFJ{3.2}\def\xDB{6.4}\def\xTJ{9.6}\def\xIMC{12.8}
+  \def\yBot{-21.4}
 
-  \foreach \x/\name in {\xJOB/eg-aa jobs, \xDB/Database, \xAIT/AIT forecast, \xIMC/IMC platform} {
+  \foreach \x/\name in {\xAIT/AIT forecast, \xFJ/Forecast job, \xDB/Database, \xTJ/Trading job, \xIMC/IMC platform} {
     \draw[lifeline] (\x,-0.4) -- (\x,\yBot+0.4);
     \node[actor] at (\x,0) {\name};
     \node[actor] at (\x,\yBot) {\name};
   }
 
-  \seqnote{\xJOB}{-1.1}{2.6cm}{day before D, before market close}
-  \seqmsg{\xJOB}{\xAIT}{-2.3}{\textbf{1}\enspace POST /v1/forecasts (requestId, eg-aa, D)}
-  \seqmsg[reply]{\xAIT}{\xJOB}{-3.0}{\textbf{2}\enspace 202 Accepted}
-  \seqmsg{\xJOB}{\xAIT}{-3.9}{\textbf{3}\enspace GET /v1/forecasts/\{requestId\} until DONE}
+  % forecast job: AIT key only
+  \seqnote{\xFJ}{-1.0}{2.8cm}{day before D, after AIT's forecast time}
+  \seqmsg{\xFJ}{\xAIT}{-2.6}{\textbf{1}\enspace POST /v1/forecasts (requestId, eg-aa, D)}
+  \seqmsg[reply]{\xAIT}{\xFJ}{-3.2}{\textbf{2}\enspace 202 Accepted}
+  \seqmsg{\xFJ}{\xAIT}{-4.4}{\textbf{3}\enspace GET /v1/forecasts/\{requestId\} until DONE}
 
-  \seqframe{-1.2}{5.4}{-4.3}{-5.6}{opt}{AIT fails or is down}
-  \seqmsg{\xJOB}{\xDB}{-5.3}{\textbf{4}\enspace fallback forecast, marked}
+  \seqframe{-1.2}{7.6}{-4.8}{-6.2}{opt}{AIT slow, failing or down}
+  \seqmsg{\xFJ}{\xDB}{-5.9}{\textbf{4}\enspace fallback: same day last year, marked}
 
-  \seqmsg{\xJOB}{\xDB}{-6.3}{\textbf{5}\enspace store forecast; decide position}
+  \seqmsg{\xFJ}{\xDB}{-7.5}{\textbf{5}\enspace store forecast and position, one per day}
 
-  \seqframe{-1.2}{13.8}{-6.7}{-10.6}{alt}{net is zero}
-  \seqmsg{\xJOB}{\xDB}{-7.7}{\textbf{6}\enspace no submission, status recorded}
-  \seqelse{-1.2}{13.8}{-8.1}{net positive or negative}
-  \seqmsg{\xJOB}{\xIMC}{-8.9}{\textbf{7}\enspace GET /markets?status=OPEN}
-  \seqmsg{\xJOB}{\xIMC}{-9.6}{\textbf{8}\enspace POST /positions (OFFER or DEMAND, kWh, Idempotency-Key)}
-  \seqmsg[reply]{\xIMC}{\xJOB}{-10.2}{\textbf{9}\enspace 201 Created}
+  % trading job: IMC key only
+  \seqnote{\xTJ}{-8.3}{2.4cm}{before market close}
+  \seqframe{5.0}{14.2}{-8.8}{-14.3}{alt}{position NONE}
+  \seqmsg{\xTJ}{\xDB}{-10.0}{\textbf{6}\enspace no submission, status recorded}
+  \seqelse{5.0}{14.2}{-10.4}{OFFER or DEMAND}
+  \seqmsg{\xTJ}{\xIMC}{-11.3}{\textbf{7}\enspace GET /markets?status=OPEN}
+  \seqmsg{\xTJ}{\xIMC}{-12.5}{\textbf{8}\enspace POST /positions (kWh, Idempotency-Key)}
+  \seqmsg[reply]{\xIMC}{\xTJ}{-13.1}{\textbf{9}\enspace 201 Created}
+  \seqmsg{\xTJ}{\xDB}{-14.0}{\textbf{10}\enspace platform position ID, SUBMITTED}
 
-  \seqnote{\xIMC}{-11.3}{2.4cm}{market closes and settles}
-  \seqmsg{\xJOB}{\xIMC}{-12.3}{\textbf{10}\enspace GET allocations and trades for D}
-  \seqmsg{\xJOB}{\xDB}{-13.1}{\textbf{11}\enspace store result, price, rejection reason}
-  \seqnote{2.1}{-14.0}{4.6cm}{after D: actual values via distribution D+1}
-  \seqmsg{\xJOB}{\xDB}{-15.3}{\textbf{12}\enspace compare position with actual (M4)}
+  \seqframe{5.0}{14.2}{-14.6}{-16.0}{opt}{correction before close}
+  \seqmsg{\xTJ}{\xIMC}{-15.7}{\textbf{11}\enspace PUT /positions/\{id\} with new kWh}
+
+  \seqnote{\xIMC}{-16.7}{2.4cm}{market closes and settles}
+  \seqmsg{\xTJ}{\xIMC}{-18.2}{\textbf{12}\enspace GET result, allocations and trades for D}
+  \seqmsg{\xTJ}{\xDB}{-19.1}{\textbf{13}\enspace store result, price, rejection reason}
+  \seqnote{\xDB}{-20.1}{4.2cm}{after D+1: actual net from the distribution; deviation against the position (M4)}
 \end{tikzpicture}

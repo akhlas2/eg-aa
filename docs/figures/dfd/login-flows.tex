@@ -1,0 +1,15 @@
+  LF1 & Browser of an admin or member $\leftrightarrow$ Ingress (Infra team) & Username and password; session cookie; data requests and responses \newline {\itshape HTTPS, personal data} & TLS; \texttt{\_\_Host-} cookie: HttpOnly, Secure, SameSite=Strict \\
+  LF2 & Ingress (Infra team) $\leftrightarrow$ HTTP edge: headers, rate limit, origin check & As LF1 \newline {\itshape HTTP, personal data} & Network policy (D11) \\
+  LF3 & HTTP edge: headers, rate limit, origin check $\leftrightarrow$ Login and sessions & Username, password, current and new password; Set-Cookie \newline {\itshape in process} & Rate limit; origin check on changing requests \\
+  LF4 & Login and sessions $\leftrightarrow$ Accounts: roles, Argon2id hash, lock state & Argon2id hash, failure counter, lock time \newline {\itshape SQL} & Role \texttt{eg\_app} \\
+  LF5 & Login and sessions $\rightarrow$ Sessions: hash of the ID, timeouts & Hash of the session ID, account, created, last seen \newline {\itshape SQL} & Only the hash is stored \\
+  LF6 & HTTP edge: headers, rate limit, origin check $\rightarrow$ Access guard, deny by default & Route, parameters, session cookie \newline {\itshape in process, personal data} & Every route needs \texttt{@Public} or \texttt{@Roles} (D13) \\
+  LF7 & Access guard, deny by default $\leftrightarrow$ Sessions: hash of the ID, timeouts & Hash of the session ID; account, roles, member scope \newline {\itshape SQL} & Idle 30 minutes, at most 12 hours \\
+  LF8 & Access guard, deny by default $\rightarrow$ Data APIs with member scope & Request plus user, roles and own metering points \newline {\itshape in process, personal data} & Roles checked before the controller runs \\
+  LF9 & Data APIs with member scope $\leftrightarrow$ Community and member data & Readings, statements, key figures \newline {\itshape SQL, personal data} & Member scope in every query; parameterised queries \\
+  LF10 & Access guard, deny by default $\rightarrow$ Audit log, insert-only & Actor, route, required roles, request ID \newline {\itshape SQL} & Insert-only for \texttt{eg\_app} (D12) \\
+  LF11 & Login and sessions $\rightarrow$ Audit log, insert-only & Username, outcome, client address, request ID; never the password \newline {\itshape SQL} & Insert-only for \texttt{eg\_app} \\
+  LF12 & Team member as operator $\leftrightarrow$ Account admin jobs & Username, roles, metering points; the random first password, shown once \newline {\itshape kubectl over VPN} & Personal kubeconfig; password shown only in the terminal \\
+  LF13 & Account admin jobs $\rightarrow$ Accounts: roles, Argon2id hash, lock state & New account with hash of the first password; state changes \newline {\itshape SQL} & Role \texttt{eg\_app} \\
+  LF14 & Account admin jobs $\rightarrow$ Sessions: hash of the ID, timeouts & Deletes all sessions of a disabled or reset account \newline {\itshape SQL} & ASVS 7.4.2 \\
+  LF15 & Account admin jobs $\rightarrow$ Audit log, insert-only & Operator, account, change \newline {\itshape SQL} & Insert-only for \texttt{eg\_app} \\

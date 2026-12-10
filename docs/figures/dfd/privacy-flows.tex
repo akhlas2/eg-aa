@@ -1,0 +1,9 @@
+  PDF1 & EG member (data subject) $\leftrightarrow$ API application & Own readings, profiles, statements \newline {\itshape HTTPS, personal data} & Session, member scope \\
+  PDF2 & EG admin $\leftrightarrow$ API application & Readings and statements of all members \newline {\itshape HTTPS, personal data} & Session, role admin \\
+  PDF3 & API application $\leftrightarrow$ Personal data: readings, statements, accounts, audit & Personal data per request \newline {\itshape SQL, personal data} & Member scope, role \texttt{eg\_app} \\
+  PDF4 & Jobs: import, forecast, trading $\leftrightarrow$ Personal data: readings, statements, accounts, audit & Readings, statements \newline {\itshape SQL, personal data} & Role \texttt{eg\_app} \\
+  PDF5 & OctoMesh (source of readings and master data) $\rightarrow$ Jobs: import, forecast, trading & Readings and master data of all members \newline {\itshape HTTPS GraphQL, personal data} & Read-only client, tenant eg-aa \\
+  PDF6 & Jobs: import, forecast, trading $\rightarrow$ AIT forecast & Request ID, community ID, delivery day \newline {\itshape HTTPS} & No member data \\
+  PDF7 & Jobs: import, forecast, trading $\rightarrow$ IMC trading platform & Delivery day, OFFER or DEMAND, kWh of the community \newline {\itshape HTTPS} & No member data \\
+  PDF8 & API application $\rightarrow$ dash0: logs and traces & Request logs and traces \newline {\itshape OTLP} & Redaction (D20) \\
+  PDF9 & Jobs: import, forecast, trading $\rightarrow$ dash0: logs and traces & Job logs and traces \newline {\itshape OTLP} & Redaction (D20) \\

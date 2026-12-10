@@ -14,6 +14,7 @@
 
   % data produced by eg-aa (PostgreSQL)
   \node[egentity=3.1cm] (stmt) at (\cC,\rA) {\textbf{Member statement}\nodepart{two}member, billing period\\used: G.03; fed in: G.01T $-$ P.01T\\L1/L2 only; trade shares};
+  \node[egentity=3.1cm] (acct) at (\cC,\rB) {\textbf{User account}\nodepart{two}username, roles, state\\member (role member only)\\password hash (Argon2id)\\sessions (hash of the ID)};
   \node[egentity=3.1cm] (bal)  at (\cC,\rC) {\textbf{Daily balance}\nodepart{two}day (Vienna)\\surplus, shortfall, net\\key figures D, U};
   \node[egentity=3.1cm] (rd)   at (\cC,\rD) {\textbf{Reading}\nodepart{two}15-minute interval, kWh\\quality L1/L2/L3/Manual\\revision (corrections)};
   \node[egentity=3.1cm] (trade) at (\cD,\rA) {\textbf{Trade result}\nodepart{two}allocations, trades\\price, status, reason};

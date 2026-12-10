@@ -1,8 +1,10 @@
 # Handoff: eg-aa v2
 
-State: content as of 27 November 2026, after Labor 4a; the secure-by-design review for the next
-lab is done and merged into `main`, threat models are next (section "Security by design" below).
-Since 10 December 2026 there is one branch, `main` (section "Branches and remotes"). Read this first
+State: 10 December 2026, prepared for the lab of 11 December: application design v1.0
+(`docs/architecture.pdf`, decisions D1 to D22), security concept v2 with data-flow diagrams and 64
+threats (`docs/security-concept.pdf`), and the local simulation of forecast and trading platforms
+(`apps/partner-sim`, forecast-position and trading jobs, dashboard page). Since 10 December there is
+one branch, `main` (section "Branches and remotes"). Read this first
 when you pick the project up again; it says what exists, what is verified, what is open and which
 rules apply.
 
@@ -28,12 +30,16 @@ holds eg-aa v2, and eg-aa v2 is what gets deployed.
 | `apps/api`                 | NestJS 12 backend (ESM), Prisma 7 + PostgreSQL 18, scheduled jobs (`src/job.ts`, `src/jobs/job-registry.ts`)             |
 | `apps/api/src/import`      | OctoMesh client (OAuth2 client credentials, GraphQL), importer with checks and revisions                                 |
 | `apps/api/src/aggregation` | Daily balance: `daily_total` table, `/api/v1/analytics/*` (range, daily, monthly, profile)                               |
-| `apps/web`                 | React 19 + Vite dashboard (Recharts): Overview, Daily balance, Energy profiles, Data quality, Meter points               |
+| `apps/api/src/position`    | Forecast-position job: AIT forecast or marked fallback, plausibility check, one position per day (D16)                   |
+| `apps/api/src/trading`     | Trading job: IMC client, submit with Idempotency-Key, correct before close, store allocation and trades (D21, D22)       |
+| `apps/web`                 | React 19 + Vite dashboard (Recharts): Overview, Daily balance, Energy profiles, Data quality, Meter points, Trading      |
+| `apps/partner-sim`         | Local AIT stand-in and three IMC platforms (D22), no runtime dependencies; `README.md` has the demo                      |
 | `packages/contracts`       | Shared API types; generated types of the AIT and IMC OpenAPI contracts                                                   |
 | `deploy`                   | `compose.yaml` (local), Kustomize base + overlays `kind` and `cloud-lab`                                                 |
 | `docs`                     | LaTeX: `architecture` (compliance matrix, diagrams), `security-concept`, `community-report` (Lab 4a); PDFs are committed |
-| `docs/security`            | ASVS 5.0 requirement list and secure-by-design checklist (CSV), proposed decisions D11 to D21 (`README.md`)              |
-| `docs/diagrams`            | C4 diagrams (C4-PlantUML sources, rendered PNG/SVG in `c4/out`), design rules, open assumptions (`README.md`)            |
+| `docs/security`            | ASVS 5.0 requirement list and secure-by-design checklist (CSV), decisions D11 to D22 (`README.md`)                       |
+| `docs/diagrams`            | C4 diagrams (C4-PlantUML sources, rendered PNG/SVG in `c4/out`), design rules, settled assumptions (`README.md`)         |
+| `docs/threat-models`       | Source of the threat models (`model.mjs`), generator, OWASP Threat Dragon file, CSV of all threats                       |
 | `docs/OWASP-*.pdf`         | OWASP Secure-by-Design Framework v0.5 and ASVS 5.0.0, the references for the security work (CC BY-SA 4.0)                |
 | `.github`                  | CI (lint, tests, build, image, Trivy) and Dependabot; runs only on GitHub                                                |
 | `python-prototype`         | The first version (Python/FastAPI) with its history; kept out of lint, format and the image                              |
@@ -76,7 +82,13 @@ README lists all scripts.
 Day to day, `pnpm dev` alone is enough. On a fresh clone it creates `apps/api/.env` from the
 example (without OctoMesh credentials, so the dashboard starts but imports need them added).
 
-Checks: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test` (62 tests),
+Forecast and trading locally: `pnpm sim` starts the partner simulator; `apps/api/.env` needs the
+AIT and IMC settings of `.env.example` (local test keys); then `pnpm sim:ctl open <day>`,
+`pnpm trading:forecast <day>`, `pnpm trading:run <day>`, `pnpm sim:ctl close <day>`. The walkthrough
+with all scenarios is in `apps/partner-sim/README.md`. The dashboard page "Forecast & trading"
+shows the result (admins only).
+
+Checks: `pnpm lint`, `pnpm format:check`, `pnpm typecheck`, `pnpm test` (93 tests),
 `pnpm build`. Documents: `cd docs && latexmk -pdf <name>.tex && latexmk -c`; refresh the report
 data first with `bash docs/data/export.sh` (needs the postgres container).
 
@@ -101,10 +113,15 @@ Details and sources: compliance matrix in `docs/architecture.pdf`.
 - **Next labs:** Labor 4b (~04.12.) own meters via the adapter routes with the role
   `MeterReporter`; M3 (~11.12.) login via OctoMesh (OIDC), member billing (L1/L2 only), forecast
   client, position and trading client.
-- **Next lab, as understood on 27.11.:** the focus is secure design: security by design, threat
-  models, application and module design, data-flow diagrams. The application should be designed
-  soundly with security in mind before more features are built. Own meters seem to come later;
-  check the course page for the exact scope and date.
+- **Lab of 11.12.** (requirements in the lab, also in `docs/architecture.pdf` section 2.1):
+  dashboard running in the FH cluster (waiting: the first kubeconfig link expired, a new one was
+  requested from the Infra team on 10.12.; deployment is kept as late as allowed); local
+  simulation of the trading platform(s) (done); preliminary plan of the further steps (done:
+  roadmap in `architecture.pdf`); finished application design (done: v1.0); data-flow diagram
+  with threat model (done: `security-concept.pdf` v2).
+- **Decided 10.12.:** own login for predetermined users instead of the OctoMesh login (D14; groups
+  cannot create OctoMesh users or clients); D11 to D22 accepted; the team's GitHub `main` stays
+  the Python prototype and the user's branch holds eg-aa v2, which is what gets deployed.
 
 ## Security by design (started 27.11.2026)
 
@@ -117,7 +134,7 @@ request #1 on 27.11. (the branch is deleted). It follows the process of the OWAS
 | 2. Security requirements (ASVS)                          | done                   | `docs/security/asvs-l1.csv`                                  |
 | 3. Architecture views (C4)                               | done, team review open | `docs/diagrams`                                              |
 | 4. SbD checklist and decision proposals                  | done                   | `docs/security/sbd-checklist.csv`, `docs/security/README.md` |
-| 5. Threat model and DFD per high-risk component          | next                   | Threat Dragon models planned in `docs/threat-models`         |
+| 5. Threat model and DFD per high-risk component          | done (10.12.)          | `docs/threat-models`, `docs/security-concept.pdf` v2         |
 | 6. Team review, then Security Board                      | open                   |                                                              |
 | 7. Implement and verify (ASVS tests in CI)               | open                   |                                                              |
 | 8. Repeat on design changes (e.g. trades in billing, M4) | open                   |                                                              |
@@ -163,22 +180,29 @@ request #1 on 27.11. (the branch is deleted). It follows the process of the OWAS
 - Distribution rule Σ G.03 = Σ (G.01T − P.01T) holds on every day (difference < 0.001 kWh).
 - Raw readings, API and report agree (checked for 21.06.2026; offer and demand days 194 / 551;
   D 64.6 %, U 20.6 %, both inside the preset's ranges D 55–75 %, U 12–35 %).
-- **Not verified yet:** comparison with sums OctoMesh computes itself (next step 1).
+- Forecast and trading against the partner simulator (10.12.): six delivery days through the
+  real jobs: settlement with correction before close and refused change after close, retries on a
+  flaky platform with one position created (plus an automated test for a lost answer: the retry
+  with the same key gets the stored position), implausible forecast replaced by the fallback, market
+  closed before submission, rejection with reason, open position. Not yet against the real AIT
+  and IMC services.
+- The local database holds the simulated forecasts, positions and trades of 11.–16.12.2026 from
+  that run (demo data). Delete them (tables `trade`, `position`, `forecast`) before the jobs talk
+  to the real platforms, otherwise those days count as already traded.
+- **Not verified yet:** comparison with sums OctoMesh computes itself (next step 2).
 
 ## Next steps
 
-1. **Security by design, for the next lab** (section above), in this order:
-   1. Confirm or change the seven assumptions in `docs/diagrams/README.md`.
-   2. Threat models in OWASP Threat Dragon, one per component: API login and authorization,
-      position and trading, member billing (own meters later). Use the C4 element IDs for the
-      DFD elements, STRIDE per element, LINDDUN where personal data flows; each threat gets a
-      mitigation, an ASVS ID and a negative test.
-   3. Write D11 to D21 as decision records in `docs/architecture.tex` (after the team agrees),
-      replace the TikZ context and component figures with the C4 views, and turn
-      `docs/security-concept.tex` into v2 (requirements, checklist summary, threat models).
-   4. Ask the lecturers and the Infra team the `external` items (password and brute-force
-      controls at OctoMesh, MFA, ingress TLS, network policy, where AIT and IMC run).
-   5. Then implement the `now` items (D12, D13, D21 first; they need no new features).
+1. **Before the first deployment** (roadmap 12.–18.12. in `architecture.pdf`): own login with
+   deny-by-default routes (D13, D14, design in `architecture.pdf` section 6.3); one Secret per
+   workload and database roles (D12); `/healthz` and `OTEL_SERVICE_NAME` (D20); supply chain
+   (D18). Then deploy with the new kubeconfig. Ask the lecturers and the Infra team: network
+   policy (D11), CI/CD template and registry, how communities reach the three platforms, whether
+   the AIT data product is still required.
+   - Open the Threat Dragon file once (`docs/threat-models/eg-aa.threat-model.json`); it was
+     generated but not yet opened in the app.
+   - Connect the forecast and trading jobs to the real AIT and IMC services when their URLs and
+     keys arrive (Integration 2, ~18.12.); the simulator stays for tests.
 2. **Cross-check against OctoMesh's own sums.** The rollup archives `ec0000000000000000000a02`
    to `a06` hold sums per hour, day, week, month and year. Plan: one test request to confirm the
    archive IDs, column names and whether day boundaries are UTC or Vienna time; then the monthly
