@@ -1,0 +1,62 @@
+% PDF version of lab1112-talking-points.md. The Markdown file stays the source:
+% edit it, then build this file with LuaLaTeX (the markdown package needs Lua):
+%   latexmk -lualatex lab1112-talking-points.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{fancyvrb}
+\usepackage{needspace}
+\usepackage[english]{babel}
+\usepackage{csquotes}
+\MakeOuterQuote{"}
+\usepackage[hidelinks]{hyperref}
+\usepackage[pipeTables,fencedCode,smartEllipses]{markdown}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6ex plus 0.2ex}
+\setlength{\emergencystretch}{2.5em}
+\setcounter{secnumdepth}{0}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small eg-aa: talking points for the lab of 11.12.2026}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Code blocks smaller so the demo commands with their comments fit on one line.
+\fvset{fontsize=\footnotesize,samepage=true}
+
+\markdownSetup{
+  renderers={
+    % The document title comes from the Markdown's first heading.
+    headingOne={{\LARGE\bfseries #1\par}\vspace{0.3ex}%
+      {\small\color{gray}eg-aa, VSYS WS 2026/27, as of 10 December 2026\par}\vspace{1.5ex}},
+    headingTwo={\section{#1}},
+    % keep a slide's heading on the same page as its message and first points
+    headingThree={\needspace{9\baselineskip}\subsection{#1}},
+  },
+}
+
+% Glossary table: wrap long cells instead of running off the page.
+\makeatletter
+\AtBeginDocument{%
+  \def\markdownLaTeXReadAlignments#1{%
+    \advance\markdownLaTeXColumnCounter by 1\relax
+    \ifnum\markdownLaTeXColumnCounter=1\relax
+      \addto@hook\markdownLaTeXTableAlignment{>{\raggedright\arraybackslash}p{0.2\linewidth}}%
+    \else
+      \addto@hook\markdownLaTeXTableAlignment{>{\raggedright\arraybackslash}p{0.74\linewidth}}%
+    \fi
+    \ifnum\markdownLaTeXColumnCounter<\markdownLaTeXColumnTotal\relax\else
+      \expandafter\@gobble
+    \fi\markdownLaTeXReadAlignments}%
+}
+\makeatother
+
+\begin{document}
+\markdownInput{lab1112-talking-points.md}
+\end{document}

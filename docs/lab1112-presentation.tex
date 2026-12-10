@@ -1,0 +1,259 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+% Same look as the Lab 4a slides: Madrid theme, no navigation symbols.
+% Few words per slide on purpose: the details are in lab1112-talking-points.md.
+\usetheme{Madrid}
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,shapes.geometric,shapes.multipart,fit,backgrounds,calc,positioning}
+\input{figures/tikz-styles}
+\graphicspath{{diagrams/c4/out/}{figures/screens/}}
+
+\newcommand{\st}[2]{\colorbox{#1fill}{\textcolor{#1draw}{\small\textbf{#2}}}}
+\newcommand{\stdone}{\st{done}{done}}
+\newcommand{\stwaiting}{\st{ext}{waiting}}
+
+\title[eg-aa: Lab 11.12.]{eg-aa}
+\subtitle{Design, threat model, trading simulation, deployment, plan}
+\author[Team eg-aa]{Team eg-aa}
+\institute[FH Salzburg]{Verteilte Systeme und Cloud-Technologien, WS 2026/27}
+\date[11.12.2026]{Lab of 11 December 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Today}
+  \Large
+  \renewcommand{\arraystretch}{1.6}
+  \begin{tabular}{@{}cl@{\hspace{2.5em}}l@{}}
+    1 & Application design {\normalsize\color{black!55}(from the last lab)} & \stdone \\
+    2 & Data-flow diagram and threat model & \stdone \\
+    3 & Local simulation of the trading platforms & \stdone \\
+    4 & Dashboard in the FH cluster & \stwaiting \\
+    5 & Plan of the further steps & \stdone \\
+  \end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Application design}
+
+\begin{frame}{1 \quad Application design: the system and its neighbours}
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{01-context}
+\end{frame}
+
+\begin{frame}{1 \quad Application design: components and build status}
+  \centering
+  \adjustbox{max width=\textwidth, max totalheight=0.86\textheight}{\input{figures/components-lab1112}}
+\end{frame}
+
+\begin{frame}{1 \quad Application design: key decisions}
+  \Large
+  \begin{itemize}
+    \setlength{\itemsep}{1em}
+    \item Own login, predetermined users only
+    \item Exactly one position per delivery day
+    \item Simulator first, real platforms later
+    \item 12 new decisions (D11 to D22), most from the security review
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Threat model}
+
+\begin{frame}{2 \quad Threat model: how we built it}
+  \centering
+  \begin{tikzpicture}[
+      pstep/.style={draw=oursdraw, fill=oursfill, thick, rounded corners=3pt, align=center,
+        text width=2.95cm, minimum height=2.4cm},
+      num/.style={circle, fill=oursdraw, text=white, font=\bfseries, inner sep=2pt},
+      node distance=6mm]
+    \node[pstep] (s1) {\textbf{Draw the data flows}\\[0.6ex]\small overview, three detail\\views, privacy view};
+    \node[pstep, right=of s1] (s2) {\textbf{Ask per element}\\[0.6ex]\small STRIDE: security\\LINDDUN: privacy};
+    \node[pstep, right=of s2] (s3) {\textbf{Per threat}\\[0.6ex]\small a mitigation\\and a negative test};
+    \node[pstep, right=of s3] (s4) {\textbf{Generate}\\[0.6ex]\small Threat Dragon,\\PDF, CSV};
+    \foreach \i in {1,...,4} { \node[num] at (s\i.north west) {\i}; }
+    \foreach \a/\b in {s1/s2, s2/s3, s3/s4} { \draw[-{Stealth[length=2.5mm]}, thick] (\a) -- (\b); }
+  \end{tikzpicture}
+
+  \vspace{2.5em}
+  {\Large\textbf{5} diagrams \quad\textbf{64} threats \quad \textbf{21} high}
+\end{frame}
+
+\begin{frame}{2 \quad Threat model: the overview diagram}
+  \centering
+  % frame the threat labels under PostgreSQL (node b7 of the generated figure) as the example
+  {\tikzset{every picture/.append style={execute at end picture={%
+      \draw[red, very thick, rounded corners=2pt]
+        ([shift={(-1mm,-0.7mm)}]b7.south west) rectangle ([shift={(1mm,0.7mm)}]b7.north east);}}}%
+   \adjustbox{max width=\textwidth, max totalheight=0.70\textheight}{\input{figures/dfd/system}}}
+
+  \vspace{0.6em}
+  {\small\textcolor{red}{\textbf{Example S4}} (under PostgreSQL): another team's pod could connect
+  to our database\\ risk high \quad$\cdot$\quad partly mitigated\par}
+\end{frame}
+
+% Export of the trading diagram from Threat Dragon (saved next to the model).
+\begin{frame}{2 \quad Threat model: the trading part in Threat Dragon}
+  \begin{columns}[c]
+    \begin{column}{0.74\textwidth}
+      % trim the white border of the export (left bottom right top, in bp)
+      \includegraphics[width=\textwidth,height=0.87\textheight,keepaspectratio,trim=30 30 30 30,clip]{threat-models/Level 1_ forecast, position and trading.png}
+    \end{column}
+    \begin{column}{0.24\textwidth}
+      \small
+      \textcolor{red}{\textbf{red}}\\ open threats
+
+      \vspace{1em}
+      \textbf{black}\\ none open
+
+      \vspace{2em}
+      \textcolor{red}{\textbf{Example P12}}\\
+      Forecast job (red circle): if taken over, it could submit trades\\[0.5ex]
+      risk medium\\ partly mitigated
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{2 \quad Threat model: where we stand}
+  \centering
+  \begin{tikzpicture}[
+      big/.style={rounded corners=4pt, thick, align=center, text width=3.4cm,
+        minimum height=2.6cm, font=\large}]
+    \node[big, fill=donefill, draw=donedraw] (d) {{\Huge\textbf{15}}\\[0.5ex] mitigated};
+    \node[big, fill=partialfill, draw=partialdraw, right=8mm of d] (p) {{\Huge\textbf{22}}\\[0.5ex] partly};
+    \node[big, fill=missingfill, draw=missingdraw, right=8mm of p] (m) {{\Huge\textbf{27}}\\[0.5ex] planned};
+  \end{tikzpicture}
+
+  \vspace{1.5em}
+  \raggedright
+  \textbf{Next:}
+  \begin{itemize}
+    \item login attacks
+    \item members seeing each other's data
+    \item network access to our database
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Trading simulation}
+
+\begin{frame}{3 \quad Local simulation: setup}
+  \begin{columns}[c]
+    \begin{column}{0.38\textwidth}
+      \centering
+      \includegraphics[width=\textwidth,height=0.86\textheight,keepaspectratio]{05-local-simulation}
+    \end{column}
+    \begin{column}{0.6\textwidth}
+      \begin{itemize}
+        \setlength{\itemsep}{1em}
+        \item Same contracts as the real services
+        \item AIT forecast stand-in
+        \item Three trading platforms
+          \begin{itemize}
+            \item A: shares in proportion
+            \item B: cheapest offers first
+            \item C: like A, fails on purpose
+          \end{itemize}
+        \item Going live: change URL and key
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{3 \quad Local simulation: one delivery day}
+  \centering
+  \adjustbox{max width=\textwidth}{%
+  \begin{tikzpicture}[node distance=6mm and 19mm, every node/.style={font=\small}]
+    \node[ext=2.3cm] (ait) {AIT forecast};
+    \node[done=2.6cm, right=of ait] (fj) {Forecast job};
+    \node[donedb=2.6cm, right=of fj] (pos) {Position\\{\scriptsize one per day}};
+    \node[done=2.6cm, right=of pos] (tj) {Trading job};
+    \node[ext=2.3cm, right=of tj] (imc) {Trading platform};
+    \node[donedb=2.6cm, below=12mm of fj] (tot) {Own history};
+    \node[donedb=2.6cm, below=12mm of tj] (res) {Trades};
+
+    \draw[<->] (fj) -- node[lbl, above=1mm] {forecast} (ait);
+    \draw[->] (tot) -- node[lbl, right] {fallback} (fj);
+    \draw[->] (fj) -- node[lbl, above=1mm] {decide} (pos);
+    \draw[->] (pos) -- node[lbl, above=1mm] {hand over} (tj);
+    \draw[<->] (tj) -- node[lbl, above=1mm] {submit} (imc);
+    \draw[->] (tj) -- node[lbl, right] {results} (res);
+  \end{tikzpicture}}
+
+  \vspace{3em}
+  {\large Retries never create a second trade \quad$\cdot$\quad After market close the position is final}
+\end{frame}
+
+\begin{frame}{3 \quad Local simulation: six delivery days}
+  \centering
+  \large
+  \renewcommand{\arraystretch}{1.5}
+  \begin{tabular}{@{}l@{\quad$\rightarrow$\quad}l@{}}
+    Normal day & settled \\
+    AIT down & our own fallback forecast \\
+    Absurd forecast & refused, fallback \\
+    Platform flaky & retried, no duplicate \\
+    Too late for the market & failed, with reason \\
+    Platform refuses & rejected, with reason \\
+  \end{tabular}
+\end{frame}
+
+\begin{frame}{3 \quad Local simulation: dashboard}
+  \centering
+  \includegraphics[width=\textwidth,height=0.84\textheight,keepaspectratio]{trading}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Deployment}
+
+\begin{frame}{4 \quad Dashboard in the FH cluster}
+  \centering
+  \begin{tikzpicture}[
+      card/.style={rounded corners=4pt, thick, align=left, text width=4cm,
+        minimum height=3.6cm, anchor=north},
+      head/.style={font=\large\bfseries}]
+    \node[card, fill=donefill, draw=donedraw] (r) at (0,0)
+      {{\large\bfseries Ready}\\[1ex] Container image\\[0.4ex] Cluster manifests\\[0.4ex] dash0 via the cluster};
+    \node[card, fill=missingfill, draw=missingdraw] (b) at (4.7,0)
+      {{\large\bfseries Blocked}\\[1ex] Kubeconfig link expired\\[0.4ex] New one requested\\[0.4ex] from the Infra team};
+    \node[card, fill=partialfill, draw=partialdraw] (n) at (9.4,0)
+      {{\large\bfseries First}\\[1ex] Login, because the\\ cluster address\\ is public};
+  \end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Plan}
+
+\begin{frame}{5 \quad Plan of the further steps}
+  \centering
+  \adjustbox{max width=\textwidth}{%
+  \begin{tikzpicture}[
+      when/.style={font=\small\bfseries, align=center, anchor=south},
+      what/.style={font=\small, align=center, anchor=north, text width=2.2cm}]
+    \draw[very thick, black!45, -{Stealth[length=3mm]}] (-1.2,0) -- (13.7,0);
+    \foreach \x/\w/\t in {
+        0/{next week}/{Login,\\first deployment},
+        2.5/{\textasciitilde 18.12.}/{Real AIT and\\trading platforms},
+        5/{January}/{Member billing,\\own meters},
+        7.5/{\textasciitilde 15.01.}/{Trades in\\the billing},
+        10/{\textasciitilde 22.01.}/{M4: evaluation,\\security audit},
+        12.5/{\textasciitilde 29.01.}/{M5: final\\demo}} {
+      \fill[oursdraw] (\x,0) circle (1.3mm);
+      \node[when] at (\x,0.3) {\w};
+      \node[what] at (\x,-0.3) {\t};
+    }
+  \end{tikzpicture}}
+\end{frame}
+
+\end{document}
