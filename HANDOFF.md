@@ -2,7 +2,7 @@
 
 State: content as of 27 November 2026, after Labor 4a; the secure-by-design review for the next
 lab is done and merged into `main`, threat models are next (section "Security by design" below).
-Branches and remotes updated on 10 December 2026 (section "Branches and remotes"). Read this first
+Since 10 December 2026 there is one branch, `main` (section "Branches and remotes"). Read this first
 when you pick the project up again; it says what exists, what is verified, what is open and which
 rules apply.
 
@@ -17,8 +17,9 @@ daily balance, later forecast (AIT), trade on a test market (IMC) and bill the m
 The authoritative course material is the course repository
 <https://github.com/fhgerald/vsct-lab-studierende> (page 8 is the page for community teams).
 This repository (`eg-aa-v2`) is a restructure of the first prototype (Python/FastAPI); the
-reusable parts were ported (see `docs/architecture.pdf`, decision D1). The restructure is still to
-be agreed in the team.
+reusable parts were ported (see `docs/architecture.pdf`, decision D1). The team agreed on 10.12.:
+the team's GitHub repository keeps the Python prototype on its `main`, the user's branch there
+holds eg-aa v2, and eg-aa v2 is what gets deployed.
 
 ## Where things are
 
@@ -39,16 +40,21 @@ be agreed in the team.
 
 ## Branches and remotes
 
-- `origin` is the self-hosted Gitea (`rac/eg-aa`), the working remote and the only remote in this
-  clone. Small steps are pushed here, so work can continue on the other machine.
-- The team's public GitHub repository is updated by the user only, by hand, when bigger progress is
-  ready. Coding agents never push there.
-- `main`: eg-aa v2 (TypeScript) including the secure-by-design review (Gitea pull request #1,
-  merged 27.11.). It shares no history with the Python prototype.
-- `restructure/typescript-v2` (Gitea only so far): moves the Python prototype into
-  `python-prototype/` and merges its history (`akhlas2/eg-aa` `main`) with eg-aa v2 (03.12.), so
-  a pull request into the team's repository is possible. `main` was merged into it on 10.12., so it
-  holds everything on `main` as well. This is the branch that goes to the user's GitHub branch.
+- `origin` is the self-hosted Gitea (`rac/eg-aa`), the working remote. Small steps are pushed
+  here, so work can continue on the other machine. Coding agents push only here.
+- One branch: `main`. It holds eg-aa v2 (TypeScript) and, in `python-prototype/`, the Python
+  prototype with its full history (`akhlas2/eg-aa` `main`, joined on 03.12.). Work goes straight
+  onto `main`: there is one developer, no reviewer and no CI runner, so feature branches only add
+  a merge step. A short-lived branch is still fine for a large change that might be thrown away.
+- Before starting on either machine, run `git pull --ff-only`, so the two machines never create
+  merge commits on `main`.
+- The team's public GitHub repository (team decision, 10.12.): its `main` stays the Python
+  prototype; the user's branch `restructure/typescript-v2` holds eg-aa v2, and that is what gets
+  deployed. The user publishes by hand when bigger progress is ready:
+  `git push github main:restructure/typescript-v2` (the Windows clone has the `github` remote).
+  Coding agents never push there.
+- History: the secure-by-design review came in through Gitea pull request #1 (27.11.). The Gitea
+  branch `restructure/typescript-v2` was fast-forwarded into `main` and deleted on 10.12.
 
 ## Run locally
 
@@ -179,13 +185,11 @@ request #1 on 27.11. (the branch is deleted). It follows the process of the OWAS
    sums (about 900 rows, one request) per register against our data, summed locally with the same
    boundaries; daily sums (about 27 requests) only for months that differ. Small compared with
    the history import (about 2,600 requests).
-3. **Repository setup.** Working copy on the self-hosted Gitea, bigger progress to the user's
-   branch on the team's GitHub repository (section "Branches and remotes"). `main` has no common
-   commit with the prototype; `restructure/typescript-v2` joins the two histories and contains `main`
-   (merged 10.12.), so that is the branch for the team's repository instead of overwriting its
-   `main`. Agree in the team which copy is the source of truth. The cluster cannot reach a
-   home network, and the course example builds images to `ghcr.io`; ask the Infra team what their
-   template needs.
+3. **Deployment path.** The repository setup is settled (10.12.): Gitea `main` is the working
+   copy; the user's GitHub branch `restructure/typescript-v2` is the published copy and the one
+   that gets deployed (section "Branches and remotes"). The cluster cannot reach a home network,
+   and the course example builds images to `ghcr.io`; ask the Infra team what their template
+   needs, including which repository and branch it builds from.
 4. Overdue items above, then Labor 4b.
 5. Optional: own simulated metering points (course page 4, "Eigene simulierte Zählpunkte"; values
    appear the morning after the day they are set up).
@@ -225,7 +229,7 @@ request #1 on 27.11. (the branch is deleted). It follows the process of the OWAS
 ## Notes for coding agents
 
 - The user works on two machines, Windows (PowerShell and Git Bash) and macOS, kept in sync
-  through Gitea: `git pull` before starting, push to `origin` when done. Shell heredocs and `sed`
+  through Gitea: `git pull --ff-only` before starting, push `main` to `origin` when done. Shell heredocs and `sed`
   mangle backslashes: edit LaTeX and other backslash-heavy files with a file-edit tool.
 - Prisma 7 uses the `prisma-client` generator (output `apps/api/src/generated/prisma`,
   git-ignored, created by `prisma generate`) and `prisma.config.ts`.
@@ -234,7 +238,8 @@ request #1 on 27.11. (the branch is deleted). It follows the process of the OWAS
   deficiencies): consumption and demand blue, production and offer orange, covered aqua.
 - `origin` is the self-hosted Gitea (1.26). Gitea Actions runs `.github/workflows/ci.yml` but has
   no runner, so runs stay queued; the workflow triggers on pushes to `main` and on pull requests,
-  not on other branches. To stop the queue, untick Actions in the repository settings.
+  so with work going straight onto `main` every push queues a run. To stop that, untick Actions in
+  the repository settings.
 - Diagrams: `bash docs/diagrams/render.sh` renders the C4 views with the PlantUML Docker image
   (pinned by digest, no network access). `docs/` is excluded from Prettier.
 - Reading the OWASP PDFs on a Mac without poppler: macOS PDFKit through `osascript -l JavaScript`
