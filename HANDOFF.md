@@ -35,6 +35,7 @@ be agreed in the team.
 | `docs/diagrams`            | C4 diagrams (C4-PlantUML sources, rendered PNG/SVG in `c4/out`), design rules, open assumptions (`README.md`)            |
 | `docs/OWASP-*.pdf`         | OWASP Secure-by-Design Framework v0.5 and ASVS 5.0.0, the references for the security work (CC BY-SA 4.0)                |
 | `.github`                  | CI (lint, tests, build, image, Trivy) and Dependabot; runs only on GitHub                                                |
+| `python-prototype`         | The first version (Python/FastAPI) with its history; kept out of lint, format and the image                              |
 
 ## Branches and remotes
 
@@ -44,11 +45,10 @@ be agreed in the team.
   ready. Coding agents never push there.
 - `main`: eg-aa v2 (TypeScript) including the secure-by-design review (Gitea pull request #1,
   merged 27.11.). It shares no history with the Python prototype.
-- `restructure/typescript-v2` (03.12., Gitea only): moves the Python prototype into
-  `python-prototype/` and merges its history (`akhlas2/eg-aa` `main`) with eg-aa v2, so a pull
-  request into the team's repository is possible. It branches off `main` before the
-  secure-by-design review (no `docs/security`, no `docs/diagrams`): merge `main` into it before it
-  is pushed anywhere else.
+- `restructure/typescript-v2` (Gitea only so far): moves the Python prototype into
+  `python-prototype/` and merges its history (`akhlas2/eg-aa` `main`) with eg-aa v2 (03.12.), so
+  a pull request into the team's repository is possible. `main` was merged into it on 10.12., so it
+  holds everything on `main` as well. This is the branch that goes to the user's GitHub branch.
 
 ## Run locally
 
@@ -181,9 +181,9 @@ request #1 on 27.11. (the branch is deleted). It follows the process of the OWAS
    the history import (about 2,600 requests).
 3. **Repository setup.** Working copy on the self-hosted Gitea, bigger progress to the user's
    branch on the team's GitHub repository (section "Branches and remotes"). `main` has no common
-   commit with the prototype; `restructure/typescript-v2` joins the two histories, so that is the
-   branch to bring up to date with `main` and use for the team's repository instead of overwriting
-   its `main`. Agree in the team which copy is the source of truth. The cluster cannot reach a
+   commit with the prototype; `restructure/typescript-v2` joins the two histories and contains `main`
+   (merged 10.12.), so that is the branch for the team's repository instead of overwriting its
+   `main`. Agree in the team which copy is the source of truth. The cluster cannot reach a
    home network, and the course example builds images to `ghcr.io`; ask the Infra team what their
    template needs.
 4. Overdue items above, then Labor 4b.
