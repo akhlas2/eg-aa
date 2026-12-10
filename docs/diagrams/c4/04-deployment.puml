@@ -1,0 +1,113 @@
+@startuml 04-deployment
+' C4 deployment view: where the containers run and which controls apply to each workload.
+' Target design: one Secret and one set of allowed destinations per workload (D11, D12).
+!include <C4/C4_Deployment>
+!include eg-aa-style.iuml
+
+AddNodeTag("trust_node", $fontColor="#B02A37", $borderColor="#B02A37", $borderStyle=DashedLine(), $borderThickness="2", $legendText="trust boundary")
+
+LAYOUT_LEFT_RIGHT()
+
+title eg-aa: deployment on the lab cluster (target design)
+
+Deployment_Node(device, "Device of an admin or member", "Browser, TB1") {
+  Container(spa, "Web dashboard", "React", "Holds only the session cookie", $tags="partly")
+}
+
+Person(operator, "Team member as operator", "Personal kubeconfig (file mode 600); FH VPN or eduroam")
+
+Deployment_Node(registry, "Image registry", "ghcr.io or the Infra team's template (to clarify)", "Image eg-aa-api for all workloads; built, scanned and given an SBOM locally for now (D18)")
+
+SetPropertyHeader("Control", "Setting")
+AddProperty("grp-eg-aa network policy", "default deny; in: ingress controller only; out: DNS and the hosts each workload needs (D11)")
+AddProperty("grp-eg-aa quota", "4 CPU, 8 GiB memory, 20 GiB storage, 30 pods")
+AddProperty("All eg-aa pods", "non-root, read-only root filesystem, no capabilities, no service-account token")
+Deployment_Node(cluster, "FH cluster cloud-lab", "Kubernetes, operated by the Infra team") {
+  Deployment_Node(ingress, "Ingress controller", "Infra team", "TLS ends here: wildcard certificate *.machasing.com; host eg-aa-app.machasing.com")
+  Deployment_Node(k8s_api, "Kubernetes API server", "Infra team", "Reachable only through the FH VPN; personal accounts limited to grp-eg-aa")
+
+  Deployment_Node(ns, "Namespace grp-eg-aa", "TB2", $tags="trust_node") {
+
+    AddProperty("Secret", "eg-aa-api: database role eg_app, login client")
+    AddProperty("Egress", "PostgreSQL, OctoMesh identity, dash0")
+    Deployment_Node(dep_api, "Deployment eg-aa-api", "2 replicas") {
+      Container(api, "API application", "NestJS", $tags="partly")
+    }
+
+    AddProperty("Secret", "eg-aa-postgres: superuser, administration only")
+    AddProperty("Storage", "5 GiB local-path; daily backup to add (D15)")
+    Deployment_Node(sts_db, "StatefulSet eg-aa-postgres", "1 replica") {
+      ContainerDb(db, "Database", "PostgreSQL 18", $tags="built")
+    }
+
+    AddProperty("Secret", "eg-aa-import: eg_app, OctoMesh StreamDataReader")
+    AddProperty("Egress", "PostgreSQL, OctoMesh identity and GraphQL")
+    Deployment_Node(cj_import, "CronJob import-readings", "daily 20:30 UTC") {
+      Container(job_import, "Import job", "Node.js", $tags="built")
+    }
+
+    AddProperty("Secret", "eg-aa-report: eg_app, OctoMesh MeterReporter")
+    AddProperty("Egress", "PostgreSQL, OctoMesh identity and adapter routes")
+    Deployment_Node(cj_report, "CronJob report-own-meters", "daily, before D+1 06:00") {
+      Container(job_report, "Own-meter job", "Node.js", $tags="planned")
+    }
+
+    AddProperty("Secret", "eg-aa-forecast: eg_app, AIT API key")
+    AddProperty("Egress", "PostgreSQL, AIT")
+    Deployment_Node(cj_forecast, "CronJob forecast-position", "day before delivery") {
+      Container(job_forecast, "Forecast job", "Node.js", $tags="partly")
+    }
+
+    AddProperty("Secret", "eg-aa-trading: eg_app, IMC API key")
+    AddProperty("Egress", "PostgreSQL, IMC")
+    Deployment_Node(cj_trading, "CronJob trading", "before market close; after settlement") {
+      Container(job_trading, "Trading job", "Node.js", $tags="planned")
+    }
+
+    AddProperty("Secret", "eg-aa-billing: eg_app")
+    AddProperty("Egress", "PostgreSQL only")
+    Deployment_Node(cj_billing, "CronJob billing", "per billing period") {
+      Container(job_billing, "Billing job", "Node.js", $tags="planned")
+    }
+
+    AddProperty("Secret", "eg-aa-migrate: database role eg_owner")
+    AddProperty("Egress", "PostgreSQL only")
+    Deployment_Node(job_mig, "Job eg-aa-migrate", "once before each rollout") {
+      Container(job_migrate, "Migration job", "Prisma migrate", $tags="built")
+    }
+  }
+}
+
+Deployment_Node(machasing, "machasing.com", "OctoMesh, operated by the lecturers, TB4") {
+  System_Ext(octo_id, "OctoMesh identity")
+  System_Ext(octo_gql, "OctoMesh GraphQL")
+  System_Ext(octo_adapter, "OctoMesh adapter routes")
+}
+
+Deployment_Node(teams, "Services of other teams", "TB3; location to confirm") {
+  System_Ext(ait, "AIT forecast")
+  System_Ext(imc, "IMC trading")
+}
+
+Deployment_Node(saas, "dash0", "SaaS, TB5") {
+  System_Ext(dash0, "dash0")
+}
+
+Rel(operator, k8s_api, "Deploys, creates Secrets", "kubectl; personal kubeconfig")
+Rel(operator, registry, "Pushes the image", "tag plus digest")
+Rel(registry, api, "Image for all eg-aa workloads", "pulled by digest")
+Rel(spa, ingress, "HTTPS", "session cookie", $tags="personal")
+Rel(ingress, api, "HTTP inside the cluster", "TLS ends at the ingress (AC-01)", $tags="personal")
+Rel(api, db, "SQL over TLS", "eg_app", $tags="personal")
+Rel(api, octo_id, "Login", "OpenID Connect", $tags="planned")
+Rel(api, dash0, "Telemetry", "OTLP, no personal data", $tags="planned")
+Rel(job_import, octo_gql, "GraphQL", "StreamDataReader", $tags="personal")
+Rel(job_import, db, "SQL", "eg_app", $tags="personal")
+Rel(job_report, octo_adapter, "Adapter routes", "MeterReporter", $tags="planned")
+Rel(job_forecast, ait, "REST", "Bearer key")
+Rel(job_trading, imc, "REST", "X-API-Key", $tags="planned")
+Rel(job_billing, db, "SQL", "eg_app", $tags="personal_planned")
+Rel(job_migrate, db, "SQL", "eg_owner")
+
+SHOW_LEGEND()
+@enduml

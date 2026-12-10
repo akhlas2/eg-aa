@@ -1,0 +1,32 @@
+' Shared style for the eg-aa C4 diagrams (C4-PlantUML from the PlantUML standard library).
+' Include it right after the C4 include, e.g.:
+'   !include <C4/C4_Container>
+'   !include eg-aa-style.iuml
+'
+' Colours follow the other eg-aa documents (docs/figures/tikz-styles.tex):
+' green built, yellow partly built, red planned, blue external.
+' Red dashed frames are trust boundaries (TB1 to TB5, as in docs/security-concept.pdf).
+' Red arrows carry personal data (15-minute values, statements, member data).
+
+!$ink = "#1F2D3D"
+
+UpdateElementStyle("person", $bgColor="#F2F2F2", $fontColor=$ink, $borderColor="#5A5A5A")
+UpdateElementStyle("external_person", $bgColor="#F2F2F2", $fontColor=$ink, $borderColor="#5A5A5A")
+UpdateElementStyle("external_system", $bgColor="#E3ECF7", $fontColor=$ink, $borderColor="#4A6FA5")
+' Own elements always carry a status tag below; the plain type styles stay neutral in the legend.
+UpdateElementStyle("system", $bgColor="#FFFFFF", $fontColor=$ink, $borderColor="#2E7D4F")
+UpdateElementStyle("container", $bgColor="#FFFFFF", $fontColor=$ink, $borderColor="#2E7D4F")
+UpdateElementStyle("component", $bgColor="#FFFFFF", $fontColor=$ink, $borderColor="#2E7D4F")
+
+AddElementTag("built", $bgColor="#D4EDDA", $fontColor=$ink, $borderColor="#2E7D4F", $legendText="built")
+AddElementTag("partly", $bgColor="#FFF3CD", $fontColor=$ink, $borderColor="#B8860B", $legendText="partly built")
+AddElementTag("planned", $bgColor="#F8D7DA", $fontColor=$ink, $borderColor="#B02A37", $borderStyle=DashedLine(), $legendText="planned")
+AddElementTag("clarify", $bgColor="#F8D7DA", $fontColor=$ink, $borderColor="#B02A37", $borderStyle=DottedLine(), $legendText="to clarify with the course")
+
+AddRelTag("personal", $textColor="#B02A37", $lineColor="#B02A37", $legendText="carries personal data")
+AddRelTag("planned", $lineStyle=DashedLine(), $legendText="planned flow")
+AddRelTag("personal_planned", $textColor="#B02A37", $lineColor="#B02A37", $lineStyle=DashedLine(), $legendText="planned flow with personal data")
+
+AddBoundaryTag("trust", $bgColor="#FFFFFF", $fontColor="#B02A37", $borderColor="#B02A37", $borderStyle=DashedLine(), $borderThickness="2", $legendText="trust boundary")
+
+HIDE_STEREOTYPE()

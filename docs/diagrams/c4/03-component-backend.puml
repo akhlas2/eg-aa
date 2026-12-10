@@ -1,0 +1,96 @@
+@startuml 03-component-backend
+' C4 level 3: modules of the backend image (apps/api), split by process type.
+' The API process loads only the left frame plus the shared core; each job process loads
+' the job runner, the shared core and the one integration its job needs (D21).
+!include <C4/C4_Component>
+!include eg-aa-style.iuml
+
+title eg-aa backend: components (C4 level 3), one image, two kinds of processes
+
+Container(spa, "Web dashboard", "React, in the browser", $tags="partly")
+
+Container_Boundary(api, "API process: node dist/main.js") {
+  Component(edge, "HTTP edge", "helmet, throttler", "Security headers (HSTS, CSP, nosniff), rate limit, request IDs", $tags="partly")
+  Component(auth, "Login and session", "OpenID Connect client", "Code flow with PKCE at OctoMesh; session in the database; __Host- cookie; logout and timeouts", $tags="planned")
+  Component(guard, "Access guard", "Global Nest guard", "Deny by default: @Public or @Roles on every route; sets the member scope; denials to the audit log", $tags="partly")
+  Component(analytics_api, "Analytics API", "Controller", "Daily balance, months, profiles: community level only", $tags="built")
+  Component(meters_api, "Meter points API", "Controller", "Admin: all metering points; member: own", $tags="partly")
+  Component(ops_api, "Operations API", "Controller", "Import runs, data quality, positions and trades; admin, read only", $tags="partly")
+  Component(statements_api, "Statements API", "Controller", "Member: own statements; admin: all", $tags="planned")
+  Component(product_api, "Data product API", "Controller", "Community daily totals for AIT; role ait-reader", $tags="clarify")
+  Component(health, "Health", "Controller", "/health and /ready; public, no data", $tags="built")
+  Component(static, "Dashboard files", "serve-static", "Built React app; public, no data inside", $tags="built")
+}
+
+Container_Boundary(jobs, "Job processes: node dist/job.js <name>") {
+  Component(runner, "Job runner", "Job registry", "One job per process; every job safe to rerun", $tags="built")
+  Component(importer, "Import and validation", "Service, reading plan", "Allowlists for unit, quality and register; revisions; gaps", $tags="built")
+  Component(octo_client, "OctoMesh client", "Anti-corruption layer", "GraphQL, token cache, retries; translates OctoMesh's model", $tags="built")
+  Component(reporter, "Own-meter reporter", "Adapter route client", "registerMeteringPoint, meterReadings, communityBalance", $tags="planned")
+  Component(position, "Day-ahead position", "Domain rules", "Offer, demand or none; deviation against actual values", $tags="partly")
+  Component(ait_client, "AIT client", "REST client", "Idempotent request ID, polling, runtime check of the response, fallback", $tags="planned")
+  Component(trading, "Trading", "Service", "Submits the stored position once per day; corrections only before close; records allocations and trades", $tags="planned")
+  Component(imc_client, "IMC client", "REST client", "Idempotency-Key, update before close, runtime check of the response", $tags="planned")
+  Component(billing, "Member billing", "Domain rules", "L1 and L2 only; versioned statements", $tags="planned")
+}
+
+Boundary(core, "Shared core (both process types)") {
+  Component(config, "Configuration", "zod", "Validated at startup; dev login refused in production", $tags="built")
+  Component(logging, "Logging", "pino", "JSON with request IDs; credentials redacted", $tags="built")
+  Component(read_model, "Daily balance and read services", "Services", "Daily totals and key figures; member scope applied in every query", $tags="partly")
+  Component(audit, "Audit", "Service", "Append-only record: denials, logins, positions, trading", $tags="built")
+  Component(data_access, "Data access", "Prisma 7", "Parameterised queries only; one database role per process type", $tags="built")
+}
+
+ContainerDb(db, "Database", "PostgreSQL 18", $tags="built")
+System_Ext(octo_id, "OctoMesh identity")
+System_Ext(octo_gql, "OctoMesh GraphQL")
+System_Ext(octo_adapter, "OctoMesh adapter routes")
+System_Ext(ait, "AIT forecast")
+System_Ext(imc, "IMC trading")
+
+Rel(spa, edge, "HTTPS requests", "JSON, session cookie", $tags="personal")
+Rel(edge, guard, "Every API request")
+Rel(edge, static, "App files")
+Rel(guard, auth, "Looks up the session", $tags="planned")
+Rel(auth, audit, "Logins and logouts", $tags="planned")
+Rel(auth, octo_id, "Code exchange, token validation", "HTTPS", $tags="planned")
+Rel(guard, analytics_api, "Allowed requests")
+Rel(guard, meters_api, "Allowed requests", $tags="personal")
+Rel(guard, ops_api, "Allowed requests")
+Rel(guard, statements_api, "Allowed requests", $tags="personal_planned")
+Rel(guard, product_api, "Allowed requests", $tags="planned")
+Rel(guard, audit, "Denials")
+
+Rel(analytics_api, read_model, "Uses")
+Rel(meters_api, read_model, "Uses", $tags="personal")
+Rel(ops_api, read_model, "Uses")
+Rel(statements_api, read_model, "Uses", $tags="personal_planned")
+Rel(product_api, read_model, "Community totals only", $tags="planned")
+
+Rel(runner, importer, "import-readings, fill-gaps")
+Rel(importer, octo_client, "Uses")
+Rel(octo_client, octo_gql, "GraphQL", "HTTPS, StreamDataReader", $tags="personal")
+Rel(importer, read_model, "Refreshes daily totals")
+Rel(importer, data_access, "Stores readings and revisions", $tags="personal")
+Rel(runner, reporter, "report-own-meters", $tags="planned")
+Rel(reporter, octo_adapter, "Adapter routes", "HTTPS, MeterReporter", $tags="planned")
+Rel(runner, position, "forecast-position")
+Rel(position, ait_client, "Uses", $tags="planned")
+Rel(ait_client, ait, "REST", "HTTPS, Bearer key", $tags="planned")
+Rel(position, data_access, "Stores forecast and position", $tags="planned")
+Rel(position, audit, "Position changes", $tags="planned")
+Rel(runner, trading, "trading", $tags="planned")
+Rel(trading, imc_client, "Uses", $tags="planned")
+Rel(imc_client, imc, "REST", "HTTPS, X-API-Key", $tags="planned")
+Rel(trading, data_access, "Reads the position; stores results", $tags="planned")
+Rel(trading, audit, "Trading actions", $tags="planned")
+Rel(runner, billing, "billing", $tags="planned")
+Rel(billing, data_access, "Reads L1/L2 values; writes statements", $tags="personal_planned")
+
+Rel(read_model, data_access, "Uses", $tags="personal")
+Rel(audit, data_access, "Inserts")
+Rel(data_access, db, "SQL", "TLS; eg_app", $tags="personal")
+
+SHOW_LEGEND()
+@enduml
