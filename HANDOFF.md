@@ -1,8 +1,10 @@
 # Handoff: eg-aa v2
 
-State: 27 November 2026, after Labor 4a; secure-by-design work for the next lab has started
-(section "Security by design" below). Read this first when you pick the project up again; it says
-what exists, what is verified, what is open and which rules apply.
+State: content as of 27 November 2026, after Labor 4a; the secure-by-design review for the next
+lab is done and merged into `main`, threat models are next (section "Security by design" below).
+Branches and remotes updated on 10 December 2026 (section "Branches and remotes"). Read this first
+when you pick the project up again; it says what exists, what is verified, what is open and which
+rules apply.
 
 ## The project
 
@@ -33,6 +35,20 @@ be agreed in the team.
 | `docs/diagrams`            | C4 diagrams (C4-PlantUML sources, rendered PNG/SVG in `c4/out`), design rules, open assumptions (`README.md`)            |
 | `docs/OWASP-*.pdf`         | OWASP Secure-by-Design Framework v0.5 and ASVS 5.0.0, the references for the security work (CC BY-SA 4.0)                |
 | `.github`                  | CI (lint, tests, build, image, Trivy) and Dependabot; runs only on GitHub                                                |
+
+## Branches and remotes
+
+- `origin` is the self-hosted Gitea (`rac/eg-aa`), the working remote and the only remote in this
+  clone. Small steps are pushed here, so work can continue on the other machine.
+- The team's public GitHub repository is updated by the user only, by hand, when bigger progress is
+  ready. Coding agents never push there.
+- `main`: eg-aa v2 (TypeScript) including the secure-by-design review (Gitea pull request #1,
+  merged 27.11.). It shares no history with the Python prototype.
+- `restructure/typescript-v2` (03.12., Gitea only): moves the Python prototype into
+  `python-prototype/` and merges its history (`akhlas2/eg-aa` `main`) with eg-aa v2, so a pull
+  request into the team's repository is possible. It branches off `main` before the
+  secure-by-design review (no `docs/security`, no `docs/diagrams`): merge `main` into it before it
+  is pushed anywhere else.
 
 ## Run locally
 
@@ -86,8 +102,8 @@ Details and sources: compliance matrix in `docs/architecture.pdf`.
 
 ## Security by design (started 27.11.2026)
 
-The work is on the branch `security-by-design` (pushed to `origin` on 27.11., not merged into
-`main`). It follows the process of the OWASP Secure-by-Design Framework (section 2.1). Status:
+The work was done on the branch `security-by-design` and merged into `main` through Gitea pull
+request #1 on 27.11. (the branch is deleted). It follows the process of the OWASP Secure-by-Design Framework (section 2.1). Status:
 
 | Step                                                     | Status                 | Where                                                        |
 | -------------------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
@@ -163,11 +179,13 @@ The work is on the branch `security-by-design` (pushed to `origin` on 27.11., no
    sums (about 900 rows, one request) per register against our data, summed locally with the same
    boundaries; daily sums (about 27 requests) only for months that differ. Small compared with
    the history import (about 2,600 requests).
-3. **Repository setup, to be decided in the team.** Plan: primary copy on a self-hosted git server,
-   plus the team's GitHub repository. This repository has its own history (no common commit with
-   the prototype), so push to a new branch there instead of overwriting `main`, and choose one
-   copy as the source of truth. The cluster cannot reach a home network, and the course example
-   builds images to `ghcr.io`; ask the Infra team what their template needs.
+3. **Repository setup.** Working copy on the self-hosted Gitea, bigger progress to the user's
+   branch on the team's GitHub repository (section "Branches and remotes"). `main` has no common
+   commit with the prototype; `restructure/typescript-v2` joins the two histories, so that is the
+   branch to bring up to date with `main` and use for the team's repository instead of overwriting
+   its `main`. Agree in the team which copy is the source of truth. The cluster cannot reach a
+   home network, and the course example builds images to `ghcr.io`; ask the Infra team what their
+   template needs.
 4. Overdue items above, then Labor 4b.
 5. Optional: own simulated metering points (course page 4, "Eigene simulierte Zählpunkte"; values
    appear the morning after the day they are set up).
@@ -178,6 +196,8 @@ The work is on the branch `security-by-design` (pushed to `origin` on 27.11., no
   shared within the group (course rule). `.env`, kubeconfigs and `deploy/k8s/*.env` are
   git-ignored; check `git status` before every commit.
 - No push and no deployment to the shared cluster without an explicit decision of the team.
+- Push only to `origin` (Gitea), and only with the user's OK. Never push to the public GitHub
+  repository; the user does that by hand.
 - Destructive database commands (`prisma migrate reset` and similar) only with explicit consent
   each time.
 - OctoMesh's lab platform is shared: keep requests small (one token per run, paging with 1,000
@@ -204,7 +224,8 @@ The work is on the branch `security-by-design` (pushed to `origin` on 27.11., no
 
 ## Notes for coding agents
 
-- The development machine runs Windows (PowerShell and Git Bash). Shell heredocs and `sed`
+- The user works on two machines, Windows (PowerShell and Git Bash) and macOS, kept in sync
+  through Gitea: `git pull` before starting, push to `origin` when done. Shell heredocs and `sed`
   mangle backslashes: edit LaTeX and other backslash-heavy files with a file-edit tool.
 - Prisma 7 uses the `prisma-client` generator (output `apps/api/src/generated/prisma`,
   git-ignored, created by `prisma generate`) and `prisma.config.ts`.
