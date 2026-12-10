@@ -26,6 +26,16 @@ export function expectedIntervals(day: Temporal.PlainDate | string): number {
   return start.until(end).total({ unit: 'minutes' }) / INTERVAL_MINUTES;
 }
 
+/** A Vienna day as value of a PostgreSQL `date` column (Prisma maps it to midnight UTC). */
+export function toDbDate(day: Temporal.PlainDate | string): Date {
+  return new Date(`${toPlainDate(day).toString()}T00:00:00Z`);
+}
+
+/** The Vienna day stored in a PostgreSQL `date` column. */
+export function fromDbDate(value: Date): Temporal.PlainDate {
+  return Temporal.PlainDate.from(value.toISOString().slice(0, 10));
+}
+
 /** Today's date in Vienna, optionally shifted (e.g. -1 = yesterday). */
 export function viennaToday(offsetDays = 0): Temporal.PlainDate {
   return Temporal.Now.plainDateISO(COMMUNITY_TIME_ZONE).add({ days: offsetDays });

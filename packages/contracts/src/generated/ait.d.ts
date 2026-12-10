@@ -103,7 +103,8 @@ export interface components {
             };
             /** @description Pflicht, Backtest des verwendeten Modells für diese Gemeinschaft */
             quality: {
-                backtestMaeNetKwh: number;
+                /** @description MAE für Netto im Backtest; null genau dann, wenn backtestDays = 0 */
+                backtestMaeNetKwh: number | null;
                 backtestDays: number;
             };
             modelVersion: string;

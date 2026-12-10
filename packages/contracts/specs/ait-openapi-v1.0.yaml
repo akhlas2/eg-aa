@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: AIT Prognose-Service – REST-Vertrag
-  version: 0.9.0
+  version: 1.0.0
   description: |
     Gemeinsamer, verbindlicher REST-Vertrag aller drei AIT-Prognose-Services für die EG-Teams.
-    v0.9 vom 12.11.2026, Freeze als v1.0 am 27.11.2026.
+    v1.0 vom 27.11.2026, eingefroren; danach nur noch additive Änderungen.
 
     **Asynchron:** Auftrag mit `POST /v1/forecasts` anlegen, Ergebnis mit `GET /v1/forecasts/{requestId}` abholen.
 
@@ -317,8 +317,9 @@ components:
           required: [backtestMaeNetKwh, backtestDays]
           properties:
             backtestMaeNetKwh:
-              type: number
+              type: [number, 'null']
               minimum: 0
+              description: MAE für Netto im Backtest; null genau dann, wenn backtestDays = 0
             backtestDays:
               type: integer
               minimum: 0

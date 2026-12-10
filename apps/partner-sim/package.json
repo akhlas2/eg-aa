@@ -1,0 +1,19 @@
+{
+  "name": "@eg-aa/partner-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local stand-ins for the AIT forecast service and three IMC trading platforms (decision D22): development and tests only, never deployed",
+  "scripts": {
+    "start": "node src/main.ts",
+    "ctl": "node src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eg-aa/contracts": "workspace:*",
+    "@types/node": "^26.6.10",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

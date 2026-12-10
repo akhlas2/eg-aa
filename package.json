@@ -28,6 +28,11 @@
     "data:backfill": "pnpm job backfill-readings",
     "data:aggregate": "pnpm job aggregate-days",
     "data:fill-gaps": "pnpm job fill-gaps",
+    "trading:forecast": "pnpm job forecast-position",
+    "trading:run": "pnpm job trading",
+    "sim": "pnpm --filter @eg-aa/partner-sim start",
+    "sim:ctl": "pnpm --filter @eg-aa/partner-sim ctl",
+    "sim:fixture": "bash apps/partner-sim/scripts/export-fixture.sh",
     "contracts:generate": "pnpm --filter @eg-aa/contracts generate"
   },
   "devDependencies": {

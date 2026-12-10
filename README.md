@@ -75,7 +75,11 @@ docker compose -f deploy/compose.yaml --profile app down          # stop
 | `pnpm data:import [YYYY-MM-DD]`                 | Import one day (default: yesterday; complete after 20:00 UTC)      |
 | `pnpm data:backfill <from> [to]`                | Import a range of days (default end: yesterday)                    |
 | `pnpm data:aggregate <from> [to]`               | Recompute the daily totals from the stored readings                |
-| `pnpm job <name> [args]`                        | Run any other job, e.g. `forecast-and-position`                    |
+| `pnpm trading:forecast [YYYY-MM-DD]`            | Forecast and position for a delivery day (default: tomorrow)       |
+| `pnpm trading:run [YYYY-MM-DD]`                 | Submit, correct or settle positions (default: every open one)      |
+| `pnpm sim`, `pnpm sim:ctl <command>`            | Local AIT and trading platforms, see `apps/partner-sim/README.md`  |
+| `pnpm sim:fixture`                              | Export daily totals for the AIT stand-in (needs the database)      |
+| `pnpm job <name> [args]`                        | Run any other job, e.g. `sync-meter-points`                        |
 | `pnpm contracts:generate`                       | Regenerate AIT/IMC types from `packages/contracts/specs`           |
 | `pnpm --filter @eg-aa/api prisma:migrate:dev`   | Create a migration after changing `schema.prisma`                  |
 

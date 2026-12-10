@@ -1,7 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { Layout } from './Layout';
 import { MeterPointsPage } from './pages/MeterPointsPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 
 // Pages with charts load on demand, so the chart library is not part of the first download.
 export const router = createBrowserRouter([
@@ -29,13 +28,7 @@ export const router = createBrowserRouter([
       { path: 'meter-points', element: <MeterPointsPage /> },
       {
         path: 'trading',
-        element: (
-          <PlaceholderPage
-            title="Forecast and trading"
-            step="step 5–6"
-            text="Forecast for the next delivery day, submitted position and trade result."
-          />
-        ),
+        lazy: async () => ({ Component: (await import('./pages/TradingPage')).TradingPage }),
       },
     ],
   },

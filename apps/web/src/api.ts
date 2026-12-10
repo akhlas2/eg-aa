@@ -6,6 +6,7 @@ import type {
   MeterPointDto,
   MonthlyFiguresDto,
   ProfilePointDto,
+  TradingDayDto,
 } from '@eg-aa/contracts';
 
 export class ApiError extends Error {
@@ -41,4 +42,6 @@ export const api = {
   monthly: (range: DayRange) =>
     getJson<MonthlyFiguresDto[]>('/api/v1/analytics/monthly', { ...range }),
   profile: (day: string) => getJson<ProfilePointDto[]>('/api/v1/analytics/profile', { day }),
+  tradingDays: (limit: number) =>
+    getJson<TradingDayDto[]>('/api/v1/trading/days', { limit: String(limit) }),
 };

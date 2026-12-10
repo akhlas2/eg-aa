@@ -14,7 +14,7 @@
 | Deployment `eg-aa-api` (2 replicas)         | API + dashboard                                      | 2 × 0.5 CPU / 384 MiB                 |
 | StatefulSet `eg-aa-postgres` + 5 GiB volume | Database                                             | 1 CPU / 1 GiB                         |
 | Job `eg-aa-migrate`                         | Database migrations before each rollout              | 0.5 CPU / 384 MiB (short)             |
-| 3 CronJobs (suspended)                      | Import, forecast + position, trade results           | 0.5 CPU / 384 MiB each, while running |
+| 3 CronJobs (suspended)                      | Import, forecast-position, trading                   | 0.5 CPU / 384 MiB each, while running |
 | Ingress                                     | `https://eg-aa-app.machasing.com` (public internet!) | –                                     |
 
 Group quota: 4 CPU, 8 GiB memory, 20 GiB storage, 30 pods. Rolling updates start the new pod before

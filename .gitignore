@@ -35,3 +35,6 @@ Thumbs.db
 # Kubernetes secret values (template: deploy/k8s/secrets.example.env)
 deploy/k8s/*.env
 !deploy/k8s/*.example.env
+
+# community totals exported for the AIT stand-in (pnpm sim:fixture), local only
+apps/partner-sim/data/

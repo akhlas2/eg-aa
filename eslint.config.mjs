@@ -26,7 +26,13 @@ export default defineConfig(
     },
   },
   {
-    files: ['apps/api/**/*.ts', 'packages/**/*.ts', '*.mjs', 'scripts/**/*.mjs'],
+    files: [
+      'apps/api/**/*.ts',
+      'apps/partner-sim/**/*.ts',
+      'packages/**/*.ts',
+      '*.mjs',
+      'scripts/**/*.mjs',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

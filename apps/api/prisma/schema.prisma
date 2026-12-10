@@ -137,3 +137,107 @@ model AuditLog {
   @@index([action])
   @@map("audit_log")
 }
+
+/// Where the forecast of a delivery day came from (decision D16).
+enum ForecastSource {
+  AIT
+  FALLBACK
+}
+
+/// Day-ahead decision from the forecast net value (course rule): offer, demand or nothing.
+enum PositionDecision {
+  OFFER
+  DEMAND
+  NONE
+}
+
+/// eg-aa's view of a position; the platform's own status is kept in platform_status.
+enum PositionState {
+  /// decided; not yet at the platform, or a correction is pending
+  PLANNED
+  /// net zero: nothing to submit (course scenario "zero position")
+  NOT_NEEDED
+  /// accepted by the platform while the market is open
+  SUBMITTED
+  /// market closed, settlement not fetched yet
+  CLOSED
+  /// allocation and trades stored
+  SETTLED
+  /// refused by the platform; the reason is stored
+  REJECTED
+  /// could not be submitted before market close
+  FAILED
+}
+
+/// One forecast run for a delivery day: from AIT, or the marked fallback (D16).
+model Forecast {
+  id             String         @id @default(uuid()) @db.Uuid
+  deliveryDay    DateTime       @map("delivery_day") @db.Date
+  /// request ID sent to AIT (idempotent there); null when AIT was not asked
+  requestId      String?        @unique @map("request_id") @db.Uuid
+  source         ForecastSource
+  consumptionKwh Decimal?       @map("consumption_kwh") @db.Decimal(14, 3)
+  productionKwh  Decimal?       @map("production_kwh") @db.Decimal(14, 3)
+  netKwh         Decimal        @map("net_kwh") @db.Decimal(14, 3)
+  modelVersion   String?        @map("model_version")
+  /// why the fallback was used: AIT not configured, unavailable, failed or implausible
+  fallbackReason String?        @map("fallback_reason")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  positions      Position[]
+
+  @@index([deliveryDay])
+  @@map("forecast")
+}
+
+/// The day-ahead position of the community. The forecast job writes it, the trading job
+/// submits it: the stored row is the hand-over between the two (D16, D21).
+model Position {
+  id                 String           @id @default(uuid()) @db.Uuid
+  /// at most one position per delivery day (D16, threat P4)
+  deliveryDay        DateTime         @unique @map("delivery_day") @db.Date
+  decision           PositionDecision
+  quantityKwh        Decimal          @map("quantity_kwh") @db.Decimal(14, 3)
+  state              PositionState
+  forecastId         String           @map("forecast_id") @db.Uuid
+  forecast           Forecast         @relation(fields: [forecastId], references: [id])
+  /// platform the position is sent to (D22)
+  platform           String
+  /// sent as Idempotency-Key with every submission attempt (threat P4)
+  idempotencyKey     String           @unique @map("idempotency_key") @db.Uuid
+  platformPositionId String?          @map("platform_position_id")
+  platformStatus     String?          @map("platform_status")
+  /// quantity the platform holds; differs from quantity_kwh while a correction is pending
+  submittedKwh       Decimal?         @map("submitted_kwh") @db.Decimal(14, 3)
+  allocatedKwh       Decimal?         @map("allocated_kwh") @db.Decimal(14, 3)
+  allocationReason   String?          @map("allocation_reason")
+  rejectionReason    String?          @map("rejection_reason")
+  lastError          String?          @map("last_error")
+  closesAt           DateTime?        @map("closes_at") @db.Timestamptz(3)
+  submittedAt        DateTime?        @map("submitted_at") @db.Timestamptz(3)
+  settledAt          DateTime?        @map("settled_at") @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  trades             Trade[]
+
+  @@map("position")
+}
+
+/// A trade from the market result. PLATFORM_BUYS: eg-aa sells (offer); PLATFORM_SELLS: eg-aa buys.
+model Trade {
+  id              String   @id @default(uuid()) @db.Uuid
+  positionId      String   @map("position_id") @db.Uuid
+  position        Position @relation(fields: [positionId], references: [id])
+  platform        String
+  platformTradeId String   @map("platform_trade_id")
+  direction       String
+  fromReserve     Boolean  @map("from_reserve")
+  quantityKwh     Decimal  @map("quantity_kwh") @db.Decimal(14, 3)
+  priceEurPerKwh  Decimal  @map("price_eur_per_kwh") @db.Decimal(10, 5)
+  amountEur       Decimal  @map("amount_eur") @db.Decimal(12, 2)
+  tradedAt        DateTime @map("traded_at") @db.Timestamptz(3)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  /// stored once, even when results are fetched again (threat B8)
+  @@unique([platform, platformTradeId])
+  @@map("trade")
+}

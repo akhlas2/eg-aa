@@ -116,3 +116,48 @@ export interface ImportRunDto {
   stats: DayImportStats | null;
   error: string | null;
 }
+
+/** eg-aa's view of a day-ahead position (decision D16). */
+export type PositionState =
+  'PLANNED' | 'NOT_NEEDED' | 'SUBMITTED' | 'CLOSED' | 'SETTLED' | 'REJECTED' | 'FAILED';
+
+/** A trade of the community. PLATFORM_BUYS: eg-aa sells energy; PLATFORM_SELLS: eg-aa buys. */
+export interface TradeDto {
+  direction: 'PLATFORM_BUYS' | 'PLATFORM_SELLS';
+  fromReserve: boolean;
+  quantityKwh: number;
+  priceEurPerKwh: number;
+  amountEur: number;
+}
+
+/** Forecast, position and market result of one delivery day (admins only). */
+export interface TradingDayDto {
+  deliveryDay: string;
+  forecast: {
+    source: 'AIT' | 'FALLBACK';
+    netKwh: number;
+    consumptionKwh: number | null;
+    productionKwh: number | null;
+    modelVersion: string | null;
+    fallbackReason: string | null;
+    createdAt: string;
+  };
+  decision: PositionKind;
+  quantityKwh: number;
+  state: PositionState;
+  platform: string;
+  platformStatus: string | null;
+  submittedKwh: number | null;
+  allocatedKwh: number | null;
+  allocationReason: string | null;
+  rejectionReason: string | null;
+  lastError: string | null;
+  closesAt: string | null;
+  submittedAt: string | null;
+  settledAt: string | null;
+  trades: TradeDto[];
+  /** revenue minus cost of the day's trades, EUR */
+  amountEur: number;
+  /** actual net once the day is distributed (D+1), for the deviation */
+  actualNetKwh: number | null;
+}

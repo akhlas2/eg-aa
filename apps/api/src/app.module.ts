@@ -7,14 +7,15 @@ import { AggregationModule } from './aggregation/aggregation.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import type { Env } from './config/env.js';
 import { CoreModule } from './core.module.js';
-import { ForecastModule } from './forecast/forecast.module.js';
 import { HealthModule } from './health/health.module.js';
 import { ImportModule } from './import/import.module.js';
 import { MeterPointsModule } from './meter-points/meter-points.module.js';
-import { PositionModule } from './position/position.module.js';
-import { TradingModule } from './trading/trading.module.js';
+import { TradingReadModule } from './trading-read/trading-read.module.js';
 
-/** Root module of the HTTP server: API, health checks and the built dashboard. */
+/**
+ * Root module of the HTTP server: API, health checks and the built dashboard.
+ * It loads no AIT or IMC client: those run in the jobs only (D21).
+ */
 @Module({
   imports: [
     CoreModule,
@@ -35,9 +36,7 @@ import { TradingModule } from './trading/trading.module.js';
     MeterPointsModule,
     ImportModule,
     AggregationModule,
-    PositionModule,
-    ForecastModule,
-    TradingModule,
+    TradingReadModule,
   ],
 })
 export class AppModule {}

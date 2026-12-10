@@ -3,6 +3,7 @@ import { AggregationService } from '../aggregation/aggregation.service.js';
 import { toPlainDate, viennaToday } from '../common/delivery-day.js';
 import { ImportService } from '../import/import.service.js';
 import { PositionService } from '../position/position.service.js';
+import { TradingService } from '../trading/trading.service.js';
 
 type JobHandler = (args: readonly string[]) => Promise<void>;
 
@@ -19,6 +20,7 @@ export class JobRegistry {
     importService: ImportService,
     positions: PositionService,
     aggregation: AggregationService,
+    trading: TradingService,
   ) {
     const dayOr = (arg: string | undefined, fallback: Temporal.PlainDate) =>
       arg ? toPlainDate(arg) : fallback;
@@ -64,10 +66,14 @@ export class JobRegistry {
         );
         this.logger.log(result, 'fill-gaps finished');
       },
-      // day before delivery: forecast and position for tomorrow
-      'forecast-and-position': ([day]) => positions.prepare(dayOr(day, viennaToday(1))),
-      // after market close and settlement: store trades and prices
-      'fetch-trade-results': ([day]) => positions.fetchResults(dayOr(day, viennaToday())),
+      // [YYYY-MM-DD], default tomorrow: forecast from AIT (or the marked fallback) and the
+      // position of the day; holds the AIT key only (D16, D21). Rerun to correct before close.
+      'forecast-position': async ([day]) => {
+        await positions.prepare(dayOr(day, viennaToday(1)));
+      },
+      // [YYYY-MM-DD], default every open position: submit, correct before close, fetch the
+      // results after settlement; holds the IMC key only (D21). Safe to run every few minutes.
+      trading: ([day]) => trading.run(day ? toPlainDate(day) : undefined),
     };
   }
 

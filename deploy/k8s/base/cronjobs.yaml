@@ -55,12 +55,13 @@ spec:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: eg-aa-forecast-and-position
+  name: eg-aa-forecast-position
   labels:
-    app.kubernetes.io/name: eg-aa-forecast-and-position
+    app.kubernetes.io/name: eg-aa-forecast-position
     app.kubernetes.io/component: job
 spec:
-  schedule: '15 11 * * *' # day before delivery, after AIT's forecast time (12:00 Vienna)
+  # day before delivery, after AIT's forecast time (12:00 Vienna); holds the AIT key only (D21)
+  schedule: '15 12 * * *'
   timeZone: Europe/Vienna
   suspend: true
   concurrencyPolicy: Forbid
@@ -84,7 +85,7 @@ spec:
           containers:
             - name: job
               image: eg-aa-api
-              command: [node, dist/job.js, forecast-and-position]
+              command: [node, dist/job.js, forecast-position]
               envFrom:
                 - configMapRef:
                     name: eg-aa-config
@@ -106,12 +107,14 @@ spec:
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: eg-aa-fetch-trade-results
+  name: eg-aa-trading
   labels:
-    app.kubernetes.io/name: eg-aa-fetch-trade-results
+    app.kubernetes.io/name: eg-aa-trading
     app.kubernetes.io/component: job
 spec:
-  schedule: '0 * * * *' # hourly; results appear after market close and settlement
+  # every 15 minutes: submit the stored position, correct it before close, fetch the results after
+  # settlement; every run is safe to repeat. Holds the IMC key only (D21).
+  schedule: '*/15 * * * *'
   timeZone: Etc/UTC
   suspend: true
   concurrencyPolicy: Forbid
@@ -135,7 +138,7 @@ spec:
           containers:
             - name: job
               image: eg-aa-api
-              command: [node, dist/job.js, fetch-trade-results]
+              command: [node, dist/job.js, trading]
               envFrom:
                 - configMapRef:
                     name: eg-aa-config

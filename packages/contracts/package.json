@@ -16,7 +16,7 @@
     }
   },
   "scripts": {
-    "generate": "openapi-typescript specs/ait-openapi-v0.9.yaml -o src/generated/ait.d.ts && openapi-typescript specs/imc-openapi-v0.3.1.yaml -o src/generated/imc.d.ts",
+    "generate": "openapi-typescript specs/ait-openapi-v1.0.yaml -o src/generated/ait.d.ts && openapi-typescript specs/imc-openapi-v0.3.1.yaml -o src/generated/imc.d.ts",
     "test": "echo \"contracts: types only, nothing to test\"",
     "typecheck": "tsc --noEmit"
   },
