@@ -15,9 +15,8 @@
 \input{figures/tikz-styles}
 \graphicspath{{diagrams/c4/out/}{figures/screens/}}
 
-\newcommand{\st}[2]{\colorbox{#1fill}{\textcolor{#1draw}{\small\textbf{#2}}}}
-\newcommand{\stdone}{\st{done}{done}}
-\newcommand{\stwaiting}{\st{ext}{waiting}}
+% status badge in the plain LaTeX style: \fcolorbox, thin border, light fill
+\newcommand{\st}[2]{\fcolorbox{#1draw}{#1fill}{\small #2}}
 
 \title[eg-aa: Lab 11.12.]{eg-aa}
 \subtitle{Design, threat model, trading simulation, deployment, plan}
@@ -36,11 +35,11 @@
   \Large
   \renewcommand{\arraystretch}{1.6}
   \begin{tabular}{@{}cl@{\hspace{2.5em}}l@{}}
-    1 & Application design {\normalsize\color{black!55}(from the last lab)} & \stdone \\
-    2 & Data-flow diagram and threat model & \stdone \\
-    3 & Local simulation of the trading platforms & \stdone \\
-    4 & Dashboard in the FH cluster & \stwaiting \\
-    5 & Plan of the further steps & \stdone \\
+    1 & Application design {\normalsize (from the last lab)} & \st{done}{done} \\
+    2 & Data-flow diagram and threat model & \st{done}{done} \\
+    3 & Local simulation of the trading platforms & \st{done}{done} \\
+    4 & Dashboard in the FH cluster & \st{ext}{waiting} \\
+    5 & Plan of the further steps & \st{done}{done} \\
   \end{tabular}
 \end{frame}
 
@@ -74,16 +73,14 @@
 \begin{frame}{2 \quad Threat model: how we built it}
   \centering
   \begin{tikzpicture}[
-      pstep/.style={draw=oursdraw, fill=oursfill, thick, rounded corners=3pt, align=center,
-        text width=2.95cm, minimum height=2.4cm},
-      num/.style={circle, fill=oursdraw, text=white, font=\bfseries, inner sep=2pt},
+      pstep/.style={draw=oursdraw, fill=oursfill, align=center, text width=2.95cm,
+        minimum height=2.4cm},
       node distance=6mm]
-    \node[pstep] (s1) {\textbf{Draw the data flows}\\[0.6ex]\small overview, three detail\\views, privacy view};
-    \node[pstep, right=of s1] (s2) {\textbf{Ask per element}\\[0.6ex]\small STRIDE: security\\LINDDUN: privacy};
-    \node[pstep, right=of s2] (s3) {\textbf{Per threat}\\[0.6ex]\small a mitigation\\and a negative test};
-    \node[pstep, right=of s3] (s4) {\textbf{Generate}\\[0.6ex]\small Threat Dragon,\\PDF, CSV};
-    \foreach \i in {1,...,4} { \node[num] at (s\i.north west) {\i}; }
-    \foreach \a/\b in {s1/s2, s2/s3, s3/s4} { \draw[-{Stealth[length=2.5mm]}, thick] (\a) -- (\b); }
+    \node[pstep] (s1) {\textbf{1. Draw the data flows}\\[0.6ex]\small overview, three detail\\views, privacy view};
+    \node[pstep, right=of s1] (s2) {\textbf{2. Ask per element}\\[0.6ex]\small STRIDE: security\\LINDDUN: privacy};
+    \node[pstep, right=of s2] (s3) {\textbf{3. Per threat}\\[0.6ex]\small a mitigation\\and a negative test};
+    \node[pstep, right=of s3] (s4) {\textbf{4. Generate}\\[0.6ex]\small Threat Dragon,\\PDF, CSV};
+    \foreach \a/\b in {s1/s2, s2/s3, s3/s4} { \draw[->] (\a) -- (\b); }
   \end{tikzpicture}
 
   \vspace{2.5em}
@@ -128,8 +125,7 @@
 \begin{frame}{2 \quad Threat model: where we stand}
   \centering
   \begin{tikzpicture}[
-      big/.style={rounded corners=4pt, thick, align=center, text width=3.4cm,
-        minimum height=2.6cm, font=\large}]
+      big/.style={align=center, text width=3.4cm, minimum height=2.6cm, font=\large}]
     \node[big, fill=donefill, draw=donedraw] (d) {{\Huge\textbf{15}}\\[0.5ex] mitigated};
     \node[big, fill=partialfill, draw=partialdraw, right=8mm of d] (p) {{\Huge\textbf{22}}\\[0.5ex] partly};
     \node[big, fill=missingfill, draw=missingdraw, right=8mm of p] (m) {{\Huge\textbf{27}}\\[0.5ex] planned};
@@ -175,11 +171,11 @@
   \centering
   \adjustbox{max width=\textwidth}{%
   \begin{tikzpicture}[node distance=6mm and 19mm, every node/.style={font=\small}]
-    \node[ext=2.3cm] (ait) {AIT forecast};
-    \node[done=2.6cm, right=of ait] (fj) {Forecast job};
+    \node[ext=2.3cm, sharp corners] (ait) {AIT forecast};
+    \node[done=2.6cm, sharp corners, right=of ait] (fj) {Forecast job};
     \node[donedb=2.6cm, right=of fj] (pos) {Position\\{\scriptsize one per day}};
-    \node[done=2.6cm, right=of pos] (tj) {Trading job};
-    \node[ext=2.3cm, right=of tj] (imc) {Trading platform};
+    \node[done=2.6cm, sharp corners, right=of pos] (tj) {Trading job};
+    \node[ext=2.3cm, sharp corners, right=of tj] (imc) {Trading platform};
     \node[donedb=2.6cm, below=12mm of fj] (tot) {Own history};
     \node[donedb=2.6cm, below=12mm of tj] (res) {Trades};
 
@@ -220,15 +216,26 @@
 \begin{frame}{4 \quad Dashboard in the FH cluster}
   \centering
   \begin{tikzpicture}[
-      card/.style={rounded corners=4pt, thick, align=left, text width=4cm,
-        minimum height=3.6cm, anchor=north},
-      head/.style={font=\large\bfseries}]
-    \node[card, fill=donefill, draw=donedraw] (r) at (0,0)
-      {{\large\bfseries Ready}\\[1ex] Container image\\[0.4ex] Cluster manifests\\[0.4ex] dash0 via the cluster};
-    \node[card, fill=missingfill, draw=missingdraw] (b) at (4.7,0)
-      {{\large\bfseries Blocked}\\[1ex] Kubeconfig link expired\\[0.4ex] New one requested\\[0.4ex] from the Infra team};
-    \node[card, fill=partialfill, draw=partialdraw] (n) at (9.4,0)
-      {{\large\bfseries First}\\[1ex] Login, because the\\ cluster address\\ is public};
+      card/.style={anchor=north, inner sep=2.5mm}]
+    % fixed-height, top-aligned boxes so the three headings line up
+    \node[card, fill=donefill, draw=donedraw] at (0,0) {\parbox[t][2.9cm][t]{4cm}{%
+      {\large\bfseries Ready}
+      \begin{itemize}
+        \item Container image
+        \item Cluster manifests
+        \item dash0 via the cluster
+      \end{itemize}}};
+    \node[card, fill=missingfill, draw=missingdraw] at (4.8,0) {\parbox[t][2.9cm][t]{4cm}{%
+      {\large\bfseries Blocked}
+      \begin{itemize}
+        \item Kubeconfig link expired
+        \item New one requested from the Infra team
+      \end{itemize}}};
+    \node[card, fill=partialfill, draw=partialdraw] at (9.6,0) {\parbox[t][2.9cm][t]{4cm}{%
+      {\large\bfseries First}
+      \begin{itemize}
+        \item Login, because the cluster address is public
+      \end{itemize}}};
   \end{tikzpicture}
 \end{frame}
 
@@ -241,7 +248,7 @@
   \begin{tikzpicture}[
       when/.style={font=\small\bfseries, align=center, anchor=south},
       what/.style={font=\small, align=center, anchor=north, text width=2.2cm}]
-    \draw[very thick, black!45, -{Stealth[length=3mm]}] (-1.2,0) -- (13.7,0);
+    \draw[thick, ->] (-1.2,0) -- (13.7,0);
     \foreach \x/\w/\t in {
         0/{next week}/{Login,\\first deployment},
         2.5/{\textasciitilde 18.12.}/{Real AIT and\\trading platforms},
