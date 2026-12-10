@@ -1,0 +1,47 @@
+spec:
+  template:
+    spec:
+      containers:
+        - name: vorfuehrung-proxy
+          image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+          command: ["nginx", "-g", "daemon off;"]
+          env:
+            - name: TZ
+              value: UTC
+          ports:
+            - name: vorfuehrung
+              containerPort: 8081
+          readinessProbe:
+            tcpSocket:
+              port: vorfuehrung
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: vorfuehrung-proxy-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+            - name: vorfuehrung-proxy-auth
+              mountPath: /etc/eg-aa-demo
+              readOnly: true
+            - name: vorfuehrung-proxy-tmp
+              mountPath: /tmp
+      volumes:
+        - name: vorfuehrung-proxy-config
+          configMap:
+            name: eg-aa-demo-vorfuehrung
+        - name: vorfuehrung-proxy-auth
+          secret:
+            secretName: eg-aa-demo-vorfuehrung
+        - name: vorfuehrung-proxy-tmp
+          emptyDir:
+            sizeLimit: 16Mi
