@@ -36,7 +36,7 @@ Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. 
 | `POST /eg/datenqualitaet` | Technischer `X-API-Key` | Qualität einer Messreihe im konfigurierten Mandanten. |
 | `GET /eg/benutzer/datenqualitaet/gesamt` | EG-Admin | Qualität der Messreihen der gesamten Gemeinschaft. |
 | `POST /eg/benutzer/datenqualitaet` | EG-Admin oder Mitglied mit serverseitig zugeordnetem Zählpunkt | Qualität genau einer Messreihe. Die Zuordnung wird vor dem Laden ihrer Zeitstempel geprüft. |
-| `GET /ait/v1/tagessummen` | Separater AIT-Bearer-Schlüssel | Vollständige freigegebene Tagesaggregate aus PostgreSQL. |
+| `GET /ait/v1/tagessummen` | Dediziertes OctoMesh-Diensttoken für `eg-aa-ait` | Vollständige freigegebene Tagesaggregate aus PostgreSQL bis D−2. Öffentliche Freigabe steht aus. |
 | `GET /dashboard/api/uebersicht`, `GET /dashboard/api/datenqualitaet/zeitraum` | Dashboard-Admin | Tagesansicht bzw. Tagesfolge mit Datenqualität direkt aus OctoMesh. Zeitraum mit `von` und `bis` inklusiv als NDJSON. |
 | `GET /dashboard/api/importstatus`, `GET /dashboard/api/importlaeufe` | Dashboard-Admin | Importstand und Importprotokoll in PostgreSQL. |
 | `GET /dashboard/api/nettoverlauf`, `GET /dashboard/api/monatsprofil` | Dashboard-Admin | Zeitraum-Auswertungen aus PostgreSQL für 30, 90, 365 Tage oder alle gespeicherten Daten. |
@@ -67,7 +67,7 @@ Im lokalen Zugriffslog stehen die aktualisierten Aufrufpfade ohne Kundennummer u
 
 ## Benutzer und Dienstzugriffe
 
-**Authorize** hinterlegt die Zugangsdaten für die nachfolgenden Swagger-Aufrufe. `EGAAApiKey` verwendet den lokalen `API_KEY` als Header `X-API-Key`. `EGAAUserToken` verwendet ein persönliches OIDC-Zugriffstoken und `AITTagessummen` den separaten `EG_AIT_TAGESSUMMEN_KEY`. Bei den beiden Bearer-Feldern nur den Tokenwert eingeben. Swagger ergänzt `Bearer` im HTTP-Header.
+**Authorize** hinterlegt die Zugangsdaten für die nachfolgenden Swagger-Aufrufe. `EGAAApiKey` verwendet den lokalen `API_KEY` als Header `X-API-Key`. `EGAAUserToken` verwendet ein persönliches OIDC-Zugriffstoken und `AITTagessummen` ein dediziertes OctoMesh-Diensttoken. Bei den Bearer-Feldern ergänzt Swagger `Bearer` im HTTP-Header.
 
 Der Browser meldet sich mit dem Client `eg-aa-portal` über OctoMesh an. Das Backend tauscht den Code mit PKCE S256 und Client-Secret ein und prüft Signatur, Aussteller, Audience, Ablaufdatum und Nonce. Wenn Rollen nur über UserInfo geliefert werden, muss dort dieselbe Benutzer-ID (`sub`) stehen. Die Sitzung läuft im Backend, höchstens bis zum Ablauf des ID-Tokens bzw. eine Stunde. Der Browser erhält ein zufälliges HttpOnly-Cookie, am HTTPS-Portal zusätzlich mit Secure und Host-Präfix.
 
@@ -90,7 +90,7 @@ Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die aus
 
 | Richtung | FH-Konfiguration | Aktuell unterstützter Zugriff |
 |---|---|---|
-| AIT → EG-AA · eigene Historie | `EG_AIT_TAGESSUMMEN_KEY` im Secret `eg-aa-api` | Eigener Bearer-Schlüssel für `GET /ait/v1/tagessummen`. Die Freigabe und der erreichbare EG-AA-Endpunkt sind für den Partnerlauf zu bestätigen. |
+| AIT → EG-AA · eigene Historie | OctoMesh-Client `eg-aa-ait` und dedizierter Scope/Audience | Der Ressourcenserver prüft das signierte Diensttoken. Der dedizierte Scope und die öffentliche Route warten auf Freigabe. [AIT-Übergabe](ait-tagessummen.md) |
 | EG-AA → AIT · Prognose | `EG_AIT_URL` in der ConfigMap `eg-aa-partner`, `EG_AIT_API_KEY` im Secret `eg-aa-partner` | HTTPS mit Bearer-Zugang gemäß AIT-OpenAPI. |
 | EG-AA → IMC · Markt und Abschlüsse | `EG_IMC_URL` und `EG_IMC_COMMUNITY_ID` in der ConfigMap `eg-aa-partner`, `EG_IMC_API_KEY` im Secret `eg-aa-partner` | HTTPS mit `X-API-Key` gemäß IMC v0.3.1. Der Live-Positionsversand bleibt ein eigener Umsetzungsschritt. |
 
@@ -100,9 +100,9 @@ Der erste FH-Test beginnt mit lesenden Aufrufen. AIT-Historie mit fehlendem und 
 
 ## AIT liest die EG-Historie
 
-`GET /ait/v1/tagessummen?von=…&bis=…` nimmt den inklusiven historischen Zeitraum entgegen und prüft den separaten `EG_AIT_TAGESSUMMEN_KEY` als Bearer-Token. Die optionale Angabe `liefertag` begrenzt das Datenende auf **D−2**, also zwei Tage vor dem prognostizierten Liefertag. Der angefragte Zeitraum endet vor dem heutigen Wiener Liefertag.
+`GET /ait/v1/tagessummen?von=…&bis=…&liefertag=…` nimmt den inklusiven historischen Zeitraum entgegen und prüft das OctoMesh-Diensttoken. Die Pflichtangabe `liefertag` begrenzt das Datenende auf **D−2**, also zwei Tage vor dem prognostizierten Liefertag. Der angefragte Zeitraum endet vor dem heutigen Wiener Liefertag.
 
-Die Antwort enthält EG-Tagessummen in kWh, Zeitzone, tatsächlichen Datenstand und Angaben zu ausgelassenen Tagen. Sie enthält nur vollständige Tagesaggregate. Einzelne Zählpunkte und Kundenkennungen bleiben in der EG-Anwendung. Das Format und die Dienstberechtigung sind lokal geprüft. Für den gemeinsamen Abruf sind Hostname und Zugang mit AIT abzustimmen.
+Die Antwort enthält EG-Tagessummen in kWh, Zeitzone, tatsächlichen Datenstand und Angaben zu ausgelassenen Tagen. Sie enthält nur vollständige und plausible L1/L2-Tagesaggregate. Einzelne Zählpunkte und Kundenkennungen bleiben in der EG-Anwendung. Das Format und die Zugriffskontrolle sind lokal geprüft. Die dedizierte Audience für den echten AIT-Dienstclient sowie der gemeinsam bestätigte Datenabrufvertrag stehen aus. [AIT-Übergabe und OpenAPI](ait-tagessummen.md)
 
 ## EG-AA fragt eine Prognose an
 

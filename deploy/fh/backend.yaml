@@ -66,12 +66,6 @@ spec:
                 secretKeyRef:
                   name: eg-aa-api
                   key: API_KEY
-            - name: EG_AIT_TAGESSUMMEN_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: eg-aa-api
-                  key: EG_AIT_TAGESSUMMEN_KEY
-                  optional: true
             - name: EG_AIT_URL
               valueFrom:
                 configMapKeyRef:

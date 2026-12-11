@@ -1,0 +1,334 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EG-AA Tagessummen für AIT",
+    "version": "1.0.0",
+    "description": "EG-AA-Vertragsvorschlag. Lokal geprüft. Öffentlicher Abruf wartet auf die dedizierte Audience im OctoMesh-Diensttoken."
+  },
+  "servers": [
+    {
+      "url": "https://eg-aa-backend.machasing.com",
+      "description": "FH-Zieladresse, Freigabe ausstehend"
+    }
+  ],
+  "paths": {
+    "/ait/v1/tagessummen": {
+      "get": {
+        "tags": [
+          "AIT · EG-AA"
+        ],
+        "summary": "Historische EG-Tagessummen für AIT abrufen",
+        "description": "Liefert ausschließlich vollständige EG-Summen bis zum Stichtag D−2.",
+        "operationId": "ait_tagessummen_ait_v1_tagessummen_get",
+        "security": [
+          {
+            "AITClientCredentials": [
+              "eg-aa-ait-tagessummen.read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "von",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Erster Wiener Kalendertag, inklusive",
+              "title": "Von"
+            },
+            "description": "Erster Wiener Kalendertag, inklusive"
+          },
+          {
+            "name": "bis",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Letzter Wiener Kalendertag, inklusive",
+              "title": "Bis"
+            },
+            "description": "Letzter Wiener Kalendertag, inklusive"
+          },
+          {
+            "name": "liefertag",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Zieltag D der Prognose in Europe/Vienna",
+              "title": "Liefertag"
+            },
+            "description": "Zieltag D der Prognose in Europe/Vienna"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AITHistorie"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Diensttoken fehlt, ist ungültig oder hat eine falsche Audience",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            },
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string",
+                  "example": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Mandant, Client, Tokenart oder Scope sind für AIT nicht berechtigt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pfad am FH-Ingress noch nicht freigegeben"
+          },
+          "422": {
+            "description": "Ungültige Datumsangaben, mehr als 731 Tage oder D−2-Grenze verletzt"
+          },
+          "503": {
+            "description": "Tagessummen oder Schlüssel des Identity-Dienstes nicht verfügbar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fehler"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AITTag": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "hours": {
+            "type": "integer",
+            "title": "Hours"
+          },
+          "consumptionKwh": {
+            "type": "number",
+            "title": "Consumptionkwh"
+          },
+          "productionKwh": {
+            "type": "number",
+            "title": "Productionkwh"
+          },
+          "selfCoverageKwh": {
+            "type": "number",
+            "title": "Selfcoveragekwh"
+          },
+          "offeredKwh": {
+            "type": "number",
+            "title": "Offeredkwh"
+          },
+          "surplusKwh": {
+            "type": "number",
+            "title": "Surpluskwh"
+          },
+          "shortfallKwh": {
+            "type": "number",
+            "title": "Shortfallkwh"
+          },
+          "netKwh": {
+            "type": "number",
+            "title": "Netkwh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "hours",
+          "consumptionKwh",
+          "productionKwh",
+          "selfCoverageKwh",
+          "offeredKwh",
+          "surplusKwh",
+          "shortfallKwh",
+          "netKwh"
+        ],
+        "title": "AITTag"
+      },
+      "AITHistorie": {
+        "properties": {
+          "communityId": {
+            "type": "string",
+            "title": "Communityid"
+          },
+          "timeZone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Fromdate"
+          },
+          "throughDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Throughdate"
+          },
+          "dataUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datauntil"
+          },
+          "omittedDayCount": {
+            "type": "integer",
+            "title": "Omitteddaycount"
+          },
+          "incompleteDates": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Incompletedates"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AITTag"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "communityId",
+          "timeZone",
+          "fromDate",
+          "throughDate",
+          "dataUntil",
+          "omittedDayCount",
+          "incompleteDates",
+          "days"
+        ],
+        "title": "AITHistorie"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Fehler": {
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "AITClientCredentials": {
+        "type": "oauth2",
+        "description": "OctoMesh im Mandanten eg-aa. Beim Token-Aufruf muss acr_values=tenant:eg-aa mitgesendet werden.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://connect.machasing.com/connect/token",
+            "scopes": {
+              "eg-aa-ait-tagessummen.read": "Ausschließlich vollständige EG-AA-Tagessummen lesen"
+            }
+          }
+        },
+        "x-token-parameters": {
+          "acr_values": "tenant:eg-aa"
+        },
+        "x-client-id": "eg-aa-ait",
+        "x-expected-audience": "eg-aa-ait-tagessummen"
+      }
+    }
+  }
+}

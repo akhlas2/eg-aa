@@ -1,0 +1,21 @@
+# Separat und erst nach erfolgreichem Test mit echtem, dediziertem AIT-Token anwenden.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eg-aa-ait-tagessummen
+  namespace: grp-eg-aa
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: eg-aa-backend.machasing.com
+      http:
+        paths:
+          - path: /ait/v1/tagessummen
+            pathType: Exact
+            backend:
+              service:
+                name: eg-aa-backend
+                port:
+                  name: http

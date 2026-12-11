@@ -154,17 +154,23 @@ def lade_importlaeufe(mandant: str) -> list[dict]:
         ).fetchall()
 
 
-def lade_register(mandant: str, von: dt.date, bis: dt.date) -> list:
+def lade_register(mandant: str, von: dt.date, bis: dt.date, *, nur_l1_l2: bool = False) -> list:
+    """Im Qualitätsmodus gelten auch ausgeschlossene Intervalle als Lücke."""
     with verbinde_tagessummen() as db:
         return db.execute(
             """
-            SELECT liefertag, register, round(sum(kwh), 3),
-                   sum(fehlend), count(kwh) = count(*)
-            FROM tagessummen
-            WHERE mandant = %s AND liefertag BETWEEN %s AND %s
+            SELECT liefertag, register, round(sum(menge), 3),
+                   sum(luecken), count(menge) = count(*)
+            FROM (
+                SELECT liefertag, register,
+                       CASE WHEN %(nur_l1_l2)s THEN kwh_l1_l2 ELSE kwh END AS menge,
+                       fehlend + CASE WHEN %(nur_l1_l2)s THEN ausgeschlossen ELSE 0 END AS luecken
+                FROM tagessummen
+                WHERE mandant = %(mandant)s AND liefertag BETWEEN %(von)s AND %(bis)s
+            ) AS werte
             GROUP BY liefertag, register
             """,
-            (mandant, von, bis),
+            {"nur_l1_l2": nur_l1_l2, "mandant": mandant, "von": von, "bis": bis},
         ).fetchall()
 
 
