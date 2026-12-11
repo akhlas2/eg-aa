@@ -22,9 +22,7 @@
         "operationId": "ait_tagessummen_ait_v1_tagessummen_get",
         "security": [
           {
-            "AITClientCredentials": [
-              "eg-aa-ait-tagessummen.read"
-            ]
+            "AITClientCredentials": []
           }
         ],
         "parameters": [
@@ -314,20 +312,19 @@
     "securitySchemes": {
       "AITClientCredentials": {
         "type": "oauth2",
-        "description": "OctoMesh im Mandanten eg-aa. Beim Token-Aufruf muss acr_values=tenant:eg-aa mitgesendet werden.",
+        "description": "OctoMesh im Mandanten eg-aa. acr_values=tenant:eg-aa ist erforderlich. Das JWT muss die konfigurierte Tagessummen-Audience enthalten. Ein dedizierter Scope wird nur verlangt, wenn er für die Ressource vereinbart und im Backend konfiguriert ist.",
         "flows": {
           "clientCredentials": {
             "tokenUrl": "https://connect.machasing.com/connect/token",
-            "scopes": {
-              "eg-aa-ait-tagessummen.read": "Ausschließlich vollständige EG-AA-Tagessummen lesen"
-            }
+            "scopes": {}
           }
         },
         "x-token-parameters": {
           "acr_values": "tenant:eg-aa"
         },
         "x-client-id": "eg-aa-ait",
-        "x-expected-audience": "eg-aa-ait-tagessummen"
+        "x-audience-config": "EG_AIT_AUDIENCE",
+        "x-optional-dedicated-scope-config": "EG_AIT_SCOPE"
       }
     }
   }

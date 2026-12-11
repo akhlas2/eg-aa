@@ -90,7 +90,7 @@ Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die aus
 
 | Richtung | FH-Konfiguration | Aktuell unterstützter Zugriff |
 |---|---|---|
-| AIT → EG-AA · eigene Historie | OctoMesh-Client `eg-aa-ait` und dedizierter Scope/Audience | Der Ressourcenserver prüft das signierte Diensttoken. Der dedizierte Scope und die öffentliche Route warten auf Freigabe. [AIT-Übergabe](ait-tagessummen.md) |
+| AIT → EG-AA · eigene Historie | OctoMesh-Client `eg-aa-ait` und eine Audience für die Tagessummen-API | Der Ressourcenserver prüft das signierte Diensttoken. Ein eigener Scope ist nur nötig, wenn der Identity-Dienst ihn für diese Ressource voraussetzt. Die echte Empfängerbindung und die öffentliche Route stehen aus. [AIT-Übergabe](ait-tagessummen.md) |
 | EG-AA → AIT · Prognose | `EG_AIT_URL` in der ConfigMap `eg-aa-partner`, `EG_AIT_API_KEY` im Secret `eg-aa-partner` | HTTPS mit Bearer-Zugang gemäß AIT-OpenAPI. |
 | EG-AA → IMC · Markt und Abschlüsse | `EG_IMC_URL` und `EG_IMC_COMMUNITY_ID` in der ConfigMap `eg-aa-partner`, `EG_IMC_API_KEY` im Secret `eg-aa-partner` | HTTPS mit `X-API-Key` gemäß IMC v0.3.1. Der Live-Positionsversand bleibt ein eigener Umsetzungsschritt. |
 

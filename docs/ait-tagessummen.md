@@ -25,13 +25,27 @@ Die positive Position entspricht einem Angebot, die negative einem Bedarf. Die N
 | `client_id` | `eg-aa-ait` |
 | `client_secret` | `<CLIENT_SECRET>` aus der freigegebenen Secret-Ablage |
 | `acr_values` | `tenant:eg-aa` |
-| `scope` | `eg-aa-ait-tagessummen.read` (zu provisionieren) |
-| Erwartete Audience im Token | `eg-aa-ait-tagessummen` |
+| `resource` | Falls OctoMesh die eigene API-URI als Empfänger bereitstellt, deren bestätigten Wert mitsenden. |
+| `scope` | Nur mitsenden, falls für diese API ein eigener Scope tatsächlich bereitgestellt und dem Client zugewiesen wurde. |
+| Erwartete Audience im Token | Der von OctoMesh für diese API bestätigte Empfänger, lokal als `EG_AIT_AUDIENCE` konfiguriert. |
 
-Getestet: Ohne `scope` stellt OctoMesh ein RS256-Access-Token mit Typ `at+jwt`, `tenant_id=eg-aa`, `client_id=eg-aa-ait` und 3.600 Sekunden Lebenszeit aus. Dieses Token enthält weder `aud` noch `scope`. Die Anfrage mit dem vorgesehenen Scope liefert HTTP 400 `invalid_scope`. Die API lehnt Tokens ohne die dedizierte Audience ab. [FH-Zugangsregeln](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/02-zugang.md) · [OctoMesh zu Clients und Scopes](https://docs.meshmakers.cloud/docs/userGuide/studio/access/clients)
+### Geprüfte Empfängerbindung
 
-1. FH-Betreuung/INFRA bittet im Mandanten `eg-aa` um den aktivierten API-Scope `eg-aa-ait-tagessummen.read` und die aktivierte API-Ressource `eg-aa-ait-tagessummen`, die diesen Scope enthält. Erwartet wird ein RS256-Access-Token mit genau dieser Audience, Mandant, Client-ID und dem dedizierten Scope, ohne Benutzer-`sub`. Für den unten gezeigten Token-Aufruf wird kein zusätzlicher `resource`-Parameter vorausgesetzt. [OctoMesh-API-Ressource](https://docs.meshmakers.cloud/docs/apiReference/Communication.Contracts/datatransferobjects/apiresourcedto)
-2. Sobald der Scope existiert, in OctoMesh Studio im Mandanten `eg-aa` unter **Access → Clients → eg-aa-ait → Allowed Scopes** ausschließlich `eg-aa-ait-tagessummen.read` hinzufügen und speichern. Rollen und Gruppen bleiben leer. Die Berechtigung für diesen Datensatz ergibt sich aus der Kombination aus Client-ID, Mandant, Audience und Scope. Scopes wie `octo_api` und `octo_api.read_only` bleiben unzugeordnet. Die FH-Freigabe für eigene Clients deckt keine Änderungen an Benutzern, Gruppen, Rollen oder Plattform-Clients ab. [FH-Client-Anleitung](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/13-eigener-oidc-client.md)
+OctoMesh stellt für `eg-aa-ait` signierte RS256-Access-Tokens mit `typ=at+jwt`, `tenant_id=eg-aa` und `client_id=eg-aa-ait` aus. `client_id` benennt den anfragenden Dienst. `aud` benennt die Fach-API, bei der das Token eingelöst werden darf. In der geprüften Konfiguration enthält das Token kein `aud`, obwohl die Portaloberfläche eine `Client URI` anzeigt. Die Ressourcen-API muss bei JWT-Access-Tokens ihre eigene Audience prüfen. [RFC 9068, Abschnitt 4](https://www.rfc-editor.org/rfc/rfc9068.html#section-4) · [FH-Zugangsregeln](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/02-zugang.md)
+
+| Versuch mit dem vorhandenen Client | Ergebnis |
+|---|---|
+| Client Credentials ohne Scope, mit allen vier Studio-Scopes oder mit Teilmengen | HTTP 200. Die verifizierten Tokens enthalten kein `aud`. |
+| Resource Indicator mit der Tagessummen-URL | HTTP 400 `invalid_target`, mit und ohne Scope. |
+| Token Exchange zur eigenen Tagessummen-URL | HTTP 400 `invalid_target`. |
+| Token-Introspektion mit `client_secret_basic` und `client_secret_post` | HTTP 401 `invalid_client` bei beiden Varianten. |
+| Client Credentials mit DPoP-Proof | HTTP 200 und weiterhin ein gewöhnliches Bearer-Token ohne `cnf` oder `aud`. Zertifikatgebundene Access-Tokens werden laut Discovery nicht angeboten. |
+| Lokaler Abruf mit echten OctoMesh-Tokens, ohne Scope sowie mit allen vier Studio-Scopes | HTTP 401. Die fehlende Audience sperrt den Abruf vor dem Datenbankzugriff. |
+
+Der Resource Indicator nach [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html) kann eine Audience ohne selbst definierten AIT-Scope ermöglichen, sofern der Identity-Service den Empfänger kennt. DPoP und zertifikatgebundene Tokens betreffen zusätzlich die Senderbindung. Die getestete Konfiguration liefert keine dieser Bindungen für diesen Dienstzugriff. [OAuth Security BCP, Abschnitt 4.10](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.10)
+
+1. Mit der FH-Betreuung/INFRA klären, ob eine bereits registrierte, ausschließlich dieser API zugeordnete Audience genutzt werden kann. Der Backend-Wert `EG_AIT_AUDIENCE` übernimmt den bestätigten Empfänger exakt, etwa die Tagessummen-URL oder einen bestehenden Ressourcennamen. Falls keine passende Audience existiert, muss der Identity-Dienst die Ressource kennen. Die zuvor vorgeschlagenen Namen `eg-aa-ait-tagessummen` und `eg-aa-ait-tagessummen.read` sind optional. [OctoMesh-API-Ressource](https://docs.meshmakers.cloud/docs/apiReference/Communication.Contracts/datatransferobjects/apiresourcedto)
+2. Es wurde keine reine Studio-Einstellung am bestehenden Client gefunden, die ohne bekannte Ressource eine Audience für diese API ausstellt. Falls OctoMesh für die Ressource einen Scope verlangt, in **Access → Clients → eg-aa-ait → Allowed Scopes** den bestätigten dedizierten Scope zuweisen und ihn im Backend als `EG_AIT_SCOPE` konfigurieren. Bleibt `EG_AIT_SCOPE` leer, akzeptiert das Backend ausschließlich ein Token ohne Scope, weiterhin mit der korrekten Audience. Die Berechtigung zum AIT-Abruf wird in der Fach-API exklusiv an die Dienstidentität `eg-aa-ait` im Mandanten `eg-aa` gebunden. Rollen und Gruppen in Studio bleiben leer. Allgemeine Scopes wie `octo_api` und `octo_api.read_only` bleiben unzugeordnet. [OctoMesh-Client-Konfiguration](https://docs.meshmakers.cloud/docs/userGuide/studio/access/clients) · [FH-Client-Anleitung](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/13-eigener-oidc-client.md)
 3. Ein echtes Token lokal prüfen und einen erfolgreichen Abruf (HTTP 200) sowie Ablehnungen ohne, mit ungültigem und mit einem fremden Token belegen. Danach nur das reguläre Backend auf das neue Image aktualisieren, intern prüfen und die [separate Ingress-Vorlage](../deploy/fh/ait-ingress.vorlage.yaml) anwenden. Sie veröffentlicht ausschließlich den exakten AIT-Pfad am bestehenden Backend-Host. Portal, Importer, PostgreSQL und Health-Check bleiben beim jeweiligen bestehenden Deployment und Ingress. Das AIT-Client-Secret braucht der Ressourcenserver zur JWT-Prüfung nicht.
 
 ## Abrufbeispiel nach Freigabe
@@ -42,6 +56,7 @@ In einem interaktiven Ubuntu-Terminal ausführen. Die Passworteingabe bleibt ver
 python3 - <<'PY'
 import getpass
 import json
+import os
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -52,13 +67,17 @@ class KeineWeiterleitung(HTTPRedirectHandler):
 
 http = build_opener(KeineWeiterleitung())
 
-form = urlencode({
+parameter = {
     "grant_type": "client_credentials",
     "client_id": "eg-aa-ait",
     "client_secret": getpass.getpass("AIT-Client-Secret: "),
     "acr_values": "tenant:eg-aa",
-    "scope": "eg-aa-ait-tagessummen.read",
-}).encode()
+}
+if scope := os.environ.get("EG_AIT_SCOPE"):
+    parameter["scope"] = scope
+if resource := os.environ.get("EG_AIT_RESOURCE_INDICATOR"):
+    parameter["resource"] = resource
+form = urlencode(parameter).encode()
 token_request = Request(
     "https://connect.machasing.com/connect/token", data=form,
     headers={"Content-Type": "application/x-www-form-urlencoded"},

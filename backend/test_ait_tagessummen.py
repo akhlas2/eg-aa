@@ -17,6 +17,8 @@ import main
 URL = "/ait/v1/tagessummen?von=2026-10-24&bis=2026-10-26"
 ZIELTAG = "&liefertag=2026-10-28"
 LOKALER_HEADER = {"Authorization": "Bearer ait-test"}
+TEST_AUDIENCE = "eg-aa-ait-testapi"
+TEST_SCOPE = "eg-aa-ait-testapi.read"
 
 
 @pytest.fixture(scope="module")
@@ -35,11 +37,11 @@ def diensttoken(monkeypatch, schluessel):
     def ausstellen(*, aendern=None, weglassen=(), typ="at+jwt"):
         claims = {
             "iss": ait_tagessummen.ISSUER,
-            "aud": ait_tagessummen.AIT_AUDIENCE,
+            "aud": TEST_AUDIENCE,
             "exp": int(time.time()) + 600,
             "tenant_id": "eg-aa",
             "client_id": "eg-aa-ait",
-            "scope": [ait_tagessummen.AIT_SCOPE],
+            "scope": [TEST_SCOPE],
         }
         claims.update(aendern or {})
         for key in weglassen:
@@ -54,6 +56,8 @@ def diensttoken(monkeypatch, schluessel):
 def ait_daten(monkeypatch):
     monkeypatch.setenv("OCTO_TENANT", "eg-aa")
     monkeypatch.setenv("EG_AIT_TAGESSUMMEN_KEY", "ait-test")
+    monkeypatch.setenv("EG_AIT_AUDIENCE", TEST_AUDIENCE)
+    monkeypatch.setenv("EG_AIT_SCOPE", TEST_SCOPE)
     monkeypatch.setenv("API_KEY", "betreiber-test")
     monkeypatch.setenv("EG_PARTNER_TEST", "0")
     monkeypatch.setattr(main, "API_KEY", "betreiber-test")
@@ -124,13 +128,16 @@ def test_prognose_stichtag_ist_pflicht_und_stoppt_zu_neue_daten(client, ait_date
 
 @pytest.mark.parametrize(("werte", "status"), [
     ({"weglassen": ("aud", "scope")}, 401),
+    ({"weglassen": ("aud",), "aendern": {"scope": ["openid", "profile", "email", "role"]}}, 401),
     ({"aendern": {"aud": "octo_api"}}, 401),
+    ({"aendern": {"aud": [TEST_AUDIENCE, "octo_api"]}}, 401),
     ({"aendern": {"iss": "https://falsch.example/"}}, 401),
     ({"aendern": {"exp": 1}}, 401),
     ({"typ": "JWT"}, 401),
     ({"aendern": {"client_id": "eg-aa-api"}}, 403),
     ({"aendern": {"tenant_id": "eg-fremd"}}, 403),
-    ({"aendern": {"scope": [ait_tagessummen.AIT_SCOPE, "octo_api.read_only"]}}, 403),
+    ({"aendern": {"scope": [TEST_SCOPE, "octo_api.read_only"]}}, 403),
+    ({"aendern": {"role": ["StreamDataReader"]}}, 403),
     ({"aendern": {"sub": "echter-benutzer"}}, 403),
 ])
 def test_jwt_grenzen(client, ait_daten, diensttoken, werte, status):
@@ -145,6 +152,37 @@ def test_fremde_signatur(client, ait_daten, diensttoken):
     header["Authorization"] = anfang + "." + ("B" if signatur.startswith("A") else "A") + signatur[1:]
     assert client.get(URL + ZIELTAG, headers=header).status_code == 401
     ait_daten.assert_not_called()
+
+
+@pytest.mark.parametrize("audience", [
+    None, "https://connect.machasing.com/resources", "octo_api", "eg-aa-portal", "eg-aa-api", "eg-aa-ait",
+])
+def test_ungeeignete_audience_konfiguration_bleibt_gesperrt(client, ait_daten, diensttoken, monkeypatch, audience):
+    if audience is None:
+        monkeypatch.delenv("EG_AIT_AUDIENCE")
+    else:
+        monkeypatch.setenv("EG_AIT_AUDIENCE", audience)
+    assert client.get(URL + ZIELTAG, headers=diensttoken(aendern={"aud": audience or TEST_AUDIENCE})).status_code == 503
+    ait_daten.assert_not_called()
+
+
+@pytest.mark.parametrize("scope", ["openid", "octo_api.read_only", "tagessummen.read profile"])
+def test_ungeeigneter_scope_in_konfiguration_bleibt_gesperrt(client, ait_daten, diensttoken, monkeypatch, scope):
+    monkeypatch.setenv("EG_AIT_SCOPE", scope)
+    assert client.get(URL + ZIELTAG, headers=diensttoken(aendern={"scope": [scope]})).status_code == 503
+    ait_daten.assert_not_called()
+
+
+@pytest.mark.parametrize("audience", ["https://eg-aa-backend.machasing.com/ait/v1/tagessummen", "ait-historie-eg-aa"])
+def test_gebundener_dienstzugang_kommt_ohne_scope_aus(client, ait_daten, diensttoken, monkeypatch, audience):
+    monkeypatch.setenv("EG_AIT_AUDIENCE", audience)
+    monkeypatch.delenv("EG_AIT_SCOPE")
+    claims = {"aud": audience}
+    mit_extra_scope = diensttoken(aendern={**claims, "scope": ["openid"]})
+    assert client.get(URL + ZIELTAG, headers=mit_extra_scope).status_code == 403
+    ohne_scope = diensttoken(aendern=claims, weglassen=("scope",))
+    assert client.get(URL + ZIELTAG, headers=ohne_scope).status_code == 200
+    ait_daten.assert_called_once()
 
 
 def test_statischer_schluessel_bleibt_auf_lokalen_simulator_beschraenkt(client, ait_daten, monkeypatch):
