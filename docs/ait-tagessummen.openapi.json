@@ -3,12 +3,12 @@
   "info": {
     "title": "EG-AA Tagessummen für AIT",
     "version": "1.0.0",
-    "description": "EG-AA-Vertragsvorschlag. Lokal geprüft. Öffentlicher Abruf wartet auf die dedizierte Audience im OctoMesh-Diensttoken."
+    "description": "Im FH-Cluster bereitgestellte EG-AA-Schnittstelle für aggregierte historische Tagessummen. Die gemeinsame fachliche Vertragsabstimmung mit AIT steht aus."
   },
   "servers": [
     {
       "url": "https://eg-aa-backend.machasing.com",
-      "description": "FH-Zieladresse, Freigabe ausstehend"
+      "description": "FH-Cluster, HTTPS"
     }
   ],
   "paths": {
@@ -83,7 +83,7 @@
             }
           },
           "401": {
-            "description": "Diensttoken fehlt, ist ungültig oder hat eine falsche Audience",
+            "description": "Diensttoken fehlt, ist ungültig oder enthält eine Audience",
             "content": {
               "application/json": {
                 "schema": {
@@ -101,7 +101,7 @@
             }
           },
           "403": {
-            "description": "Mandant, Client, Tokenart oder Scope sind für AIT nicht berechtigt",
+            "description": "Mandant, Client oder Diensttoken-Profil sind für AIT nicht berechtigt",
             "content": {
               "application/json": {
                 "schema": {
@@ -312,7 +312,7 @@
     "securitySchemes": {
       "AITClientCredentials": {
         "type": "oauth2",
-        "description": "OctoMesh im Mandanten eg-aa. acr_values=tenant:eg-aa ist erforderlich. Das JWT muss die konfigurierte Tagessummen-Audience enthalten. Ein dedizierter Scope wird nur verlangt, wenn er für die Ressource vereinbart und im Backend konfiguriert ist.",
+        "description": "OctoMesh Client Credentials für eg-aa-ait im Mandanten eg-aa. acr_values=tenant:eg-aa ist erforderlich. scope und resource weglassen. Der Endpunkt akzeptiert das dabei ausgestellte Diensttoken ohne Audience, Scope oder Benutzerkennung.",
         "flows": {
           "clientCredentials": {
             "tokenUrl": "https://connect.machasing.com/connect/token",
@@ -322,9 +322,7 @@
         "x-token-parameters": {
           "acr_values": "tenant:eg-aa"
         },
-        "x-client-id": "eg-aa-ait",
-        "x-audience-config": "EG_AIT_AUDIENCE",
-        "x-optional-dedicated-scope-config": "EG_AIT_SCOPE"
+        "x-client-id": "eg-aa-ait"
       }
     }
   }

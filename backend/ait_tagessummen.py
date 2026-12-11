@@ -3,7 +3,6 @@
 import datetime as dt
 import logging
 import os
-import re
 import secrets
 from decimal import Decimal
 from typing import Annotated
@@ -26,7 +25,7 @@ ait_bearer = HTTPBearer(
     auto_error=False,
     scheme_name="AITTagessummen",
     bearerFormat="JWT",
-    description="OctoMesh-Diensttoken für eg-aa-ait mit einer ausdrücklich für diese API festgelegten Audience.",
+    description="OctoMesh-Diensttoken für eg-aa-ait aus Client Credentials ohne angeforderten Scope.",
 )
 log = logging.getLogger(__name__)
 REGISTER = {GESAMTVERBRAUCH, GESAMTERZEUGUNG, VERBRAUCH, ANGEBOT, UEBERSCHUSS}
@@ -34,7 +33,6 @@ ISSUER = "https://connect.machasing.com/"
 JWKS = ISSUER + ".well-known/openid-configuration/jwks"
 AIT_TENANT = "eg-aa"
 AIT_CLIENT = "eg-aa-ait"
-ALLGEMEINE_OCTO_SCOPES = {"openid", "profile", "email", "role", "offline_access", "octo_api", "octo_api.read_only"}
 
 
 class AITTag(BaseModel):
@@ -80,23 +78,6 @@ def ungueltiges_token() -> HTTPException:
     })
 
 
-def diensttoken_vorgaben() -> tuple[str, list[str]]:
-    audience = os.getenv("EG_AIT_AUDIENCE", "")
-    scope = os.getenv("EG_AIT_SCOPE", "")
-    # Der konfigurierte Empfänger muss ausschließlich dieser Fach-API zugeordnet sein.
-    if (
-        not audience or any(zeichen.isspace() for zeichen in audience)
-        or audience.startswith(ISSUER) or audience == ISSUER.rstrip("/")
-        or audience in {AIT_TENANT, AIT_CLIENT, "eg-aa-api", "eg-aa-portal"}
-        or audience in ALLGEMEINE_OCTO_SCOPES
-        or (scope and (scope in ALLGEMEINE_OCTO_SCOPES or not re.fullmatch(r"[\x21\x23-\x5b\x5d-\x7e]+", scope)))
-    ):
-        raise HTTPException(503, "Empfängerbindung für AIT nicht konfiguriert", headers={
-            "Cache-Control": "no-store",
-        })
-    return audience, [scope] if scope else []
-
-
 def ait_mandant(
     request: Request,
     zugang: HTTPAuthorizationCredentials | None = Depends(ait_bearer),
@@ -108,7 +89,6 @@ def ait_mandant(
     token = zugang.credentials
     if lokaler_simulator(request, token):
         return AIT_TENANT
-    audience, scopes_erwartet = diensttoken_vorgaben()
     try:
         kopf = jwt.get_unverified_header(token)
         if (
@@ -117,23 +97,22 @@ def ait_mandant(
         ):
             raise jwt.InvalidTokenError
         schluessel = oidc_schluesselserver(JWKS).get_signing_key(kopf["kid"])
+        # Nur diese Route akzeptiert das empfängerlose Profil von OctoMesh.
+        # PyJWTs Audience-Prüfung bleibt aktiv und weist fremde Empfänger ab.
         claims = jwt.decode(
-            token, schluessel.key, algorithms=["RS256"], issuer=ISSUER, audience=audience,
-            options={"require": ["iss", "aud", "exp", "tenant_id", "client_id"]},
+            token, schluessel.key, algorithms=["RS256"], issuer=ISSUER,
+            options={"require": ["iss", "exp", "iat", "nbf", "tenant_id", "client_id"]},
         )
-        if claims["aud"] not in (audience, [audience]):
+        if "aud" in claims:
             raise jwt.InvalidTokenError
     except PyJWKClientConnectionError:
         raise HTTPException(503, "Schlüssel des Identity-Dienstes nicht verfügbar") from None
     except (PyJWTError, TypeError, ValueError, RecursionError, OverflowError):
         raise ungueltiges_token() from None
 
-    scopes = claims.get("scope", [])
-    if isinstance(scopes, str):
-        scopes = scopes.split()
     if (
         claims["tenant_id"] != AIT_TENANT or claims["client_id"] != AIT_CLIENT
-        or scopes != scopes_erwartet or "sub" in claims or claims.get("role")
+        or not claims.keys().isdisjoint({"sub", "scope", "role", "roles", "cnf"})
     ):
         log.warning("AIT-Abruf mit unberechtigter Dienstidentität abgewiesen")
         raise HTTPException(403, "Dienstidentität für diesen AIT-Abruf nicht berechtigt", headers={
@@ -189,10 +168,10 @@ def bilde_ait_aggregate(mandant: str, von: dt.date, bis: dt.date, zeilen) -> AIT
     "/ait/v1/tagessummen", response_model=AITHistorie,
     summary="Historische EG-Tagessummen für AIT abrufen",
     responses={
-        401: {"description": "Diensttoken fehlt, ist ungültig oder hat eine falsche Audience"},
-        403: {"description": "Mandant, Client, Tokenart oder Scope sind für AIT nicht berechtigt"},
+        401: {"description": "Diensttoken fehlt, ist ungültig oder enthält eine Audience"},
+        403: {"description": "Mandant, Client oder Diensttoken-Profil sind für AIT nicht berechtigt"},
         422: {"description": "Ungültige Datumsangaben, mehr als 731 Tage oder D−2-Grenze verletzt"},
-        503: {"description": "Tagessummen, Empfänger-Konfiguration oder Identity-Schlüssel nicht verfügbar"},
+        503: {"description": "Tagessummen, Mandantenkonfiguration oder Identity-Schlüssel nicht verfügbar"},
     },
 )
 def ait_tagessummen(

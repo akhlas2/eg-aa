@@ -111,7 +111,9 @@ curl -i --max-time 10 "https://$host/dashboard"
 curl -i --max-time 10 "https://$host/eg/tagessummen"
 ```
 
-Erwartet werden eine öffentliche DNS-Adresse, HTTPS 200 mit `"status":"ok"`, HTTP 308 mit `Location: https://eg-aa-backend.machasing.com/healthz` und HTTPS 404 für Dashboard und Fach-API. Auch im Browser ist nur die [Health-Check-URL](https://eg-aa-backend.machasing.com/healthz) freigegeben. Falls WSL außerhalb des VPN weiterhin keinen Internetzugang hat, die öffentlichen Tests im Windows-Browser und mit `curl.exe` wiederholen.
+Erwartet werden eine öffentliche DNS-Adresse, HTTPS 200 mit `"status":"ok"`, HTTP 308 mit `Location: https://eg-aa-backend.machasing.com/healthz` und HTTPS 404 für das Dashboard am Backend-Host. Falls WSL außerhalb des VPN weiterhin keinen Internetzugang hat, die öffentlichen Tests im Windows-Browser und mit `curl.exe` wiederholen.
+
+Seit 11.12.2026 veröffentlicht der [separat anzuwendende AIT-Ingress](../deploy/fh/ait-ingress.yaml) zusätzlich genau `GET /ait/v1/tagessummen` am Backend-Host. Ohne Token liefert der Pfad HTTP 401. Der bestätigte Dienstclient liefert HTTP 200 für einen gültigen Datumsbereich. Die [AIT-Übergabe](ait-tagessummen.md) enthält den vollständigen HTTPS-Test und die Token-Parameter.
 
 ### Ändern oder deaktivieren
 

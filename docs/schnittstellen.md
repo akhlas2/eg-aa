@@ -36,7 +36,7 @@ Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. 
 | `POST /eg/datenqualitaet` | Technischer `X-API-Key` | Qualität einer Messreihe im konfigurierten Mandanten. |
 | `GET /eg/benutzer/datenqualitaet/gesamt` | EG-Admin | Qualität der Messreihen der gesamten Gemeinschaft. |
 | `POST /eg/benutzer/datenqualitaet` | EG-Admin oder Mitglied mit serverseitig zugeordnetem Zählpunkt | Qualität genau einer Messreihe. Die Zuordnung wird vor dem Laden ihrer Zeitstempel geprüft. |
-| `GET /ait/v1/tagessummen` | Dediziertes OctoMesh-Diensttoken für `eg-aa-ait` | Vollständige freigegebene Tagesaggregate aus PostgreSQL bis D−2. Öffentliche Freigabe steht aus. |
+| `GET /ait/v1/tagessummen` | OctoMesh-Diensttoken für `eg-aa-ait` ohne angeforderten Scope | Vollständige freigegebene Tagesaggregate aus PostgreSQL bis D−2. Über FH-HTTPS erreichbar. |
 | `GET /dashboard/api/uebersicht`, `GET /dashboard/api/datenqualitaet/zeitraum` | Dashboard-Admin | Tagesansicht bzw. Tagesfolge mit Datenqualität direkt aus OctoMesh. Zeitraum mit `von` und `bis` inklusiv als NDJSON. |
 | `GET /dashboard/api/importstatus`, `GET /dashboard/api/importlaeufe` | Dashboard-Admin | Importstand und Importprotokoll in PostgreSQL. |
 | `GET /dashboard/api/nettoverlauf`, `GET /dashboard/api/monatsprofil` | Dashboard-Admin | Zeitraum-Auswertungen aus PostgreSQL für 30, 90, 365 Tage oder alle gespeicherten Daten. |
@@ -86,11 +86,11 @@ Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Pa
 
 ## Partnerzugänge im FH-Cluster vorbereiten
 
-Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die ausgehenden AIT-/IMC-Zugriffe in `grp-eg-aa`. Beim Clusterabgleich am 09.12.2026 standen diese Referenzen nur im vorbereiteten Manifest. Für den gemeinsamen Partnerlauf die bestätigten Werte in `eg-aa-partner` bereitstellen und das Backend mit den Manifest-Verweisen ausrollen. Der öffentliche Ingress veröffentlicht derzeit ausschließlich den [Health-Check](fh-deployment.md#öffentlicher-health-check). Der technische AIT-Historienabruf wurde intern mit einem Testschlüssel nachgewiesen.
+Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die ausgehenden AIT-/IMC-Zugriffe in `grp-eg-aa`. Beim Clusterabgleich am 09.12.2026 standen diese Referenzen nur im vorbereiteten Manifest. Für den gemeinsamen Partnerlauf die bestätigten Werte in `eg-aa-partner` bereitstellen und das Backend mit den Manifest-Verweisen ausrollen. Am öffentlichen Backend-Host sind der [Health-Check](fh-deployment.md#öffentlicher-health-check) und der geschützte AIT-Historienabruf an separaten exakten Pfaden erreichbar.
 
 | Richtung | FH-Konfiguration | Aktuell unterstützter Zugriff |
 |---|---|---|
-| AIT → EG-AA · eigene Historie | OctoMesh-Client `eg-aa-ait` und eine Audience für die Tagessummen-API | Der Ressourcenserver prüft das signierte Diensttoken. Ein eigener Scope ist nur nötig, wenn der Identity-Dienst ihn für diese Ressource voraussetzt. Die echte Empfängerbindung und die öffentliche Route stehen aus. [AIT-Übergabe](ait-tagessummen.md) |
+| AIT → EG-AA · eigene Historie | OctoMesh-Client `eg-aa-ait` im Mandanten `eg-aa` | Der Endpunkt prüft das signierte, ohne Scope angeforderte Diensttoken und die exakte Client-ID. [AIT-Übergabe](ait-tagessummen.md) |
 | EG-AA → AIT · Prognose | `EG_AIT_URL` in der ConfigMap `eg-aa-partner`, `EG_AIT_API_KEY` im Secret `eg-aa-partner` | HTTPS mit Bearer-Zugang gemäß AIT-OpenAPI. |
 | EG-AA → IMC · Markt und Abschlüsse | `EG_IMC_URL` und `EG_IMC_COMMUNITY_ID` in der ConfigMap `eg-aa-partner`, `EG_IMC_API_KEY` im Secret `eg-aa-partner` | HTTPS mit `X-API-Key` gemäß IMC v0.3.1. Der Live-Positionsversand bleibt ein eigener Umsetzungsschritt. |
 
@@ -102,7 +102,7 @@ Der erste FH-Test beginnt mit lesenden Aufrufen. AIT-Historie mit fehlendem und 
 
 `GET /ait/v1/tagessummen?von=…&bis=…&liefertag=…` nimmt den inklusiven historischen Zeitraum entgegen und prüft das OctoMesh-Diensttoken. Die Pflichtangabe `liefertag` begrenzt das Datenende auf **D−2**, also zwei Tage vor dem prognostizierten Liefertag. Der angefragte Zeitraum endet vor dem heutigen Wiener Liefertag.
 
-Die Antwort enthält EG-Tagessummen in kWh, Zeitzone, tatsächlichen Datenstand und Angaben zu ausgelassenen Tagen. Sie enthält nur vollständige und plausible L1/L2-Tagesaggregate. Einzelne Zählpunkte und Kundenkennungen bleiben in der EG-Anwendung. Das Format und die Zugriffskontrolle sind lokal geprüft. Die dedizierte Audience für den echten AIT-Dienstclient sowie der gemeinsam bestätigte Datenabrufvertrag stehen aus. [AIT-Übergabe und OpenAPI](ait-tagessummen.md)
+Die Antwort enthält EG-Tagessummen in kWh, Zeitzone, tatsächlichen Datenstand und Angaben zu ausgelassenen Tagen. Sie enthält nur vollständige und plausible L1/L2-Tagesaggregate. Einzelne Zählpunkte und Kundenkennungen bleiben in der EG-Anwendung. Format und Zugriffskontrolle wurden lokal und über FH-HTTPS mit echten Diensttokens geprüft. Der gemeinsam bestätigte Datenabrufvertrag steht aus. [AIT-Übergabe und OpenAPI](ait-tagessummen.md)
 
 ## EG-AA fragt eine Prognose an
 

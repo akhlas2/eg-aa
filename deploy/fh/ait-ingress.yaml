@@ -1,4 +1,4 @@
-# Separat und erst nach erfolgreichem Test mit echtem, dediziertem AIT-Token anwenden.
+# Separat anwenden. Bestehende Health- und Portal-Ingresses bleiben eigenständig.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

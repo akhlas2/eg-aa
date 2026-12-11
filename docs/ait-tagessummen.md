@@ -1,6 +1,6 @@
 # EG-AA-Tagessummen für das AIT-Prognoseteam
 
-**Stand 11.12.2026: lokal geprüft, noch keine FH-Freigabe.** Die vorgesehene Adresse ist `https://eg-aa-backend.machasing.com/ait/v1/tagessummen`. Der bestehende öffentliche Ingress beantwortet dort derzeit HTTP 404. [OpenAPI-Entwurf](ait-tagessummen.openapi.json)
+**Stand 11.12.2026: im FH-Cluster über HTTPS erreichbar.** Der geschützte Abruf ist unter [EG-AA-Tagessummen](https://eg-aa-backend.machasing.com/ait/v1/tagessummen) verfügbar. [OpenAPI-Beschreibung](ait-tagessummen.openapi.json)
 
 ## Fachlicher Umfang und Vertrag
 
@@ -25,30 +25,15 @@ Die positive Position entspricht einem Angebot, die negative einem Bedarf. Die N
 | `client_id` | `eg-aa-ait` |
 | `client_secret` | `<CLIENT_SECRET>` aus der freigegebenen Secret-Ablage |
 | `acr_values` | `tenant:eg-aa` |
-| `resource` | Falls OctoMesh die eigene API-URI als Empfänger bereitstellt, deren bestätigten Wert mitsenden. |
-| `scope` | Nur mitsenden, falls für diese API ein eigener Scope tatsächlich bereitgestellt und dem Client zugewiesen wurde. |
-| Erwartete Audience im Token | Der von OctoMesh für diese API bestätigte Empfänger, lokal als `EG_AIT_AUDIENCE` konfiguriert. |
+| `scope`, `resource` | Weglassen. |
 
-### Geprüfte Empfängerbindung
+### Serverseitige Autorisierung
 
-OctoMesh stellt für `eg-aa-ait` signierte RS256-Access-Tokens mit `typ=at+jwt`, `tenant_id=eg-aa` und `client_id=eg-aa-ait` aus. `client_id` benennt den anfragenden Dienst. `aud` benennt die Fach-API, bei der das Token eingelöst werden darf. In der geprüften Konfiguration enthält das Token kein `aud`, obwohl die Portaloberfläche eine `Client URI` anzeigt. Die Ressourcen-API muss bei JWT-Access-Tokens ihre eigene Audience prüfen. [RFC 9068, Abschnitt 4](https://www.rfc-editor.org/rfc/rfc9068.html#section-4) · [FH-Zugangsregeln](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/02-zugang.md)
+Die Fach-API erlaubt den Abruf ausschließlich der signierten Dienstidentität `client_id=eg-aa-ait` im Mandanten `eg-aa`. Sie verlangt ein RS256-Access-Token mit `typ=at+jwt` vom Aussteller `https://connect.machasing.com/` und prüft Signatur und Zeitclaims `exp`, `nbf` und `iat` mit dessen öffentlichen Schlüsseln. Sie weist Tokens mit Audience, Benutzerkennung, Scope, Rollen oder Sendernachweis ab. Die Prüfung gilt ausschließlich für diesen Endpunkt. Das Backend braucht das AIT-Client-Secret zur Prüfung nicht. In Studio bleibt der Client bei `client_credentials` mit Secret und ohne Rollen oder Gruppen. [OctoMesh-Client-Konfiguration](https://docs.meshmakers.cloud/docs/userGuide/studio/access/clients) · [FH-Zugangsregeln](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/02-zugang.md)
 
-| Versuch mit dem vorhandenen Client | Ergebnis |
-|---|---|
-| Client Credentials ohne Scope, mit allen vier Studio-Scopes oder mit Teilmengen | HTTP 200. Die verifizierten Tokens enthalten kein `aud`. |
-| Resource Indicator mit der Tagessummen-URL | HTTP 400 `invalid_target`, mit und ohne Scope. |
-| Token Exchange zur eigenen Tagessummen-URL | HTTP 400 `invalid_target`. |
-| Token-Introspektion mit `client_secret_basic` und `client_secret_post` | HTTP 401 `invalid_client` bei beiden Varianten. |
-| Client Credentials mit DPoP-Proof | HTTP 200 und weiterhin ein gewöhnliches Bearer-Token ohne `cnf` oder `aud`. Zertifikatgebundene Access-Tokens werden laut Discovery nicht angeboten. |
-| Lokaler Abruf mit echten OctoMesh-Tokens, ohne Scope sowie mit allen vier Studio-Scopes | HTTP 401. Die fehlende Audience sperrt den Abruf vor dem Datenbankzugriff. |
+OctoMesh stellt hier Bearer-Tokens ohne `aud` oder `cnf` aus. Diese haben keine kryptografische Empfänger- oder Senderbindung. Wer ein gültiges Token des AIT-Clients erlangt, kann es bis zum Ablauf für diese Route verwenden. Deshalb ist `eg-aa-ait` ausschließlich für diesen Abruf vorgesehen und sein Token wird nur an die dokumentierte HTTPS-Adresse gesendet. Dieses OctoMesh-Tokenprofil weicht bei der Audience vom JWT-Profil aus RFC 9068 ab. Die frühere Prüfung mit Resource Indicator und Token Exchange zur Tagessummen-URL ergab jeweils `invalid_target`. [RFC 9068, Abschnitt 4](https://www.rfc-editor.org/rfc/rfc9068.html#section-4) · [OAuth Security BCP, Abschnitt 4.10](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.10)
 
-Der Resource Indicator nach [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html) kann eine Audience ohne selbst definierten AIT-Scope ermöglichen, sofern der Identity-Service den Empfänger kennt. DPoP und zertifikatgebundene Tokens betreffen zusätzlich die Senderbindung. Die getestete Konfiguration liefert keine dieser Bindungen für diesen Dienstzugriff. [OAuth Security BCP, Abschnitt 4.10](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.10)
-
-1. Mit der FH-Betreuung/INFRA klären, ob eine bereits registrierte, ausschließlich dieser API zugeordnete Audience genutzt werden kann. Der Backend-Wert `EG_AIT_AUDIENCE` übernimmt den bestätigten Empfänger exakt, etwa die Tagessummen-URL oder einen bestehenden Ressourcennamen. Falls keine passende Audience existiert, muss der Identity-Dienst die Ressource kennen. Die zuvor vorgeschlagenen Namen `eg-aa-ait-tagessummen` und `eg-aa-ait-tagessummen.read` sind optional. [OctoMesh-API-Ressource](https://docs.meshmakers.cloud/docs/apiReference/Communication.Contracts/datatransferobjects/apiresourcedto)
-2. Es wurde keine reine Studio-Einstellung am bestehenden Client gefunden, die ohne bekannte Ressource eine Audience für diese API ausstellt. Falls OctoMesh für die Ressource einen Scope verlangt, in **Access → Clients → eg-aa-ait → Allowed Scopes** den bestätigten dedizierten Scope zuweisen und ihn im Backend als `EG_AIT_SCOPE` konfigurieren. Bleibt `EG_AIT_SCOPE` leer, akzeptiert das Backend ausschließlich ein Token ohne Scope, weiterhin mit der korrekten Audience. Die Berechtigung zum AIT-Abruf wird in der Fach-API exklusiv an die Dienstidentität `eg-aa-ait` im Mandanten `eg-aa` gebunden. Rollen und Gruppen in Studio bleiben leer. Allgemeine Scopes wie `octo_api` und `octo_api.read_only` bleiben unzugeordnet. [OctoMesh-Client-Konfiguration](https://docs.meshmakers.cloud/docs/userGuide/studio/access/clients) · [FH-Client-Anleitung](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/13-eigener-oidc-client.md)
-3. Ein echtes Token lokal prüfen und einen erfolgreichen Abruf (HTTP 200) sowie Ablehnungen ohne, mit ungültigem und mit einem fremden Token belegen. Danach nur das reguläre Backend auf das neue Image aktualisieren, intern prüfen und die [separate Ingress-Vorlage](../deploy/fh/ait-ingress.vorlage.yaml) anwenden. Sie veröffentlicht ausschließlich den exakten AIT-Pfad am bestehenden Backend-Host. Portal, Importer, PostgreSQL und Health-Check bleiben beim jeweiligen bestehenden Deployment und Ingress. Das AIT-Client-Secret braucht der Ressourcenserver zur JWT-Prüfung nicht.
-
-## Abrufbeispiel nach Freigabe
+## Abrufbeispiel
 
 In einem interaktiven Ubuntu-Terminal ausführen. Die Passworteingabe bleibt verdeckt und das Token im Arbeitsspeicher. Den Secret-Wert ausschließlich über den dafür freigegebenen Kanal beziehen.
 
@@ -56,7 +41,7 @@ In einem interaktiven Ubuntu-Terminal ausführen. Die Passworteingabe bleibt ver
 python3 - <<'PY'
 import getpass
 import json
-import os
+import warnings
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -66,6 +51,7 @@ class KeineWeiterleitung(HTTPRedirectHandler):
         return None
 
 http = build_opener(KeineWeiterleitung())
+warnings.simplefilter("error", getpass.GetPassWarning)
 
 parameter = {
     "grant_type": "client_credentials",
@@ -73,10 +59,6 @@ parameter = {
     "client_secret": getpass.getpass("AIT-Client-Secret: "),
     "acr_values": "tenant:eg-aa",
 }
-if scope := os.environ.get("EG_AIT_SCOPE"):
-    parameter["scope"] = scope
-if resource := os.environ.get("EG_AIT_RESOURCE_INDICATOR"):
-    parameter["resource"] = resource
 form = urlencode(parameter).encode()
 token_request = Request(
     "https://connect.machasing.com/connect/token", data=form,
@@ -100,7 +82,7 @@ except HTTPError as error:
 PY
 ```
 
-Beispiel mit geprüften EG-AA-Tageswerten. Der HTTP-200-Abruf gegen das lokale PostgreSQL wurde mit einem isoliert signierten Testtoken bestätigt.
+Beispiel mit geprüften EG-AA-Tageswerten. Der Abruf für den 24.10.2026 lieferte lokal, FH-intern und über öffentliches HTTPS mit einem echten OctoMesh-Token HTTP 200 und einen vollständigen Tag.
 
 ```json
 {
@@ -128,10 +110,9 @@ Beispiel mit geprüften EG-AA-Tageswerten. Der HTTP-200-Abruf gegen das lokale P
 | Status | Bedeutung |
 |---|---|
 | 200 | Aggregierte Antwort. Bei ausschließlich ausgelassenen Tagen ist `days` leer. |
-| 401 | Diensttoken fehlt, die Signatur oder der Aussteller passt nicht, das Token ist abgelaufen oder die Audience fehlt bzw. stimmt nicht. |
-| 403 | Geprüftes Token für die Audience, dessen Client, Mandant, Scope oder Benutzerbindung für AIT nicht berechtigt ist. |
-| 404 | Der Pfad ist im Ingress noch nicht freigegeben. |
+| 401 | Diensttoken fehlt, ist ungültig, zeitlich ungültig oder enthält eine Audience. |
+| 403 | Signiertes Token mit anderer Client-ID, anderem Mandanten oder einem für diesen Abruf unzulässigen Claim. |
 | 422 | Datum fehlt, Fenster ist ungültig oder größer als 731 Tage, oder Stichtag D−2 wurde verletzt. |
 | 503 | PostgreSQL, der Identity-Schlüsseldienst oder die Konfiguration ist nicht verfügbar. |
 
-Der Abruf hat nur Leserechte für die EG-AA-Tagessummen. Er erteilt keine Rechte auf OctoMesh-Datenrouten, Dashboard, Adminfunktionen oder andere Mandanten. Der lokale AIT-Simulator verwendet weiterhin seinen Testschlüssel im ausdrücklich lokalen Testmodus.
+Ein fehlendes oder ungültiges Token ergab über öffentliches HTTPS jeweils HTTP 401. Ein echtes Token von `eg-aa-api` sowie ein echtes AIT-Token mit den vier Studio-Scopes ergaben HTTP 403. Der Ingress veröffentlicht am Backend-Host ausschließlich den [exakten AIT-Pfad](../deploy/fh/ait-ingress.yaml) zusätzlich zu `/healthz`. Der lokale AIT-Simulator verwendet weiterhin seinen Testschlüssel im ausdrücklich lokalen Testmodus.
