@@ -4,7 +4,7 @@
 
 Das Ziel ist `cloud-lab / grp-eg-aa`. Das eigene Backend liest OctoMesh direkt. Der frühere Dienst `tagessummen` war eine Übungsanwendung und ist aus dem Namespace entfernt.
 
-Im FH-Namespace laufen das reguläre Backend, der automatische Importer und PostgreSQL. Backend und Importer verwenden das private Image `fh-liefertage-e343014fab`. Der [FH-Test der Liefertagsanzeige](liefertage.md#nachweis-im-dezember) und die offenen Partner- und Security-Nachweise im [M3-Testprotokoll](m3-testprotokoll.md) bleiben dokumentiert.
+Im FH-Namespace laufen das reguläre Backend, der automatische Importer und PostgreSQL. Das Backend nutzt das Portal-Image `fh-oidc-20261211`, der Importer bleibt auf `fh-liefertage-e343014fab`. Der [FH-Test der Liefertagsanzeige](liefertage.md#nachweis-im-dezember) und die offenen Partner- und Security-Nachweise im [M3-Testprotokoll](m3-testprotokoll.md) bleiben dokumentiert.
 
 ## Reguläres FH-Dashboard intern öffnen
 
@@ -15,18 +15,27 @@ kubectl --kubeconfig "$HOME/.kube/cloud-lab" --context cloud-lab -n grp-eg-aa \
   port-forward --address 127.0.0.1 svc/eg-aa-backend 18081:80
 ```
 
-Die [Dashboard-Oberfläche](http://127.0.0.1:18081/dashboard) im Browser öffnen. Die persönlichen Dashboard-Daten bleiben bis zur OIDC-Anbindung gesperrt. Das reguläre Backend läuft mit `DASHBOARD_DEV_MODE=0`.
+Die [Dashboard-Oberfläche](http://127.0.0.1:18081/dashboard) im Browser öffnen. Der Port-Forward dient der internen Prüfung. Die persönliche Anmeldung und der registrierte HTTPS-Rücksprung laufen auf dem Portal-Host.
+
+## Persönlich am FH-Portal anmelden
+
+Auf dem [EG-AA-Portal](https://eg-aa-portal.machasing.com/dashboard) **Anmelden** wählen und sich bei OctoMesh mit dem eigenen Konto im Mandanten `eg-aa` anmelden. Die registrierte Redirect-URI lautet `https://eg-aa-portal.machasing.com/callback/`; der Schrägstrich am Ende gehört dazu. Nach der Abmeldung führt OctoMesh zu `https://eg-aa-portal.machasing.com/` zurück.
+
+Die öffentlichen OIDC-Einstellungen liegen in `backend.yaml`. `OIDC_SECRET` kommt ausschließlich aus dem Kubernetes-Secret `eg-aa-portal-oidc` im Namespace `grp-eg-aa`. Der separate Portal-Ingress veröffentlicht die Oberfläche, die Anmelderouten und die für zugeordnete Messreihen benötigte Benutzerroute. Die Fachrouten prüfen die Sitzung und die Rolle weiterhin im Backend. Der bestehende Health-Check hat einen eigenen Ingress. [FH-Client-Anleitung](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/13-eigener-oidc-client.md)
+
+Der Callback wird aus dem Ingress-Zugriffslog und aus der automatischen HTTP-Instrumentierung für FastAPI und Starlette ausgenommen. Im Anwendungs-Zugriffslog steht nur der Callback-Pfad. Neu gestartete Backend-Pods verlangen eine erneute Anmeldung, weil die Sitzungen im Arbeitsspeicher der einzelnen Backend-Instanz liegen.
 
 ## Manifeste
 
 | Datei | Aufgabe |
 | --- | --- |
-| [kustomization.yaml](../deploy/fh/kustomization.yaml) | Setzt den Zielnamespace, erzeugt die nicht geheime Konfiguration und legt das Image für Backend und Importer zentral fest |
+| [kustomization.yaml](../deploy/fh/kustomization.yaml) | Setzt den Zielnamespace, erzeugt die gemeinsame öffentliche Konfiguration und fixiert Backend- und Importer-Image getrennt |
 | [backend.yaml](../deploy/fh/backend.yaml) | FastAPI und Dashboard auf Container-Port 8080, interner Service auf Port 80, Start-, Liveness- und Readiness-Prüfungen |
 | [importer.yaml](../deploy/fh/importer.yaml) | Ein Importer mit dem bestehenden automatischen Nachimport. Bei Updates wird die alte Instanz vor der neuen beendet. |
 | [postgres.yaml](../deploy/fh/postgres.yaml) | PostgreSQL 16 mit einem 2-GiB-PVC und dem internen Service `eg-aa-postgres` |
 | [networkpolicy.yaml](../deploy/fh/networkpolicy.yaml) | Separate NetworkPolicy für INFRA. Sie erlaubt eingehend Port 5432 von Backend und Importer im Teamnamespace. |
 | [ingress.yaml](../deploy/fh/ingress.yaml) | Separater öffentlicher Health-Check über `eg-aa-backend.machasing.com` mit der Klasse `nginx` |
+| [portal-ingress.yaml](../deploy/fh/portal-ingress.yaml) | Separater HTTPS-Ingress für die Portal-Anmeldung und die damit geschützten Dashboard-Daten |
 
 `kubectl kustomize deploy/fh` rendert die internen Ressourcen, die das Team selbst verwalten darf. Die separate PostgreSQL-NetworkPolicy steht als Sicherheitsmaßnahme durch INFRA aus. Den öffentlichen Health-Check-Ingress verwalten wir separat. Die Ressourcengrenzen liegen mit 1,5 CPU, 1,5 GiB RAM und 2 GiB persistentem Speicher für den Einzelbetrieb unter dem geprüften Teamkontingent von 4 CPU, 8 GiB RAM und 20 GiB Speicher. [INFRA-Vorgaben](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/07-team-infrastruktur.md) · [Ingress-Beispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/cluster/ingress.yaml)
 
@@ -165,7 +174,7 @@ Kunden ohne Teilnahme am Liefertag werden bei der Bilanz nicht als fehlend gezä
 
 4. **Interner Smoke-Test.** PostgreSQL-Pod und gebundener Speicher wurden geprüft. Nach künftigen Rollouts zusätzlich Backend, Importer-Logs und Service-Erreichbarkeit prüfen. Einen Port-Forward zum eigenen `svc/eg-aa-backend` verwenden und `/healthz`, `/readyz` sowie die technische Tagesbilanz für einen bekannten Liefertag prüfen. `/readyz` bestätigt den OctoMesh-Zugang. Den Datenbankpfad zusätzlich über den Importstatus oder die geschützte AIT-Datenroute testen.
 5. **Historie.** Der anfänglich leere FH-Speicher enthält die nachgeladene Historie. Bei Bedarf den Archivimport im FH-Importer für den gewünschten Zeitraum ausführen, zum Beispiel `python backend/import_tagessummen.py 2024-12-02 --bis 2026-12-01 --historie`, sobald Speicher und OctoMesh-Zugang verfügbar sind. Der Import überspringt bereits vollständige Tage. Nach dem Import die Abdeckung und den jüngsten gespeicherten Liefertag prüfen. Der automatische Import ergänzt laufend neu abgeschlossene Tage. Der am 07.12. geprüfte Bestand reicht vom 02.12.2024 bis 05.12.2026.
-6. **Externer Zugriff.** Der [öffentliche Health-Check](#öffentlicher-health-check) ist aktiv. Die Dashboard-Oberfläche ist intern per Port-Forward erreichbar. Geschützte Daten im Browser benötigen die vorgesehene OIDC-Anbindung. Die Manifeste setzen `DASHBOARD_DEV_MODE=0` und `EG_PARTNER_TEST=0`. Die [Partnerkonfiguration](schnittstellen.md#partnerzugänge-im-fh-cluster-vorbereiten) ist vorbereitet. Die Dienstzugänge und der gemeinsame Partnerlauf stehen aus. Dash0 erfasst die verbleibenden Dienste unter `eg-aa-backend` und `eg-aa-importer`, wenn Telemetrie ins Gruppendataset gelangt. Für die Bestätigung in Dash0 fehlt dem geprüften Konto Lesezugriff auf `grp-eg-aa`. [Dash0-Testanfrage](m3-testprotokoll.md#dash0-nachweis-vorbereiten--07122026)
+6. **Externer Zugriff.** Der [öffentliche Health-Check](#öffentlicher-health-check) und der [Anmeldestart am FH-Portal](#persönlich-am-fh-portal-anmelden) sind per HTTPS geprüft. Die Fachdaten benötigen eine berechtigte Portal-Sitzung. Die Manifeste setzen `DASHBOARD_DEV_MODE=0` und `EG_PARTNER_TEST=0`. Die vorbereitete [Partnerkonfiguration](schnittstellen.md#partnerzugänge-im-fh-cluster-vorbereiten) und der gemeinsame Partnerlauf bleiben separate Aufgaben. Dash0 erfasst die Dienste unter `eg-aa-backend` und `eg-aa-importer`, wenn Telemetrie ins Gruppendataset gelangt. Für die Bestätigung in Dash0 fehlt dem geprüften Konto Lesezugriff auf `grp-eg-aa`. [Dash0-Testanfrage](m3-testprotokoll.md#dash0-nachweis-vorbereiten--07122026)
 
 ## Vorführung und Rückbau am 11.12.2026
 

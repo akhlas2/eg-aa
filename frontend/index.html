@@ -52,6 +52,8 @@
     .marke strong { display: block; font-size: 18px; line-height: 1.15; }
     .marke small { display: block; color: var(--muted); font-size: 12px; }
     .demo-rollen { margin-inline-start: auto; }
+    .portal-zugang { margin-inline-start: auto; }
+    .portal-zugang form { display: inline-block; margin-inline-start: 8px; }
     .demo-auswahl { display: flex; flex-wrap: wrap; gap: 6px; }
     .demo-auswahl button { padding: 6px 10px; font-size: 13px; }
     .demo-auswahl button[aria-pressed="false"] { color: #4a2d8d; background: #f1ebfa; }
@@ -421,6 +423,12 @@
       <div class="marke">
         <span class="marke-symbol" aria-hidden="true"></span>
         <div><strong>EG-AA</strong><small>Energiemonitor</small></div>
+        <div class="portal-zugang" id="portal-zugang" hidden>
+          <span id="portal-identitaet"></span>
+          <form id="portal-abmelden" action="/auth/logout" method="post" hidden>
+            <button type="submit">Abmelden</button>
+          </form>
+        </div>
         <div class="demo-rollen" id="demo-rollen" hidden>
           <div class="demo-auswahl" role="group" aria-label="Lokale Demo-Ansicht">
             <button type="button" data-demo-rolle="admin" aria-pressed="false">Admin</button>
@@ -442,6 +450,14 @@
       </nav>
     </div>
   </header>
+
+  <main id="portal-anmeldung" hidden>
+    <section class="bereich">
+      <h1>EG-AA Energiegemeinschaft</h1>
+      <p id="portal-status" role="status">Melde dich mit deinem persönlichen OctoMesh-Konto an.</p>
+      <a id="portal-anmelden" href="/auth/login" hidden>Anmelden</a>
+    </section>
+  </main>
 
   <main id="admin-dashboard" hidden>
     <div class="bereich" id="datumsleiste"></div>
@@ -1055,7 +1071,7 @@
     <header class="seitenkopf">
       <div>
         <h1>Meine Messreihen</h1>
-        <p class="hinweis">Datenqualität für den Zählpunkt des Demo-Haushalts.</p>
+        <p class="hinweis">Datenqualität für die dir zugeordneten Zählpunkte.</p>
       </div>
     </header>
     <section class="bereich" aria-labelledby="mitglied-pruefung">
@@ -2861,6 +2877,7 @@
     const mitgliedStatus = document.getElementById("mitglied-status");
     const mitgliedTabelle = document.getElementById("mitglied-tabelle");
     const mitgliedZeilen = document.getElementById("mitglied-zeilen");
+    let mitgliedMessreihenPfad = "/dashboard/api/demo/messreihen";
 
     async function demoDaten(pfad, optionen) {
       const antwort = await fetch(pfad, { cache: "no-store", ...optionen });
@@ -2878,9 +2895,9 @@
       mitgliedStatus.className = "statuszeile";
       mitgliedStatus.textContent = `Messreihen für ${deutschDatum(datum)} werden geprüft …`;
       try {
-        const { messreihen } = await demoDaten("/dashboard/api/demo/messreihen");
+        const { messreihen } = await demoDaten(mitgliedMessreihenPfad);
         if (!messreihen.length) {
-          mitgliedStatus.textContent = "Für den Demo-Zählpunkt sind keine Messreihen vorhanden.";
+          mitgliedStatus.textContent = "Für deine Ansicht sind keine Messreihen zugeordnet.";
           return;
         }
         const antworten = await Promise.allSettled(messreihen.map(({ anker_id }) =>
@@ -2940,6 +2957,37 @@
 
     async function starteDashboard() {
       try {
+        const portal = await demoDaten("/auth/session");
+        if (portal.aktiv) {
+          if (!portal.rolle) {
+            const anmelden = document.getElementById("portal-anmelden");
+            anmelden.href = portal.anmelden;
+            anmelden.hidden = false;
+            document.getElementById("portal-anmeldung").hidden = false;
+            return;
+          }
+          const rolle = portal.rolle === "admin" ? "Admin" : "Mitglied";
+          document.getElementById("portal-identitaet").textContent = portal.name
+            ? `${portal.name} · ${rolle}` : rolle;
+          document.getElementById("portal-zugang").hidden = false;
+          document.getElementById("portal-abmelden").hidden = false;
+          if (portal.rolle === "mitglied") {
+            mitgliedMessreihenPfad = "/dashboard/api/messreihen";
+            document.getElementById("mitglied-dashboard").hidden = false;
+            ladeMitgliedsqualitaet();
+            return;
+          }
+          document.getElementById("markt-test-auswahl").hidden = !portal.lokaler_testmarkt;
+          zeigeAdminDashboard();
+          return;
+        }
+      } catch {
+        document.getElementById("portal-anmeldung").hidden = false;
+        document.getElementById("portal-status").textContent = "Die Anmeldung ist derzeit nicht verfügbar.";
+        return;
+      }
+
+      try {
         const antwort = await fetch("/dashboard/api/demo/rolle", { cache: "no-store" });
         if (antwort.ok) {
           const { rolle, mitglied_verfuegbar } = await antwort.json();
@@ -2963,6 +3011,10 @@
       } catch {
         // Die normale Ansicht kann ihre Daten auch unabhängig vom Demo-Endpunkt laden.
       }
+      zeigeAdminDashboard();
+    }
+
+    function zeigeAdminDashboard() {
       document.getElementById("admin-navigation").hidden = false;
       document.getElementById("admin-dashboard").hidden = false;
       ladeUebersicht();

@@ -27,9 +27,13 @@ import psycopg
 from ait_tagessummen import router as ait_router
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from auth import authentifiziere_benutzer, authentifiziere_service
+from auth import authentifiziere_benutzer as authentifiziere_bearer
+from auth import authentifiziere_service
 from dashboard_liefertag import beobachtete_rohmengen, quellenstatus, termine
-from dashboard_demo import DEMO_COOKIE, demo_benutzer, demo_rolle, demo_zaehlpunkt, lokales_dashboard, setze_demo_sitzung
+from dashboard_demo import (
+    DEMO_COOKIE, dashboard_loopback, demo_benutzer, demo_rolle, demo_zaehlpunkt,
+    lokales_dashboard, setze_demo_sitzung,
+)
 from grundabrechnung import STAMMDATEN, KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden, lade_tag
 from marktabrechnung import Marktseite, marktabrechnung_mit_beispielwerten
@@ -44,6 +48,7 @@ from tagessummen_db import (
 )
 from permissions import Benutzer, Rolle, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
 from partner import handelsposition, lade_imc_tagesabschluss, prognose, schliesse_lokalen_testmarkt, sende_testposition
+from portal_oidc import CallbackOhneParameter, portal_benutzer, router as portal_router
 from viertelstunden_db import PilotabgleichFehlgeschlagen, lade_tagesprofil
 
 VERSION = os.environ.get("APP_VERSION", "1.0")
@@ -55,6 +60,7 @@ MAX_TAGE = 31
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("tagessummen")
+logging.getLogger("uvicorn.access").addFilter(CallbackOhneParameter())
 
 app = FastAPI(
     title="EG-AA API",
@@ -69,6 +75,7 @@ app = FastAPI(
     ],
 )
 app.include_router(ait_router)
+app.include_router(portal_router)
 
 QUERY = """
 query($a: OctoObjectId!, $from: DateTime, $to: DateTime) { streamData { transientStreamDataQuery {
@@ -357,6 +364,14 @@ from pathlib import Path
 from fastapi.responses import FileResponse, StreamingResponse
 
 
+def authentifiziere_benutzer(
+    request: Request, bearer_benutzer: Benutzer | None = Depends(authentifiziere_bearer)
+) -> Benutzer | None:
+    if "authorization" in request.headers or "x-api-key" in request.headers:
+        return bearer_benutzer
+    return portal_benutzer(request)
+
+
 def benutzer_der_eg(
     request: Request,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
@@ -424,7 +439,7 @@ def benutzer_ankerqualitaet(
 
 @app.get("/dashboard", include_in_schema=False)
 def dashboard():
-    """Liefert zunächst nur die Demo-Oberfläche."""
+    """Liefert die Dashboard-Oberfläche ohne geschützte Daten."""
 
     html_datei = (
         Path(__file__).resolve().parent.parent
@@ -485,9 +500,22 @@ def dashboard_demo_rolle_wechseln(request: Request, rolle: Rolle):
 
 @app.get("/dashboard/api/demo/messreihen", include_in_schema=False, dependencies=[Depends(pruefe_dashboard_demo)])
 def dashboard_demo_messreihen(request: Request, response: Response):
-    benutzer = benutzer_der_eg(request, None)
+    return lade_mitglied_messreihen(benutzer_der_eg(request, None), response)
+
+
+@app.get("/dashboard/api/messreihen", include_in_schema=False)
+def dashboard_mitglied_messreihen(
+    response: Response, benutzer: Benutzer = Depends(benutzer_der_eg)
+):
+    return lade_mitglied_messreihen(benutzer, response)
+
+
+def lade_mitglied_messreihen(benutzer: Benutzer, response: Response):
     if benutzer.rolle != Rolle.MITGLIED:
-        raise HTTPException(403, "Die Messreihen gehören zur Mitglied-Demo")
+        raise HTTPException(403, "Diese Ansicht ist Mitgliedern vorbehalten")
+    response.headers["Cache-Control"] = "no-store"
+    if not benutzer.erlaubte_zaehlpunkte:
+        return {"messreihen": []}
     try:
         messreihen = [
             {"anker_id": reihe["rtId"], "obis_code": reihe["obisCode"]}
@@ -495,8 +523,7 @@ def dashboard_demo_messreihen(request: Request, response: Response):
             if darf_zaehlpunkt_sehen(benutzer, reihe["parent"]["items"][0]["rtId"])
         ]
     except (httpx.HTTPError, RuntimeError, KeyError, TypeError, IndexError) as fehler:
-        raise HTTPException(502, "Demo-Messreihen konnten nicht geladen werden") from fehler
-    response.headers["Cache-Control"] = "no-store"
+        raise HTTPException(502, "Messreihen konnten nicht geladen werden") from fehler
     return {"messreihen": sorted(messreihen, key=lambda reihe: reihe["obis_code"])}
 
 
@@ -622,13 +649,22 @@ def dashboard_testmarkt(
         raise HTTPException(502, "Testmarkt nicht erreichbar oder Antwort ungültig") from fehler
 
 
+def lokale_admin_testaktion(request: Request, benutzer: Benutzer | None) -> bool:
+    return lokales_dashboard(request) or (
+        os.getenv("EG_PARTNER_TEST") == "1"
+        and dashboard_loopback(request)
+        and benutzer is not None
+        and benutzer.rolle == Rolle.ADMIN
+    )
+
+
 @app.post("/dashboard/api/testmarkt/abschluss", status_code=204, include_in_schema=False)
 def dashboard_testmarkt_abschluss(
     request: Request, datum: dt.date,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
-    if not lokales_dashboard(request) or request.headers.get("X-EG-AA-Action") != "1":
+    if not lokale_admin_testaktion(request, benutzer) or request.headers.get("X-EG-AA-Action") != "1":
         raise HTTPException(403, "Abschluss ist nur als bestätigte lokale Aktion verfügbar")
     try:
         schliesse_lokalen_testmarkt(datum)
@@ -734,7 +770,7 @@ def dashboard_grundabrechnung(
     pruefe_dashboard_zugriff(request, benutzer)
     if "kundennummer" in request.query_params:
         raise HTTPException(422, "Kundenverlauf über POST /dashboard/api/grundabrechnung/kundenverlauf abrufen")
-    if markt_test and not lokales_dashboard(request):
+    if markt_test and not lokale_admin_testaktion(request, benutzer):
         raise HTTPException(404, "Marktvorschau nur in der lokalen Admin-Ansicht verfügbar")
     if markt_abschluss and (markt_basis or markt_test):
         raise HTTPException(422, "Bitte eine Quelle für die Marktabrechnung wählen")

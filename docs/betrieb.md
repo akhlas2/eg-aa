@@ -28,6 +28,9 @@ Arbeite in WSL unter `~/projekte/eg-aa`. Python 3.12 läuft in `.venv`. Docker C
 | `EG_POSTGRES_HOST`, `EG_POSTGRES_PORT` | Im WSL-Backend standardmäßig `127.0.0.1:55432`, im Compose-Importer `postgres:5432` |
 | `EG_AIT_TAGESSUMMEN_KEY` | Separater Bearer-Schlüssel für die EG-Historie. Der Schlüssel muss von `API_KEY` verschieden sein. |
 | `EG_DASHBOARD_DEMO_ZAEHLPUNKT` | Lokale OctoMesh-Zählpunkt-ID für die Mitgliederansicht der Rollen-Demo. Die Zuordnung wird nur im lokalen Entwicklungsmodus verwendet. |
+| `OIDC_CLIENT_ID`, `OIDC_ISSUER`, `OIDC_TENANT`, `OIDC_SCOPE` | `eg-aa-portal`, `https://connect.machasing.com/`, `eg-aa`, `openid profile email role` |
+| `OIDC_SECRET` | Secret des persönlichen Portal-Clients, lokal nur in `.env` und in FH nur im Kubernetes-Secret |
+| `OIDC_REDIRECT_URI`, `OIDC_POST_LOGOUT_REDIRECT_URI` | Lokal `http://localhost:8000/callback/` und `http://localhost:8000/`. Beide Adressen müssen exakt zur Client-Registrierung passen. |
 
 Die zulässigen OIDC-Einstellungen und Partnerzugänge stehen bei den [Schnittstellen](schnittstellen.md). Zugangsdaten, private kubeconfigs, personenbezogene Zählpunktzuordnungen und Datenbankkopien gehören in geschützte lokale Ablagen.
 
@@ -42,9 +45,9 @@ cd ~/projekte/eg-aa
 bash scripts/start-lokal.sh
 ```
 
-Das Skript startet PostgreSQL und den automatischen Importer per Compose. Die eigene FastAPI-Anwendung wird auf Port 8000, der Partner-Testdienst auf Port 8001 gestartet. Das Skript setzt `DASHBOARD_DEV_MODE=1` und `EG_PARTNER_TEST=1` für diesen lokalen Lauf und erzeugt die ausgehenden Testschlüssel beim Start. Mit **Strg+C** enden beide WSL-Prozesse. Compose und das persistente Volume `tagessummen` stehen weiter bereit.
+Das Skript startet PostgreSQL und den automatischen Importer per Compose. FastAPI läuft auf Port 8000 und der Partner-Testdienst auf Port 8001. Bei vorhandener OIDC-Konfiguration deaktiviert das Skript den lokalen Demo-Modus. Der lokale Partner-Testdienst bleibt verfügbar. Mit **Strg+C** enden beide WSL-Prozesse. Compose und das persistente Volume `tagessummen` stehen weiter bereit.
 
-Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://127.0.0.1:8000/dashboard) oder die [API-Dokumentation](http://127.0.0.1:8000/docs). Beim nächsten Start verwendet PostgreSQL wieder dasselbe Volume mit den bereits importierten Daten. Die lokale App liest Messwerte direkt aus OctoMesh. Für den lokalen Partnertest liest die AIT-Route die historische Zeitreihe aus PostgreSQL.
+Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://localhost:8000/dashboard). Klicke **Anmelden** und gib deine FH-Zugangsdaten ausschließlich bei OctoMesh ein. Für den Browser-Login `localhost` verwenden, weil der OAuth-Rücksprung auf genau diesen Namen registriert wurde. Beim nächsten Start verwendet PostgreSQL wieder dasselbe Volume. Für den lokalen Partnertest liest die AIT-Route die historische Zeitreihe aus PostgreSQL. `scripts/test-lokal.sh` setzt für seine anonymen Browser-API-Aufrufe einen separaten lokalen Lauf im Entwicklungsmodus ohne OIDC-Konfiguration voraus. Die automatisierten Sicherheits- und Fachtests lassen sich auch mit eingerichteter Portal-Konfiguration ausführen.
 
 ## Historie importieren
 

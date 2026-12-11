@@ -25,7 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: eg-aa-backend
+          image: eg-aa-portal-backend
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -40,6 +40,12 @@ spec:
           env:
             - name: OTEL_SERVICE_NAME
               value: eg-aa-backend
+            - name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
+              value: '/callback(/|[?]|$),/auth/'
+            - name: OTEL_PYTHON_STARLETTE_EXCLUDED_URLS
+              value: '/callback(/|[?]|$),/auth/'
+            - name: OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS
+              value: 'authorization,cookie,set-cookie,location'
             - name: OCTO_CLIENT_ID
               valueFrom:
                 secretKeyRef:
@@ -98,6 +104,23 @@ spec:
                   optional: true
             - name: DASHBOARD_DEV_MODE
               value: "0"
+            - name: OIDC_CLIENT_ID
+              value: eg-aa-portal
+            - name: OIDC_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: eg-aa-portal-oidc
+                  key: OIDC_SECRET
+            - name: OIDC_ISSUER
+              value: https://connect.machasing.com/
+            - name: OIDC_TENANT
+              value: eg-aa
+            - name: OIDC_SCOPE
+              value: openid profile email role
+            - name: OIDC_REDIRECT_URI
+              value: https://eg-aa-portal.machasing.com/callback/
+            - name: OIDC_POST_LOGOUT_REDIRECT_URI
+              value: https://eg-aa-portal.machasing.com/
             - name: EG_PARTNER_TEST
               value: "0"
           resources:

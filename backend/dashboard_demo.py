@@ -12,15 +12,18 @@ DEMO_COOKIE = "eg_aa_demo"
 DEMO_SITZUNGEN = {rolle: secrets.token_urlsafe(32) for rolle in Rolle}
 
 
-def lokales_dashboard(request: Request) -> bool:
+def dashboard_loopback(request: Request) -> bool:
     return (
-        os.getenv("DASHBOARD_DEV_MODE") == "1"
-        and request.client is not None
+        request.client is not None
         and request.client.host in ("127.0.0.1", "::1")
         and request.url.hostname in ("localhost", "127.0.0.1", "::1")
         and "authorization" not in request.headers
         and "x-api-key" not in request.headers
     )
+
+
+def lokales_dashboard(request: Request) -> bool:
+    return os.getenv("DASHBOARD_DEV_MODE") == "1" and dashboard_loopback(request)
 
 
 def demo_zaehlpunkt() -> str:

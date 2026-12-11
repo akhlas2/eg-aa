@@ -21,11 +21,13 @@ Unter **Schemas** beschreiben `AITHistorie` und `AITTag` die freigegebenen Aggre
 
 ## Zugriffsmatrix
 
-Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen die geprüften Benutzerrollen. Das Demo-Cookie setzt eine dieser Rollen für den Loopback-Zugriff in WSL oder in der separaten FH-Demo. **Dashboard-Admin** umfasst zusätzlich die lokale Adminansicht beim Start im Entwicklungsmodus. Der vollständige FH-Browserzugang und die Prüfung mit FH-Identitäten stehen aus.
+Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen serverseitig geprüfte Rollen. **Dashboard-Admin** umfasst zusätzlich die Adminansicht im lokalen Entwicklungsmodus, sofern keine Portal-Anmeldung eingerichtet ist.
 
 | Methode und Pfad | Erforderlicher Zugriff | Daten und Aktion |
 |---|---|---|
 | `GET /dashboard` | Öffentlich | Statisches HTML. Die Daten lädt der Browser über getrennte, geschützte Aufrufe. |
+| `GET /`, `GET /auth/login`, `GET /callback/` | Browserzugang; Callback mit gültiger Anmeldeanfrage | Startseite, Start der OctoMesh-Anmeldung und einmaliger Code-Tausch. |
+| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Gibt nur die Portalrolle und den Anzeigenamen zurück. Die Abmeldung löscht die lokale Sitzung und leitet zur OctoMesh-Abmeldung weiter. |
 | `GET /docs`, `GET /docs/oauth2-redirect`, `GET /redoc`, `GET /openapi.json` | Öffentlich | Interaktive Dokumentation, Swagger-Hilfsseite und API-Schema. Die Authentifizierung gilt an der aufgerufenen Fachroute. |
 | `GET /healthz`, `GET /readyz` | Öffentlich | Prozessstatus bzw. OctoMesh-Bereitschaft. |
 | `GET /datenqualitaet/test` | Öffentlich | Frühere Rechenhilfe. Verarbeitet nur Datum und übergebene Anzahl. Ruft keine Messwerte ab. |
@@ -44,7 +46,8 @@ Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. 
 | `POST /dashboard/api/grundabrechnung/kundenverlauf` | Dashboard-Admin | Liest den 30-Tage-Verlauf eines Kunden aus OctoMesh. |
 | `GET /dashboard/api/prognose` | Dashboard-Admin | Liest den Status und das Ergebnis eines AIT-Auftrags. |
 | `POST /dashboard/api/prognose` | Dashboard-Admin und `X-EG-AA-Action: 1` | Erstellt einen AIT-Prognoseauftrag. |
-| `POST /dashboard/api/testmarkt`, `POST /dashboard/api/testmarkt/abschluss` | Dashboard-Admin, lokaler Testmarkt und `X-EG-AA-Action: 1` | Sendet eine Position bzw. schließt den lokalen Markt ab. Für den Abschluss ist zusätzlich der direkte Demo-Loopback nötig. |
+| `POST /dashboard/api/testmarkt`, `POST /dashboard/api/testmarkt/abschluss` | Dashboard-Admin, lokaler Testmarkt und `X-EG-AA-Action: 1` | Sendet eine Position bzw. schließt den lokalen Markt ab. Der Abschluss verlangt zusätzlich einen lokalen Loopback-Zugriff. |
+| `GET /dashboard/api/messreihen` | Mitglied | Listet ausschließlich die Messreihen serverseitig zugeordneter Zählpunkte. |
 | `GET /dashboard/api/demo/rolle`, `POST /dashboard/api/demo/rolle` | Demo, POST zusätzlich mit `X-EG-AA-Action: 1` | Liest die Vorführrolle oder wechselt sie. |
 | `GET /dashboard/api/demo/messreihen` | Demo mit Mitgliedsrolle | Liefert die Messreihen des konfigurierten Demo-Zählpunkts. |
 
@@ -66,9 +69,11 @@ Im lokalen Zugriffslog stehen die aktualisierten Aufrufpfade ohne Kundennummer u
 
 **Authorize** hinterlegt die Zugangsdaten für die nachfolgenden Swagger-Aufrufe. `EGAAApiKey` verwendet den lokalen `API_KEY` als Header `X-API-Key`. `EGAAUserToken` verwendet ein persönliches OIDC-Zugriffstoken und `AITTagessummen` den separaten `EG_AIT_TAGESSUMMEN_KEY`. Bei den beiden Bearer-Feldern nur den Tokenwert eingeben. Swagger ergänzt `Bearer` im HTTP-Header.
 
-Die Gesamtansicht verlangt die Adminrolle für EG-AA. Für die Entwicklung ermöglicht `DASHBOARD_DEV_MODE=1` den direkten Loopback-Zugriff über `localhost` oder `127.0.0.1` ohne Authentifizierungsheader. Der lokale Rollenumschalter setzt ein Sitzungscookie für eine Demo-Identität. Das Mitglied darf damit über die Benutzer-API nur Messreihen des in `EG_DASHBOARD_DEMO_ZAEHLPUNKT` hinterlegten Zählpunkts prüfen. Im FH-Manifestsatz für das reguläre Backend ist der Entwicklungsmodus deaktiviert. Für die spätere Browser-Anmeldung ist ein eigener, registrierter OIDC-Client vorgesehen. [Lokale Demo im Dashboard](dashboard.md#lokale-rollen-demo)
+Der Browser meldet sich mit dem Client `eg-aa-portal` über OctoMesh an. Das Backend tauscht den Code mit PKCE S256 und Client-Secret ein und prüft Signatur, Aussteller, Audience, Ablaufdatum und Nonce. Wenn Rollen nur über UserInfo geliefert werden, muss dort dieselbe Benutzer-ID (`sub`) stehen. Die Sitzung läuft im Backend, höchstens bis zum Ablauf des ID-Tokens bzw. eine Stunde. Der Browser erhält ein zufälliges HttpOnly-Cookie, am HTTPS-Portal zusätzlich mit Secure und Host-Präfix.
 
-Das Backend prüft bereits RS256-Signatur, JWKS, Aussteller, Audience, Ablaufdatum, Client-ID und Mandant. Die Rolle aus dem validierten Token steuert den Zugriff. Bei Mitgliedern liefert eine serverseitige Zuordnungsdatei die erlaubten Zählpunkte für die Einzelprüfung. Die Tests verwenden signierte Testtokens und eine simulierte JWKS-Antwort. Die Browser-Anmeldung mit der echten FH-Konfiguration steht aus.
+Die OctoMesh-Rolle `EnergyCommunityManagement` gibt die Adminansicht frei. `EnergyCommunityReporting` erlaubt die eingeschränkte Mitgliedsansicht. Ein Mitglied sieht nur die in `EG_OIDC_MITGLIEDER_DATEI` zu seiner Benutzer-ID zugeordneten Zählpunkte. Ohne Zuordnung bleibt die Liste leer. Konten ohne passende Rolle erhalten HTTP 403. `UserManagement` allein erteilt keine Dashboard-Rechte. [FH-Anleitung zum eigenen OIDC-Client](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/13-eigener-oidc-client.md)
+
+Die folgende Konfiguration betrifft die bisherige Bearer-Prüfung für direkte API-Aufrufe. Browser-Sitzungen verwenden die `OIDC_*`-Variablen aus der [Betriebsanleitung](betrieb.md#konfiguration).
 
 | Einstellungen | Bedeutung |
 |---|---|

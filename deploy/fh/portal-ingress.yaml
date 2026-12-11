@@ -1,0 +1,50 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: eg-aa-portal
+  namespace: grp-eg-aa
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Der Callback-Querystring enthält einen kurzlebigen Autorisierungscode.
+    nginx.ingress.kubernetes.io/enable-access-log: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: eg-aa-portal.machasing.com
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: eg-aa-backend
+                port:
+                  name: http
+          - path: /dashboard
+            pathType: Prefix
+            backend:
+              service:
+                name: eg-aa-backend
+                port:
+                  name: http
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: eg-aa-backend
+                port:
+                  name: http
+          - path: /callback/
+            pathType: Exact
+            backend:
+              service:
+                name: eg-aa-backend
+                port:
+                  name: http
+          - path: /eg/benutzer/datenqualitaet
+            pathType: Exact
+            backend:
+              service:
+                name: eg-aa-backend
+                port:
+                  name: http

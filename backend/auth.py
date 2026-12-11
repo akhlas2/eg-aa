@@ -51,6 +51,19 @@ def mitgliedszaehlpunkte(benutzer_id: str) -> set[str]:
     return set(punkte)
 
 
+def benutzer_mit_rolle(
+    benutzer_id: str, mandant: str, rollen: object, adminrolle: str, mitgliedsrolle: str
+) -> Benutzer:
+    if isinstance(rollen, str):
+        rollen = [rollen]
+    if isinstance(rollen, list) and all(isinstance(rolle, str) for rolle in rollen):
+        if adminrolle in rollen:
+            return Benutzer(benutzer_id, Rolle.ADMIN, set(), mandant)
+        if mitgliedsrolle in rollen:
+            return Benutzer(benutzer_id, Rolle.MITGLIED, mitgliedszaehlpunkte(benutzer_id), mandant)
+    raise HTTPException(status_code=403, detail="Zugriff verweigert")
+
+
 def authentifiziere_benutzer(
     zugang: HTTPAuthorizationCredentials | None = Depends(bearer),
 ) -> Benutzer | None:
@@ -108,15 +121,7 @@ def authentifiziere_benutzer(
     if not mandant or mandant != os.getenv("OCTO_TENANT"):
         raise HTTPException(status_code=403, detail="Zugriff verweigert")
 
-    rollen = claims.get("role")
-    if isinstance(rollen, str):
-        rollen = [rollen]
-    if isinstance(rollen, list) and all(isinstance(r, str) for r in rollen):
-        if adminrolle in rollen:
-            return Benutzer(claims["sub"], Rolle.ADMIN, set(), mandant)
-        if mitgliedsrolle in rollen:
-            return Benutzer(claims["sub"], Rolle.MITGLIED, mitgliedszaehlpunkte(claims["sub"]), mandant)
-    raise HTTPException(status_code=403, detail="Zugriff verweigert")
+    return benutzer_mit_rolle(claims["sub"], mandant, claims.get("role"), adminrolle, mitgliedsrolle)
 
 
 def authentifiziere_service(
