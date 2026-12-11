@@ -74,7 +74,7 @@ fh get deployment eg-aa-importer
 fh logs deployment/eg-aa-importer --since=72h
 ```
 
-In der internen Rollen-Demo unter **Datenqualität** den Liefertag wählen. Die Messreihenansicht zeigt die aktuell in OctoMesh verfügbaren Intervalle. Im **Importprotokoll** stehen die gespeicherten Läufe und ihre Zahl fehlender Werte. Unter **Tagesbilanz → Tageswerte als Tabelle** unterscheiden sich noch nicht importierte Tage und importierte, unvollständige Tage.
+Bis zur persönlichen Browser-Anmeldung lässt sich der FH-Import über die Importer-Logs und durch autorisierte, lesende PostgreSQL-Abfragen prüfen. Das lokale Dashboard hat einen eigenen Datenbestand. Sein **Importprotokoll** und die **Tageswerte als Tabelle** zeigen den lokalen Importstand. [FH-Betriebsprüfung](fh-deployment.md#nachweis-und-selbsttest)
 
 Falls OctoMesh Werte für einen Liefertag außerhalb des Sieben-Tage-Fensters nachliefert, können wir diesen Tag gezielt im FH-Importer erneut einlesen. Beispiel für den 06.12.2026 nach bestätigter Nachlieferung.
 

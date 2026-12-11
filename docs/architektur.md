@@ -22,10 +22,10 @@
 | Importer | Eigener Docker-Compose-Container im selben Projekt | Ruft OctoMesh ab und schreibt über das Compose-Netz an `postgres:5432`. |
 | Lokaler Partner-Testdienst | WSL, `127.0.0.1:8001`, Pfade `/ait` und `/imc` | Simuliert AIT und den IMC-Testmarkt. Testaufträge und Marktzustand liegen im Arbeitsspeicher. |
 | Lokale Kubernetes-Übung | kind-Cluster `vsct`, Kontext `kind-vsct`, Namespace `grp-uebung` | Lehr-Referenzdienst und Ausfallübungen |
-| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Backend, separate Rollen-Demo, Importer und persistentes PostgreSQL. |
+| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Reguläres Backend mit Dashboard, Importer und persistentes PostgreSQL. |
 | OctoMesh | Mandant `eg-aa` | Fachliche Stammdaten und Viertelstundenwerte |
 
-Die WSL-App und der FH-Cluster greifen auf denselben OctoMesh-Mandanten zu. Sie verwenden getrennte PostgreSQL-Datenbanken. Im FH-Cluster nutzen Backend und Importer den internen Datenbankservice. Dashboard und Rollen-Demo sind per Port-Forward erreichbar. Der separate Ingress-Entwurf sieht für das reguläre Backend künftig den Weg über HTTPS vor. Die Browser-Anmeldung und die echte Partnerverbindung stehen aus. [Lokaler Betrieb](betrieb.md#lokal-starten) · [FH-Bereitstellung](fh-deployment.md)
+Die WSL-App und der FH-Cluster greifen auf denselben OctoMesh-Mandanten zu. Sie verwenden getrennte PostgreSQL-Datenbanken. Im FH-Cluster nutzen Backend und Importer den internen Datenbankservice. Die reguläre Dashboard-Oberfläche ist per Port-Forward erreichbar. Der öffentliche Ingress stellt den Health-Check bereit. Die Browser-Anmeldung und die echte Partnerverbindung stehen aus. [Lokaler Betrieb](betrieb.md#lokal-starten) · [FH-Bereitstellung](fh-deployment.md)
 
 ## Datenflüsse
 

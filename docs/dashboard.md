@@ -19,7 +19,7 @@ Die Screenshots zeigen den lokalen Stand vom 05.12.2026. Die Texte beschreiben a
 
 Im [lokalen Dashboard](http://127.0.0.1:8000/dashboard) öffnet **Admin** die vollständige Betreiberansicht. **Mitglied-Demo** öffnet **Meine Messreihen** mit der Viertelstundenprüfung für einen fest zugeordneten Demo-Haushalt. Beim Start ist der Testtag **23.10.2026** ausgewählt. Über **Messreihen prüfen** lässt sich auch ein anderer Liefertag prüfen.
 
-Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Die Rollenwahl steht beim lokalen Entwicklungsstart und in der separaten FH-Rollen-Demo zur Verfügung. [FH-Rollen-Demo öffnen](fh-deployment.md#dashboard-für-die-vorführung-öffnen) [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
+Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Die Rollenwahl steht beim lokalen Entwicklungsstart zur Verfügung. [Lokales Dashboard starten](betrieb.md#lokal-starten) · [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
 
 ## Übersicht
 

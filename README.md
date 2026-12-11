@@ -10,10 +10,10 @@ EG-AA ist die Anwendung von Team AA im Labor **Verteilte Systeme und Cloud-Techn
 
 ## Projektstand
 
-EG-AA lässt sich lokal in WSL starten und läuft im FH-Kubernetes-Namespace `grp-eg-aa` mit Backend, Rollen-Demo, Importer und PostgreSQL. Öffentlich ist der Health-Check erreichbar. Lokal sind **171 Backend-Tests** einschließlich PostgreSQL-Nachmeldung und der Ablauf mit simuliertem AIT-Prognosedienst und IMC-Testmarkt geprüft.
+EG-AA lässt sich lokal in WSL starten und läuft im FH-Kubernetes-Namespace `grp-eg-aa` mit Backend, Importer und PostgreSQL. Öffentlich ist nur der Health-Check erreichbar. Lokal sind **171 Backend-Tests** einschließlich PostgreSQL-Nachmeldung und der Ablauf mit simuliertem AIT-Prognosedienst und IMC-Testmarkt geprüft.
 
 - [Aktueller Stand und nächste Schritte](docs/projektstand.md)
-- [FH-Dashboard und Rollen-Demo öffnen](docs/fh-deployment.md#dashboard-für-die-vorführung-öffnen)
+- [Reguläres FH-Dashboard intern öffnen](docs/fh-deployment.md#reguläres-fh-dashboard-intern-öffnen)
 - [Nachweise für M3](docs/m3-testprotokoll.md)
 
 ## Schnellstart

@@ -1,21 +1,21 @@
-# FH-Bereitstellung und Vorführung
+# FH-Bereitstellung und Betrieb
 
 [Start](../README.md) · [Betrieb](betrieb.md) · [Projektstand](projektstand.md) · [Schnittstellen](schnittstellen.md)
 
 Das Ziel ist `cloud-lab / grp-eg-aa`. Das eigene Backend liest OctoMesh direkt. Der frühere Dienst `tagessummen` war eine Übungsanwendung und ist aus dem Namespace entfernt.
 
-Der eigene FH-Dienst ist intern ausgerollt. Backend, Importer und PostgreSQL laufen gemeinsam mit einer separaten Rollen-Demo. Am 07.12.2026 waren 734 vollständige Liefertage in FH-PostgreSQL verfügbar. Backend, Rollen-Demo und Importer nutzen das private Image `fh-liefertage-e343014fab`. Der [FH-Test der Liefertagsanzeige](liefertage.md#nachweis-im-dezember) ist dokumentiert. Die offenen Partner- und Security-Nachweise stehen im [M3-Testprotokoll](m3-testprotokoll.md).
+Im FH-Namespace laufen das reguläre Backend, der automatische Importer und PostgreSQL. Backend und Importer verwenden das private Image `fh-liefertage-e343014fab`. Der [FH-Test der Liefertagsanzeige](liefertage.md#nachweis-im-dezember) und die offenen Partner- und Security-Nachweise im [M3-Testprotokoll](m3-testprotokoll.md) bleiben dokumentiert.
 
-## Dashboard für die Vorführung öffnen
+## Reguläres FH-Dashboard intern öffnen
 
-Mit FH-VPN in WSL den Port-Forward zur Rollen-Demo öffnen und das Terminal offen lassen.
+Mit FH-VPN in WSL den Port-Forward zum regulären Backend öffnen und das Terminal offen lassen.
 
 ```bash
-kubectl --kubeconfig ~/.kube/cloud-lab --context cloud-lab \
-  -n grp-eg-aa port-forward deployment/eg-aa-dashboard-demo 18082:8080
+kubectl.exe --kubeconfig "$(wslpath -w "$HOME/.kube/cloud-lab")" \
+  --context cloud-lab -n grp-eg-aa port-forward svc/eg-aa-backend 18081:80
 ```
 
-Die [FH-Rollen-Demo](http://127.0.0.1:18082/dashboard) mit **Admin** und dem Liefertag **24.10.2026** öffnen. Das Demo-Deployment verwendet das gleiche Image mit `DASHBOARD_DEV_MODE=1` und lauscht nur auf Loopback im Pod. Es wird separat von `deploy/fh` gepflegt und hat keinen Service oder Ingress. Das reguläre Backend ist über `port-forward svc/eg-aa-backend 18081:80` mit derselben Kubeconfig und demselben Namespace erreichbar. Dort werden geschützte Daten erst nach einer gültigen Benutzeranmeldung ausgegeben.
+Die [Dashboard-Oberfläche](http://127.0.0.1:18081/dashboard) im Browser öffnen. Die persönlichen Dashboard-Daten bleiben bis zur OIDC-Anbindung gesperrt. Das reguläre Backend läuft mit `DASHBOARD_DEV_MODE=0`.
 
 ## Manifeste
 
@@ -38,10 +38,9 @@ Am 09.12.2026 wurde `ingress/eg-aa-backend` in `cloud-lab / grp-eg-aa` angelegt.
 
 ```mermaid
 flowchart LR
-    B["Unser Browser"] --> K["Unser kubectl · lokale Ports 18081 / 18082"]
+    B["Unser Browser"] --> K["Unser kubectl · lokaler Port 18081"]
     K -->|"FH-VPN, authentifizierter Tunnel"| A["INFRA · Kubernetes-API"]
     A -->|"18081 · Zielwahl über unseren Service :80"| P["EG-AA · regulärer Backend-Pod :8080"]
-    A -->|"18082 · direkt zum Demo-Pod"| D["EG-AA · Rollen-Demo auf Pod-Loopback :8080"]
 ```
 
 Der Service wählt bei `kubectl port-forward svc/eg-aa-backend` den Backend-Pod. Der Tunnel endet direkt am Pod-Port.
@@ -58,11 +57,11 @@ flowchart LR
     C -->|"andere Pfade über HTTPS"| X["404"]
 ```
 
-Die Service-Referenz bestimmt den Backend-Pod und den Zielport. Das Demo-Deployment hat keinen öffentlichen Pfad.
+Die Service-Referenz bestimmt den Backend-Pod und den Zielport.
 
 ### Nachweis und Selbsttest
 
-**Abgleich mit dem FH-Cluster.** `kubectl diff` meldete für `deploy/fh/ingress.yaml` keine Abweichung. Das interne Kustomize-Set unterscheidet sich beim Backend nur durch die fünf vorbereiteten optionalen AIT-/IMC-Umgebungsvariablen. Ihre Verweise auf `eg-aa-partner` sind im laufenden Backend noch nicht ausgerollt. Beim damaligen Ingress-Abgleich verwendeten Backend, Rollen-Demo und Importer noch das Image `fh-teilnahme-b51bdf2112`. Der aktuelle Funktionsstand `a8ab667` läuft mit `fh-liefertage-e343014fab`. PostgreSQL läuft mit gebundenem 2-GiB-PVC. Die getrennt gepflegte Rollen-Demo läuft mit Entwicklungsmodus, das reguläre Backend mit `DASHBOARD_DEV_MODE=0`. Bei der Abschlussprüfung wurde nichts neu ausgerollt.
+**Historischer Abgleich am 09.12.2026.** `kubectl diff` meldete für `deploy/fh/ingress.yaml` keine Abweichung. Im internen Kustomize-Set waren fünf optionale AIT-/IMC-Umgebungsvariablen mit Verweisen auf `eg-aa-partner` vorbereitet. Sie waren im laufenden Backend noch nicht ausgerollt. Der damalige Funktionsstand `a8ab667` lief mit `fh-liefertage-e343014fab` und gebundenem 2-GiB-PVC. Die damalige separate Rollen-Demo verwendete den Entwicklungsmodus.
 
 | Geprüft am 09.12.2026 | Ergebnis |
 | --- | --- |
@@ -92,7 +91,7 @@ fh get pods
 fh port-forward svc/eg-aa-backend 18081:80
 ```
 
-Für den internen Test das Terminal geöffnet lassen und im Browser [das reguläre Dashboard](http://127.0.0.1:18081/dashboard) öffnen. Für die [Rollen-Demo](http://127.0.0.1:18082/dashboard) den Port-Forward in einem weiteren Terminal mit `fh port-forward deployment/eg-aa-dashboard-demo 18082:8080` starten. Die Funktion `fh` muss dort ebenfalls definiert sein. Danach den Port-Forward mit `Strg+C` beenden und das VPN für den öffentlichen Browser- und curl-Test trennen.
+Für den internen Test den Port-Forward geöffnet lassen und im Browser [das reguläre Dashboard](http://127.0.0.1:18081/dashboard) öffnen. Für einen unabhängigen öffentlichen Test den Health-Check ohne FH-VPN aufrufen.
 
 ```bash
 host=eg-aa-backend.machasing.com
@@ -155,7 +154,7 @@ Kunden ohne Teilnahme am Liefertag werden bei der Bilanz nicht als fehlend gezä
 ## Nachweise und offene Punkte
 
 1. **GHCR geprüft.** Backend und Importer verwenden das in der Kustomization fixierte private Image. Das Registry-Secret `eg-aa-ghcr` wurde beim Ausrollen erfolgreich verwendet.
-2. **PostgreSQL-Netzwerkregel.** INFRA um die NetworkPolicy `eg-aa-postgres` aus `deploy/fh/networkpolicy.yaml` bitten. Das Teamkonto darf NetworkPolicies nur lesen. Die Wirksamkeit nach der Einrichtung für Backend und Importer nachweisen. Die temporäre Rollen-Demo bei diesem Test berücksichtigen.
+2. **PostgreSQL-Netzwerkregel.** INFRA um die NetworkPolicy `eg-aa-postgres` aus `deploy/fh/networkpolicy.yaml` bitten. Das Teamkonto darf NetworkPolicies nur lesen. Die Wirksamkeit nach der Einrichtung für Backend und Importer nachweisen.
 3. **Zugangsdaten geprüft.** Die drei App-Secrets sind in `grp-eg-aa` angelegt. Der OctoMesh-Teamclient hat erfolgreich ein Token erhalten. Die Werte kommen aus geschützter Konfiguration und gehören weder in die Manifeste noch in die Registry. Der vorbereitete Build-Kontext enthält keine `.env`.
 
    | Secret im FH-Cluster | Schlüssel |
@@ -166,4 +165,14 @@ Kunden ohne Teilnahme am Liefertag werden bei der Bilanz nicht als fehlend gezä
 
 4. **Interner Smoke-Test.** PostgreSQL-Pod und gebundener Speicher wurden geprüft. Nach künftigen Rollouts zusätzlich Backend, Importer-Logs und Service-Erreichbarkeit prüfen. Einen Port-Forward zum eigenen `svc/eg-aa-backend` verwenden und `/healthz`, `/readyz` sowie die technische Tagesbilanz für einen bekannten Liefertag prüfen. `/readyz` bestätigt den OctoMesh-Zugang. Den Datenbankpfad zusätzlich über den Importstatus oder die geschützte AIT-Datenroute testen.
 5. **Historie.** Der anfänglich leere FH-Speicher enthält die nachgeladene Historie. Bei Bedarf den Archivimport im FH-Importer für den gewünschten Zeitraum ausführen, zum Beispiel `python backend/import_tagessummen.py 2024-12-02 --bis 2026-12-01 --historie`, sobald Speicher und OctoMesh-Zugang verfügbar sind. Der Import überspringt bereits vollständige Tage. Nach dem Import die Abdeckung und den jüngsten gespeicherten Liefertag prüfen. Der automatische Import ergänzt laufend neu abgeschlossene Tage. Der am 07.12. geprüfte Bestand reicht vom 02.12.2024 bis 05.12.2026.
-6. **Externer Zugriff.** Der [öffentliche Health-Check](#öffentlicher-health-check) ist aktiv und per HTTPS geprüft. Die Dashboard-HTML-Seite ist erreichbar. Die geschützten Datenschnittstellen benötigen für den regulären Browserbetrieb die vorgesehene OIDC-Anbindung. Die Manifeste setzen `DASHBOARD_DEV_MODE=0` und `EG_PARTNER_TEST=0`. Die [Partnerkonfiguration](schnittstellen.md#partnerzugänge-im-fh-cluster-vorbereiten) ist im Manifest vorbereitet und per Server-Dry-Run geprüft. Für die öffentliche Freigabe von AIT- oder IMC-Routen stehen die bestätigten Dienstzugänge und Partnerprüfungen aus. Der IMC-Versand außerhalb des lokalen Testmodus ist im Backend noch nicht freigeschaltet. Dash0 erfasst die Dienste unter `eg-aa-backend`, `eg-aa-dashboard-demo` und `eg-aa-importer`, wenn Telemetrie ins Gruppendataset gelangt. Instrumentierung und Pod-Log sind geprüft. Für die Bestätigung in Dash0 fehlt dem geprüften Konto Lesezugriff auf `grp-eg-aa`. [Dash0-Testanfrage](m3-testprotokoll.md#dash0-nachweis-vorbereiten--07122026) [Zugänge und Partnerverträge](schnittstellen.md)
+6. **Externer Zugriff.** Der [öffentliche Health-Check](#öffentlicher-health-check) ist aktiv. Die Dashboard-Oberfläche ist intern per Port-Forward erreichbar. Geschützte Daten im Browser benötigen die vorgesehene OIDC-Anbindung. Die Manifeste setzen `DASHBOARD_DEV_MODE=0` und `EG_PARTNER_TEST=0`. Die [Partnerkonfiguration](schnittstellen.md#partnerzugänge-im-fh-cluster-vorbereiten) ist vorbereitet. Die Dienstzugänge und der gemeinsame Partnerlauf stehen aus. Dash0 erfasst die verbleibenden Dienste unter `eg-aa-backend` und `eg-aa-importer`, wenn Telemetrie ins Gruppendataset gelangt. Für die Bestätigung in Dash0 fehlt dem geprüften Konto Lesezugriff auf `grp-eg-aa`. [Dash0-Testanfrage](m3-testprotokoll.md#dash0-nachweis-vorbereiten--07122026)
+
+## Vorführung und Rückbau am 11.12.2026
+
+Für die Vorführung am 10.–11.12. war die separate FH-Rollen-Demo unter `eg-aa-demo.machasing.com` mit einem befristeten HTTPS-Zugang erreichbar. Der Test bestätigte HTTP 401 ohne Zugang, HTTP 200 für das Dashboard und die Admin-Bilanz vom 24.10., HTTP 200 für die zugeordneten Messreihen als Mitglied und HTTP 403 für dessen Zugriff auf die Gesamtübersicht. [Interner Rollen-Nachweis](m3-testprotokoll.md#rollen--und-dienstprüfung-in-fh--07122026) · [Historische Manifeste und Rückbauanleitung](https://github.com/akhlas2/eg-aa/tree/b37acd9c233d4b66f8fe08b2bc9b41189aafb767/deploy/fh/demo-vorfuehrung)
+
+Nach der Vorführung wurden zuerst der Demo-Ingress, danach das separate Deployment `eg-aa-dashboard-demo` mit Proxy, Pods und ReplicaSets sowie Vorführ-Service, ConfigMap und Secret entfernt. Die verschlüsselte Vorführdatei wurde vom Windows-PC gelöscht. Die ältere ConfigMap `eg-aa-config-5c54cmtd74` blieb erhalten, weil ältere Rollout-Revisionen von Backend und Importer sie referenzieren. Die temporären Manifeste wurden aus dem aktiven Repository-Stand entfernt. `kubectl kustomize deploy/fh` enthält das reguläre Backend, den Importer, PostgreSQL, die Services für Backend und PostgreSQL sowie die gemeinsame Konfiguration.
+
+Beim Vorher-nachher-Vergleich blieben der gebundene 2-GiB-PVC sowie Inhalt und Prüfsummen von 26.630 Tagessummen-Zeilen für 738 Liefertage und 5.184 gespeicherten Viertelstunden-Zeilen gleich.
+
+Der interne Port-Forward lieferte HTTP 200 für `/dashboard` und `/readyz`. Die geschützte Dashboard-API und die Demo-Rollenroute antworteten ohne Zugang mit HTTP 404. Extern lieferte der reguläre Health-Check HTTP 200, die Dashboard-Pfade lieferten HTTP 404.
