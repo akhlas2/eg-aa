@@ -8,11 +8,11 @@ Im FH-Namespace laufen das reguläre Backend, der automatische Importer und Post
 
 ## Reguläres FH-Dashboard intern öffnen
 
-Mit FH-VPN in WSL den Port-Forward zum regulären Backend öffnen und das Terminal offen lassen.
+Mit FH-VPN in Ubuntu (WSL) den Port-Forward zum regulären Backend öffnen und das Terminal offen lassen. Verwende dafür das Linux-`kubectl`. Bei der Prüfung konnte `kubectl.exe` den Windows-Port 18081 nicht binden. Mit dem Linux-`kubectl` war der Tunnel auf Port 18081 auch im Windows-Browser erreichbar.
 
 ```bash
-kubectl.exe --kubeconfig "$(wslpath -w "$HOME/.kube/cloud-lab")" \
-  --context cloud-lab -n grp-eg-aa port-forward svc/eg-aa-backend 18081:80
+kubectl --kubeconfig "$HOME/.kube/cloud-lab" --context cloud-lab -n grp-eg-aa \
+  port-forward --address 127.0.0.1 svc/eg-aa-backend 18081:80
 ```
 
 Die [Dashboard-Oberfläche](http://127.0.0.1:18081/dashboard) im Browser öffnen. Die persönlichen Dashboard-Daten bleiben bis zur OIDC-Anbindung gesperrt. Das reguläre Backend läuft mit `DASHBOARD_DEV_MODE=0`.
@@ -75,12 +75,12 @@ Die Service-Referenz bestimmt den Backend-Pod und den Zielport.
 
 Das Teamkonto hat in `grp-eg-aa` keine Leseberechtigung zum Auflisten von EndpointSlices. `kubectl describe ingress` kann deshalb trotz funktionierender Route eine Fehlermeldung zu EndpointSlices anzeigen. Der ältere lesbare `Endpoints`-Eintrag und der öffentliche Health-Check zeigten denselben Backend-Pod auf Port `8080`.
 
-Solange das FH-VPN verbunden ist, den Ingress und das Backend in WSL prüfen. Wenn Linux-`kubectl` in WSL `network is unreachable` meldet, erreicht Windows den Cluster in derselben VPN-Sitzung über `kubectl.exe` mit der Windows-Adresse der WSL-Kubeconfig.
+Solange das FH-VPN verbunden ist, den Ingress und das Backend in WSL prüfen. Falls Linux-`kubectl` in WSL `network is unreachable` meldet, lassen sich die Cluster-Ressourcen alternativ mit `kubectl.exe --kubeconfig "$(wslpath -w "$HOME/.kube/cloud-lab")" --context cloud-lab -n grp-eg-aa` prüfen.
 
 ```bash
 cd ~/projekte/eg-aa
 fh() {
-  kubectl.exe --kubeconfig "$(wslpath -w "$HOME/.kube/cloud-lab")" \
+  kubectl --kubeconfig "$HOME/.kube/cloud-lab" \
     --context cloud-lab -n grp-eg-aa "$@"
 }
 fh get ingress eg-aa-backend -o wide
@@ -88,7 +88,7 @@ fh get svc eg-aa-backend
 fh auth can-i list endpointslices.discovery.k8s.io
 fh get endpoints eg-aa-backend
 fh get pods
-fh port-forward svc/eg-aa-backend 18081:80
+fh port-forward --address 127.0.0.1 svc/eg-aa-backend 18081:80
 ```
 
 Für den internen Test den Port-Forward geöffnet lassen und im Browser [das reguläre Dashboard](http://127.0.0.1:18081/dashboard) öffnen. Für einen unabhängigen öffentlichen Test den Health-Check ohne FH-VPN aufrufen.
