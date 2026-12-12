@@ -1,54 +1,38 @@
 # EG-AA · Energiegemeinschaft
 
-EG-AA ist die Anwendung von Team AA im Labor **Verteilte Systeme und Cloud-Technologien** der FH Salzburg, WS 2026/27. Sie liest und prüft Viertelstundenwerte aus dem OctoMesh-Mandanten `eg-aa`, erstellt Energiebilanzen und zeigt die Ergebnisse im Dashboard. Die gespeicherten Tagessummen bilden die Grundlage für längerfristige Auswertungen und den Datenabruf durch AIT.
-
-## Inhaltsverzeichnis
-
-- [Projektstand](#projektstand)
-- [Schnellstart](#schnellstart)
-- [Dokumentation](#dokumentation)
+Team AA entwickelt im Labor Verteilte Systeme und Cloud-Technologien der FH Salzburg (WS 2026/27) einen Dienst für die Energiegemeinschaft `eg-aa`. Er importiert die simulierten OctoMesh-Messdaten, prüft Lücken und Verteilung und berechnet Tagesbilanzen und Mitgliederabrechnungen. AIT erhält ausschließlich freigegebene Tagesaggregate.
 
 ## Projektstand
 
-EG-AA lässt sich lokal in WSL starten und läuft im FH-Kubernetes-Namespace `grp-eg-aa` mit Backend, Importer und PostgreSQL. Das FH-Portal verwendet persönliche OctoMesh-Anmeldung. Der öffentliche Health-Check bleibt separat erreichbar. Lokal sind **183 Backend-Tests** einschließlich OIDC, Rollenprüfung und PostgreSQL-Nachmeldung bestanden.
+**12.12.2026** · Im [FH-Portal](https://eg-aa-portal.machasing.com/dashboard) mit dem persönlichen FH-Konto anmelden. Das Portal, der [Health-Check](https://eg-aa-backend.machasing.com/healthz) und die [geschützte Tagessummen-API](docs/ait-tagessummen.md) laufen im Namespace `grp-eg-aa`. Die ausgehende Prognose und der Handel wurden mit lokalen Partnerdiensten erprobt. Der gemeinsame Testmarkt steht aus.
 
-- [Aktueller Stand und nächste Schritte](docs/projektstand.md)
-- [Reguläres FH-Dashboard intern öffnen](docs/fh-deployment.md#reguläres-fh-dashboard-intern-öffnen)
-- [Nachweise für M3](docs/m3-testprotokoll.md)
+[Meilensteine und priorisierte Aufgaben](docs/projektstand.md) · [Prüfprotokoll](docs/m3-testprotokoll.md) · [FH-Auftrag](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)
 
 ## Schnellstart
 
-Voraussetzungen sind WSL2 mit Ubuntu, Python 3.12, Docker mit Compose und eine lokale [Konfiguration](docs/betrieb.md#konfiguration).
+In Ubuntu unter WSL2 mit Docker Desktop und Compose arbeiten. Beim ersten Einrichten Python 3.12 mit venv verwenden und die [lokale Konfiguration](docs/betrieb.md#konfiguration) bereitstellen. Eine bestehende Umgebung direkt weiterverwenden.
 
 ```bash
 cd ~/projekte/eg-aa
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
-bash scripts/start-lokal.sh
 ```
 
-Das Terminal offen lassen und das [Dashboard](http://127.0.0.1:8000/dashboard) öffnen. Der Start verwendet Docker Compose für PostgreSQL und den Importer sowie die lokale FastAPI-Anwendung und einen Partner-Testdienst. Einen vorhandenen Datenbestand kannst du direkt weiterverwenden. [Historie importieren](docs/betrieb.md#historie-importieren)
-
-In einem zweiten WSL-Terminal lassen sich die Backend-Tests und der lokale AIT-/IMC-Ablauf prüfen.
+Für jeden Start mit eingerichteter Umgebung genügen diese Befehle.
 
 ```bash
 cd ~/projekte/eg-aa
-PYTHONPATH=backend .venv/bin/python -m pytest backend/ -q
-bash scripts/test-lokal.sh
+bash scripts/start-lokal.sh
 ```
+
+Terminal offen lassen und [localhost:8000/dashboard](http://localhost:8000/dashboard) öffnen. Für OIDC ist dieser Host exakt registriert. Port 8001 gehört zum lokalen Partnersimulator. Port 18081 dient der [internen FH-Prüfung](docs/fh-deployment.md#reguläres-fh-dashboard-intern-öffnen). Beide Datenbanken haben eigene Bestände. Bei leerem Volume die [Historie importieren](docs/betrieb.md#historie-importieren).
 
 ## Dokumentation
 
-| Seite | Inhalt |
+| Ziel | Einstieg |
 |---|---|
-| [Dashboard-Rundgang](docs/dashboard.md) | Alle sieben Menüs, Screenshots und das lokale Prognosebeispiel |
-| [Applikationsdesign der EG-AA](docs/architektur.md) | Komponenten, lokales Datenflussdiagramm (DFD), Fachmodell und Ablauf eines Liefertags |
-| [Sicherheitsmodell und Prüfplan](docs/sicherheit.md) | Datenklassifikation, [DFD mit Vertrauensgrenzen](docs/sicherheit.md#datenflussdiagramm-dfd-mit-vertrauensgrenzen), [STRIDE-Bedrohungsmodell](docs/sicherheit.md#stride-bedrohungsmodell-v1) und ASVS-Prüfungen |
-| [ASVS-Level-1-Matrix](docs/asvs-level-1.md) | Sicherheitsnachweise und offene Prüfungen nach OWASP ASVS 5.0.0 |
-| [Betrieb und Tests](docs/betrieb.md) | WSL-Start, Konfiguration, Datenimport, Diagnose und Git-Workflow |
-| [FH-Bereitstellung](docs/fh-deployment.md) | Beide FH-Dashboard-Zugänge, Manifeste und offene Betriebsaufgaben |
-| [Schnittstellen und Zugriffe](docs/schnittstellen.md) | EG-AA-API, Rollen, AIT-Datenabruf und IMC-Testmarkt |
-| [Projektstand und nächste Schritte](docs/projektstand.md) | Geprüfte Ergebnisse, Meilensteine, Zuständigkeiten und frühere Nachweise |
-| [M3-Testprotokoll](docs/m3-testprotokoll.md) | Lokale Partner-Simulation, FH-Rollentest, AIT-Historientest und Dash0-Nachweis |
-
-[Lehr-Repository und Aufgabenstellung](https://github.com/fhgerald/vsct-lab-studierende)
+| System und Daten verstehen | [Architektur und Fachmodell](docs/architektur.md) · [Liefertage, D+1 und Datenqualität](docs/liefertage.md) |
+| Anwendung benutzen | [Dashboard und Rollen](docs/dashboard.md) · [Betrieb, Konfiguration und Tests](docs/betrieb.md) |
+| Cluster betreiben | [Kubernetes, Ingress und Deployment](docs/fh-deployment.md) |
+| Systeme verbinden | [Zugriffsmatrix und Partnerverträge](docs/schnittstellen.md) · [AIT-Anleitung](docs/ait-tagessummen.md) · [OpenAPI](docs/ait-tagessummen.openapi.json) |
+| Schutz und Abnahme prüfen | [DFD und STRIDE](docs/sicherheit.md) · [ASVS-Matrix](docs/asvs-level-1.md) · [M3-Nachweise](docs/m3-testprotokoll.md) |

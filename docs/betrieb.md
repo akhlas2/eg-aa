@@ -26,11 +26,13 @@ Arbeite in WSL unter `~/projekte/eg-aa`. Python 3.12 läuft in `.venv`. Docker C
 | `API_KEY` | Eingehender technischer Schlüssel für die EG-API |
 | `EG_POSTGRES_PASSWORT` | Passwort der Datenbank `eg_aa` |
 | `EG_POSTGRES_HOST`, `EG_POSTGRES_PORT` | Im WSL-Backend standardmäßig `127.0.0.1:55432`, im Compose-Importer `postgres:5432` |
-| `EG_AIT_TAGESSUMMEN_KEY` | Separater Bearer-Schlüssel für die EG-Historie. Der Schlüssel muss von `API_KEY` verschieden sein. |
+| `EG_AIT_TAGESSUMMEN_KEY` | Nur für den Simulator mit `EG_PARTNER_TEST=1` und Loopback auf Client und Host. Der Schlüssel muss von `API_KEY` verschieden sein. |
 | `EG_DASHBOARD_DEMO_ZAEHLPUNKT` | Lokale OctoMesh-Zählpunkt-ID für die Mitgliederansicht der Rollen-Demo. Die Zuordnung wird nur im lokalen Entwicklungsmodus verwendet. |
 | `OIDC_CLIENT_ID`, `OIDC_ISSUER`, `OIDC_TENANT`, `OIDC_SCOPE` | `eg-aa-portal`, `https://connect.machasing.com/`, `eg-aa`, `openid profile email role` |
 | `OIDC_SECRET` | Secret des persönlichen Portal-Clients, lokal nur in `.env` und in FH nur im Kubernetes-Secret |
 | `OIDC_REDIRECT_URI`, `OIDC_POST_LOGOUT_REDIRECT_URI` | Lokal `http://localhost:8000/callback/` und `http://localhost:8000/`. Beide Adressen müssen exakt zur Client-Registrierung passen. |
+
+Der lokale Start erzeugt zwei temporäre ausgehende Testschlüssel und setzt die Partnerziele auf `127.0.0.1:8001`. Die Variablen `EG_AIT_CLIENT_ID`, `EG_AIT_CLIENT_SECRET`, `EG_AIT_TOKEN_URL` und `EG_AIT_TENANT` dienen dem separaten Test als AIT-Aufrufer. Der Ressourcenserver benötigt diese Zugangsdaten nicht. Für ein reales Mitglied braucht das Backend `EG_OIDC_MITGLIEDER_DATEI` mit dem Pfad zu einer geschützten JSON-Zuordnung von `sub` zu einer Liste von Zählpunkt-IDs.
 
 Die zulässigen OIDC-Einstellungen und Partnerzugänge stehen bei den [Schnittstellen](schnittstellen.md). Zugangsdaten, private kubeconfigs, personenbezogene Zählpunktzuordnungen und Datenbankkopien gehören in geschützte lokale Ablagen.
 
@@ -51,7 +53,9 @@ Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://localhost:8000/
 
 ## Historie importieren
 
-Der automatische Import verwendet ab **20:30 UTC** den Vortag als jüngsten erwarteten abgeschlossenen Liefertag. Er gleicht die letzten sieben Liefertage ab und holt bei einer Unterbrechung zusätzliche fehlende Tage bis zum letzten abgeschlossenen Liefertag nach.
+Die **Stammdaten** gehören zum OctoMesh-Mandanten. Das FH-Skript verarbeitet Kunden, Anlagen, Verbraucher und Erzeuger in dieser Reihenfolge. Vor Änderungen einen Probelauf ausführen und die bestehenden `rtId`-Zuordnungen bewahren. Für zusätzliche simulierte Punkte müssen Quelle `Simulated`, Status `Active` und Teilnahmezeitraum passen. Beim Speicher mit selbst gemeldeten Werten gilt stattdessen der [Labor-4b-Ablauf](#labor-4b--eigene-messwerte-melden). [FH-Stammdaten](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/06-stammdaten-import.md) · [Simulation](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/04-daten-und-simulation.md)
+
+**Messwerte** gelangen über einen eigenen Import in die jeweilige PostgreSQL-Datenbank. Ein frisch eingerichtetes Volume startet mit einem kurzen Nachimportfenster. Für historische Referenztage ist der Zeitraum gezielt einzulesen.
 
 Für eine neue Datenbank oder ein gezieltes Auffüllen sind Start- und Enddatum inklusiv. Dieser Lauf ergänzt die belegte Zweijahreshistorie und überspringt Tage, deren gespeicherte Register und Intervalle vollständig zur erwarteten Teilnahme passen.
 
@@ -68,7 +72,7 @@ Das **Importprotokoll** im Reiter **Datenqualität** füllt sich ab dem ersten I
 
 [Zeitplan, Dashboard-Status und Berechnungsregeln](liefertage.md)
 
-Der FH-Importer fragt alle fünf Minuten ab, ob der nächste Tageslauf fällig ist. Die Schwelle liegt bei 20:30 UTC, im Wiener Winter also bei 21:30 Uhr. Jeder Tageslauf liest die letzten sieben abgeschlossenen Liefertage erneut, einschließlich bereits gespeicherter, aber unvollständiger Tage. Bei einem technischen Fehler versucht der Dienst es nach fünf Minuten erneut. Ein erfolgreich gespeicherter Lauf kann weiterhin fehlende Intervalle enthalten. Die Oberfläche zeigt dann sowohl den Zeitpunkt des letzten erfolgreichen Imports als auch die Datenlücke.
+Der automatische Importer fragt in beiden Umgebungen alle fünf Minuten ab, ob der nächste Tageslauf fällig ist. Die Schwelle liegt bei 20:30 UTC, im Wiener Winter also bei 21:30 Uhr. Jeder Tageslauf liest die letzten sieben abgeschlossenen Liefertage erneut, einschließlich bereits gespeicherter, aber unvollständiger Tage. Bei Unterbrechungen erweitert er den Zeitraum ab dem Folgetag des letzten gespeicherten Tags. Vor 20:30 UTC endet das Fenster bei vorgestern, danach bei gestern. Bei einem technischen Fehler versucht der Dienst es nach fünf Minuten erneut. Ein erfolgreich gespeicherter Lauf kann weiterhin fehlende Intervalle enthalten. Die Oberfläche zeigt dann sowohl den Zeitpunkt des letzten erfolgreichen Imports als auch die Datenlücke.
 
 Mit verbundenem FH-VPN die Funktion `fh` aus dem [FH-Runbook](fh-deployment.md#nachweis-und-selbsttest) in WSL definieren und die letzten Läufe lesen.
 
@@ -77,7 +81,7 @@ fh get deployment eg-aa-importer
 fh logs deployment/eg-aa-importer --since=72h
 ```
 
-Bis zur persönlichen Browser-Anmeldung lässt sich der FH-Import über die Importer-Logs und durch autorisierte, lesende PostgreSQL-Abfragen prüfen. Das lokale Dashboard hat einen eigenen Datenbestand. Sein **Importprotokoll** und die **Tageswerte als Tabelle** zeigen den lokalen Importstand. [FH-Betriebsprüfung](fh-deployment.md#nachweis-und-selbsttest)
+Den FH-Import als Admin im Portal unter **Datenqualität** oder über autorisierte lesende PostgreSQL-Abfragen prüfen. Das lokale Dashboard hat einen eigenen Datenbestand. Sein **Importprotokoll** und die **Tageswerte als Tabelle** zeigen den lokalen Importstand. [FH-Betriebsprüfung](fh-deployment.md#nachweis-und-selbsttest)
 
 Falls OctoMesh Werte für einen Liefertag außerhalb des Sieben-Tage-Fensters nachliefert, können wir diesen Tag gezielt im FH-Importer erneut einlesen. Beispiel für den 06.12.2026 nach bestätigter Nachlieferung.
 
@@ -134,16 +138,18 @@ Die lokale Zugriffsmatrix lässt sich mit `.venv/bin/python -m pytest -q backend
 
 ```bash
 cd ~/projekte/eg-aa
+docker compose -p eg-aa ps -a
 PYTHONPATH=backend .venv/bin/python -m pytest backend/ -q
-bash scripts/test-lokal.sh
 ```
 
-Der zweite Befehl setzt die laufende App aus [Lokal starten](#lokal-starten) voraus. Für das Beispiel **26.10.2026** braucht PostgreSQL den importierten **24.10.2026**. Der Test prüft den geschützten AIT-Abruf, die Prognose sowie die bestätigte IMC-Testposition über **476,265 kWh Bedarf** einschließlich Wiederholung mit gleicher Positions-ID.
+Die Standardsuite überspringt den Nachmeldetest. Für den vollständigen Lauf mit erreichbarem lokalem PostgreSQL `EG_M4_POSTGRES_TEST=1 PYTHONPATH=backend .venv/bin/python -m pytest backend/ -q` ausführen. Bei gestoppter Datenbank zuerst den [lokalen Start](#lokal-starten) ausführen. Bei einem Abbruch des Importers die letzten Importversuche und Fehler prüfen.
+
+**Mit persönlicher Anmeldung** als Admin den [Partnerlauf im Browser](m3-testprotokoll.md#lokal-wiederholen) durchführen. **Nur im separaten Entwicklungsbetrieb ohne OIDC** kann `bash scripts/test-lokal.sh` die anonymen lokalen Admin-Aufrufe ausführen. Der Test setzt einen laufenden Simulator und den vollständigen 24.10.2026 in PostgreSQL voraus. Er prüft für den 26.10.2026 eine Position über 476,265 kWh Bedarf und dieselbe Positions-ID bei Wiederholung. Die bestehende OIDC-Konfiguration für den Test beibehalten und den zum Betriebsmodus passenden Weg wählen.
 
 | Symptom | Prüfung |
 |---|---|
 | Port 8000 oder 8001 belegt | Mit `ss -ltnp` den Prozess prüfen und das zuständige Startterminal verwenden. Bei einem Neustart zuerst den laufenden EG-AA-Prozess beenden. |
-| Dashboard lädt mit HTTP 404 für Datenseiten | Lokalen Startbefehl und Zugriff über `127.0.0.1:8000` prüfen. Der Entwicklungsmodus ist auf Loopback beschränkt. |
+| Dashboard lädt mit HTTP 404 für Datenseiten | Am registrierten Host `localhost:8000` anmelden und Sitzung prüfen. Der Entwicklungsmodus ist auf Loopback beschränkt. |
 | `/readyz` meldet 503 | OctoMesh-Konfiguration und ausgehenden Tokenabruf prüfen. |
 | Nettoverlauf oder Importstatus fehlt | `docker compose -p eg-aa ps` aufrufen. Der Importer schreibt Status und Tagessummen nach PostgreSQL. |
 | Aktueller Liefertag hat Lücken | Datenstand und Zeitpunkt der OctoMesh-Verteilung prüfen. Für einen reproduzierbaren Test den **24.10.2026** wählen. |
@@ -187,7 +193,7 @@ Der Prüflauf erstellt mit `pg_dump` eine Sicherung des lokalen PostgreSQL auf `
 | Importstatus | 1 Zeile mit identischer Prüfsumme |
 | Importprotokoll | 10 Zeilen mit identischer Prüfsumme |
 
-Die Zeilenzahlen wachsen mit weiteren Importen. Der reproduzierbare Nachweis ist „SHA-256 stimmt überein“ für jede der geprüften Tabellen. Für den FH-Nachweis den Ablauf nach der Bereitstellung mit dem dortigen Speicher und den vereinbarten Betriebsverfahren wiederholen. [Kursmeilenstein M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
+Die Zeilenzahlen wachsen mit weiteren Importen. Der reproduzierbare Nachweis ist „SHA-256 stimmt überein“ für jede der geprüften Tabellen. Für den FH-Nachweis den Ablauf in einer freigegebenen Testumgebung mit einer Sicherung und den vereinbarten Betriebsverfahren wiederholen. [Kursmeilenstein M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
 
 ## PostgreSQL-Ausfall prüfen
 
@@ -206,7 +212,7 @@ PYTHONPATH=backend .venv/bin/python scripts/test-postgres-ausfall.py
 
 Für den sichtbaren Nachweis `--ansehen` an den Befehl anhängen. Die ausgegebene Testadresse in einem privaten Browserfenster öffnen und unter **Übersicht** auf den Datenbankstatus achten. Nach dem ersten Enter **Übersicht aktualisieren** anklicken. Die Anzeige meldet „Datenbankstatus gerade nicht verfügbar“. Nach dem zweiten Enter erneut aktualisieren. Der importierte Liefertag und der Nettoverlauf erscheinen wieder. Das dritte Enter beendet den Prüflauf. Die Anzeige zum direkt aus OctoMesh geladenen Liefertag bleibt im getrennten Test ohne Live-Daten.
 
-Der Lauf weist den lokalen PostgreSQL-Ausfall nach. Der Betriebsnachweis im FH-Cluster folgt nach der Bereitstellung. [Kursmeilenstein M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
+Der Lauf weist den lokalen PostgreSQL-Ausfall nach. Für FH fehlt ein abgestimmter Ausfallnachweis. [Kursmeilenstein M4](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
 
 ## Container und Kubernetes
 
@@ -223,16 +229,7 @@ docker run --rm -p 127.0.0.1:18080:8080 eg-aa:local
 
 ### FH-Namespace prüfen
 
-Zugriff erfolgt aus WSL über FH-VPN mit der separaten persönlichen kubeconfig `~/.kube/cloud-lab`. So siehst du die vorhandenen Anwendungen und ihren Speicher.
-
-```bash
-kubectl --kubeconfig ~/.kube/cloud-lab --context cloud-lab -n grp-eg-aa \
-  get deployment,statefulset,service,ingress,networkpolicy,pvc
-```
-
-Der frühere FH-Lehrdienst `tagessummen` ist entfernt. Der lokale Übungsdienst liegt in `kind-vsct`, Namespace `grp-uebung`. Bei einem FH-VPN-Timeout zuerst Netzwerk und Kontext prüfen. Die damalige Diagnose zu WSL-Netzwerk, DNS und PodSecurity steht bei den [historischen Nachweisen](projektstand.md#historische-nachweise).
-
-Die [FH-Bereitstellung](fh-deployment.md) beschreibt den laufenden Betrieb, die Port-Forwards für beide Dashboards und die offenen Betriebsaufgaben.
+[Clusterzugang, Port-Forward und Rollout](fh-deployment.md) · [Historische kind-Übungen](projektstand.md#historische-nachweise)
 
 ## Git und Zusammenarbeit
 

@@ -1,6 +1,8 @@
 # EG-AA-Tagessummen für das AIT-Prognoseteam
 
-**Stand 11.12.2026: im FH-Cluster über HTTPS erreichbar.** Der geschützte Abruf ist unter [EG-AA-Tagessummen](https://eg-aa-backend.machasing.com/ait/v1/tagessummen) verfügbar. [OpenAPI-Beschreibung](ait-tagessummen.openapi.json)
+**Stand 12.12.2026** · [GET /ait/v1/tagessummen](https://eg-aa-backend.machasing.com/ait/v1/tagessummen) · [OpenAPI 1.0.0](ait-tagessummen.openapi.json)
+
+Team AA betreibt den Abruf in FH. EG-AA hat den HTTPS-Abruf mit echten Diensttokens geprüft. Die Bestätigung aus dem AIT-System und die gemeinsame Vertragsfreigabe stehen aus. [Prüfprotokoll](m3-testprotokoll.md#prüfung-am-12122026)
 
 ## Fachlicher Umfang und Vertrag
 
@@ -14,7 +16,7 @@ Die FH-Aufgabe sieht Tagessummen je Energiegemeinschaft für das Prognoseteam vo
 
 Die Daten stammen aus PostgreSQL. Pro Register müssen alle erwarteten Intervalle in Qualität L1 oder L2 und ihre Mengen vorhanden sein. Tage mit fehlenden, ausgeschlossenen oder widersprüchlichen Werten werden vollständig ausgelassen. Als Verteilungsabgleich gilt `|G.03 − (G.01T − P.01T)| ≤ 0,001 kWh`. Die Zeitumstellung kann tagsweise 23 oder 25 Stunden ergeben. `omittedDayCount` zählt alle ausgelassenen Tage. `incompleteDates` weist Tage mit vorhandenen, aber nicht nutzbaren Daten aus. Tage ohne gespeicherte Zeilen erhöhen nur `omittedDayCount`. `dataUntil` ist der letzte tatsächlich gelieferte Tag oder `null`.
 
-Die positive Position entspricht einem Angebot, die negative einem Bedarf. Die Nettoformel lautet `netKwh = P.01T − (Verbrauch − G.03)`. Die Antwort enthält daneben den gemessenen Verbrauch, die gemessene Erzeugung und das Angebot nach G.01T. Erzeugung und Angebot sind unterschiedliche Register.
+Eine positive Nettomenge entspricht einem Angebot, eine negative einem Bedarf. Die Nettoformel lautet `netKwh = P.01T − (Verbrauch − G.03)`. Die Antwort enthält daneben den gemessenen Verbrauch, die gemessene Erzeugung und das Angebot nach G.01T. Erzeugung und Angebot sind unterschiedliche Register.
 
 ## OctoMesh-Zugang
 
@@ -32,6 +34,35 @@ Die positive Position entspricht einem Angebot, die negative einem Bedarf. Die N
 Die Fach-API erlaubt den Abruf ausschließlich der signierten Dienstidentität `client_id=eg-aa-ait` im Mandanten `eg-aa`. Sie verlangt ein RS256-Access-Token mit `typ=at+jwt` vom Aussteller `https://connect.machasing.com/` und prüft Signatur und Zeitclaims `exp`, `nbf` und `iat` mit dessen öffentlichen Schlüsseln. Sie weist Tokens mit Audience, Benutzerkennung, Scope, Rollen oder Sendernachweis ab. Die Prüfung gilt ausschließlich für diesen Endpunkt. Das Backend braucht das AIT-Client-Secret zur Prüfung nicht. In Studio bleibt der Client bei `client_credentials` mit Secret und ohne Rollen oder Gruppen. [OctoMesh-Client-Konfiguration](https://docs.meshmakers.cloud/docs/userGuide/studio/access/clients) · [FH-Zugangsregeln](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/02-zugang.md)
 
 OctoMesh stellt hier Bearer-Tokens ohne `aud` oder `cnf` aus. Diese haben keine kryptografische Empfänger- oder Senderbindung. Wer ein gültiges Token des AIT-Clients erlangt, kann es bis zum Ablauf für diese Route verwenden. Deshalb ist `eg-aa-ait` ausschließlich für diesen Abruf vorgesehen und sein Token wird nur an die dokumentierte HTTPS-Adresse gesendet. Dieses OctoMesh-Tokenprofil weicht bei der Audience vom JWT-Profil aus RFC 9068 ab. Die frühere Prüfung mit Resource Indicator und Token Exchange zur Tagessummen-URL ergab jeweils `invalid_target`. [RFC 9068, Abschnitt 4](https://www.rfc-editor.org/rfc/rfc9068.html#section-4) · [OAuth Security BCP, Abschnitt 4.10](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.10)
+
+## Anfrageablauf
+
+```mermaid
+sequenceDiagram
+    participant A as AIT-Prognosedienst
+    participant O as OctoMesh Identity
+    participant E as EG-AA über HTTPS
+    participant D as PostgreSQL
+    A->>O: POST /connect/token als Formular, vier Parameter laut Tabelle
+    O-->>A: access_token und Gültigkeit
+    A->>E: GET /ait/v1/tagessummen mit von, bis, liefertag und Bearer
+    E->>O: Öffentliche Signaturschlüssel bei Bedarf abrufen
+    E->>E: RS256, Issuer, Zeit, Mandant und Dienstidentität prüfen
+    alt Token fehlt oder ungültig
+        E-->>A: 401
+    else Dienstidentität oder Profil unzulässig
+        E-->>A: 403
+    else Zeitraum ungültig oder nach D−2
+        E-->>A: 422
+    else Zulässige Anfrage
+        E->>D: Register für eg-aa im inklusiven Zeitraum laden
+        D-->>E: L1/L2-Mengen und Vollständigkeit
+        E->>E: Plausibilität prüfen und EG-Summen bilden
+        E-->>A: 200 JSON mit days und ausgelassenen Tagen
+    end
+```
+
+`Authorization: Bearer <access_token>` gehört nur an die angegebene HTTPS-Route. Nach Ablauf erneut Client Credentials verwenden. Die URL exakt ohne abschließenden Schrägstrich verwenden. Bei langen Zeiträumen in Blöcke von höchstens 731 Kalendertagen teilen und `liefertag` beibehalten. Ausgelassene Tage bei Nachlieferung erneut abrufen. Eine leere Liste ist keine Nullproduktion.
 
 ## Abrufbeispiel
 
@@ -110,7 +141,7 @@ Beispiel mit geprüften EG-AA-Tageswerten. Der Abruf für den 24.10.2026 liefert
 | Status | Bedeutung |
 |---|---|
 | 200 | Aggregierte Antwort. Bei ausschließlich ausgelassenen Tagen ist `days` leer. |
-| 401 | Diensttoken fehlt, ist ungültig, zeitlich ungültig oder enthält eine Audience. |
+| 401 | Diensttoken fehlt, ist ungültig, abgelaufen, noch nicht gültig oder enthält eine Audience. |
 | 403 | Signiertes Token mit anderer Client-ID, anderem Mandanten oder einem für diesen Abruf unzulässigen Claim. |
 | 422 | Datum fehlt, Fenster ist ungültig oder größer als 731 Tage, oder Stichtag D−2 wurde verletzt. |
 | 503 | PostgreSQL, der Identity-Schlüsseldienst oder die Konfiguration ist nicht verfügbar. |

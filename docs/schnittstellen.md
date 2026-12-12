@@ -15,19 +15,19 @@
 
 ## EG-AA-API
 
-Die [interaktive API-Dokumentation](http://127.0.0.1:8000/docs) zeigt Routen, Eingaben, Zugriff und Antworten. Mit **Try it out** und **Execute** kannst du eine echte Anfrage an die laufende App schicken. [OpenAPI als JSON](http://127.0.0.1:8000/openapi.json) enthält dieselbe Beschreibung in maschinenlesbarer Form für andere Teams und deren Testwerkzeuge. Datumsparameter verwenden ISO `JJJJ-MM-TT`.
+Die [interaktive API-Dokumentation](http://localhost:8000/docs) zeigt die im FastAPI-Schema veröffentlichten Routen, Eingaben, Zugriffsarten und Antworten. Portal- und mehrere Dashboard-Routen sind bewusst ausgeblendet. Mit **Try it out** und **Execute** kannst du eine echte Anfrage an die laufende App schicken. [OpenAPI als JSON](http://localhost:8000/openapi.json) enthält dieselbe Beschreibung in maschinenlesbarer Form für andere Teams und deren Testwerkzeuge. Datumsparameter verwenden ISO `JJJJ-MM-TT`.
 
 Unter **Schemas** beschreiben `AITHistorie` und `AITTag` die freigegebenen Aggregate. `MessreihenAbfrage` beschreibt den JSON-Body des Einzelabrufs. `HTTPValidationError` und `ValidationError` beschreiben Eingabefehler.
 
 ## Zugriffsmatrix
 
-Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen serverseitig geprüfte Rollen. **Dashboard-Admin** umfasst zusätzlich die Adminansicht im lokalen Entwicklungsmodus, sofern keine Portal-Anmeldung eingerichtet ist.
+Die [Ingress-Tabelle](fh-deployment.md#architektur-im-fh-cluster) zeigt, welche Routen von außen erreichbar sind. „Öffentlich“ bezeichnet hier die fehlende Anmeldepflicht innerhalb der Anwendung. Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen serverseitig geprüfte Rollen. **Dashboard-Admin** umfasst zusätzlich die Adminansicht im lokalen Entwicklungsmodus, sofern keine Portal-Anmeldung eingerichtet ist.
 
 | Methode und Pfad | Erforderlicher Zugriff | Daten und Aktion |
 |---|---|---|
 | `GET /dashboard` | Öffentlich | Statisches HTML. Die Daten lädt der Browser über getrennte, geschützte Aufrufe. |
 | `GET /`, `GET /auth/login`, `GET /callback/` | Browserzugang; Callback mit gültiger Anmeldeanfrage | Startseite, Start der OctoMesh-Anmeldung und einmaliger Code-Tausch. |
-| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Gibt nur die Portalrolle und den Anzeigenamen zurück. Die Abmeldung löscht die lokale Sitzung und leitet zur OctoMesh-Abmeldung weiter. |
+| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Meldet Portalstatus, Anmeldelink, Rolle, Anzeigenamen und lokalen Testmarktstatus. Die Abmeldung löscht die lokale Sitzung und leitet zur OctoMesh-Abmeldung weiter. |
 | `GET /docs`, `GET /docs/oauth2-redirect`, `GET /redoc`, `GET /openapi.json` | Öffentlich | Interaktive Dokumentation, Swagger-Hilfsseite und API-Schema. Die Authentifizierung gilt an der aufgerufenen Fachroute. |
 | `GET /healthz`, `GET /readyz` | Öffentlich | Prozessstatus bzw. OctoMesh-Bereitschaft. |
 | `GET /datenqualitaet/test` | Öffentlich | Frühere Rechenhilfe. Verarbeitet nur Datum und übergebene Anzahl. Ruft keine Messwerte ab. |
@@ -82,11 +82,11 @@ Die folgende Konfiguration betrifft die bisherige Bearer-Prüfung für direkte A
 | `EG_OIDC_ADMIN_ROLLE`, `EG_OIDC_MITGLIED_ROLLE` | Erwartete Werte im Claim `role` |
 | `EG_OIDC_MITGLIEDER_DATEI` | Geschützte lokale Zuordnung von Benutzer-ID zu Zählpunkt-`rtId` |
 
-Der technische `X-API-Key`, der eingehende AIT-Schlüssel und die ausgehenden Partnerzugänge haben unterschiedliche Zwecke. Das Backend verwaltet die Schlüssel. Das Browser-JavaScript ruft die Dashboard-Routen und die Benutzer-API auf demselben Ursprung auf. [Backend-Konfiguration](betrieb.md#konfiguration)
+Der technische `X-API-Key`, das eingehende AIT-Diensttoken und die ausgehenden Partnerzugänge sind getrennt. Das AIT-Client-Secret wird nur beim Tokenabruf auf der Clientseite benötigt. Das Browser-JavaScript ruft die Dashboard-Routen und die Benutzer-API auf demselben Ursprung auf. [Backend-Konfiguration](betrieb.md#konfiguration)
 
 ## Partnerzugänge im FH-Cluster vorbereiten
 
-Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die ausgehenden AIT-/IMC-Zugriffe in `grp-eg-aa`. Beim Clusterabgleich am 09.12.2026 standen diese Referenzen nur im vorbereiteten Manifest. Für den gemeinsamen Partnerlauf die bestätigten Werte in `eg-aa-partner` bereitstellen und das Backend mit den Manifest-Verweisen ausrollen. Am öffentlichen Backend-Host sind der [Health-Check](fh-deployment.md#öffentlicher-health-check) und der geschützte AIT-Historienabruf an separaten exakten Pfaden erreichbar.
+Das FH-Manifest enthält optionale ConfigMap- und Secret-Referenzen für die ausgehenden AIT-/IMC-Zugriffe in `grp-eg-aa`. Die Referenzen sind am 12.12. im laufenden Backend vorhanden. Die ConfigMap `eg-aa-partner` fehlt. Für den Partnerlauf müssen beide Ziele und der jeweilige Zugang bestätigt und eingerichtet werden. Für den FH-Positionsversand fehlt zusätzlich Code. Am öffentlichen Backend-Host sind der [Health-Check](fh-deployment.md#öffentlicher-health-check) und der geschützte AIT-Historienabruf an separaten exakten Pfaden erreichbar.
 
 | Richtung | FH-Konfiguration | Aktuell unterstützter Zugriff |
 |---|---|---|
@@ -106,15 +106,38 @@ Die Antwort enthält EG-Tagessummen in kWh, Zeitzone, tatsächlichen Datenstand 
 
 ## EG-AA fragt eine Prognose an
 
-Der bestätigte Vertrag **AIT v1.0** (`openapi-v1.0.yaml`) definiert `POST /v1/forecasts` mit `requestId`, `communityId` und `deliveryDay`. EG-AA verwendet eine stabile Auftrags-ID je Mandant und Liefertag. Die Anwendung ruft den Status über `GET /v1/forecasts/{requestId}` ab. Sie prüft die Identität des Auftrags und die D−2-Grenze im Ergebnis.
+Der vorliegende Vertrag **AIT v1.0** (`AIT_OpenAPI_v1.0.yaml`) definiert `POST /v1/forecasts` mit `requestId`, `communityId` und `deliveryDay`. EG-AA verwendet eine stabile Auftrags-ID je Mandant und Liefertag. Die Anwendung ruft den Status über `GET /v1/forecasts/{requestId}` ab. Sie prüft die Identität des Auftrags und die D−2-Grenze im Ergebnis.
 
-Der ausgehende Zugang verwendet `EG_AIT_URL` und `EG_AIT_API_KEY` als Bearer-Schlüssel. Der lokale Testdienst liest die EG-Historie und liefert ein reproduzierbares Testresultat. Im gemeinsamen Lauf betreibt AIT das eigentliche Prognosemodell.
+Der ausgehende Zugang verwendet `EG_AIT_URL` und `EG_AIT_API_KEY` als Bearer-Schlüssel. Der Simulator verwendet genau den Tag D−2 als Prognose für D. Ohne freigegebenen Datensatz meldet er FAILED. Die Base-URLs enden lokal auf `/ait` und `/imc`. Im gemeinsamen Lauf betreibt AIT das eigentliche Prognosemodell.
+
+```mermaid
+sequenceDiagram
+    actor B as Lokaler Admin
+    participant E as EG-AA auf 8000
+    participant A as AIT-Simulator auf 8001
+    participant M as IMC-Simulator auf 8001
+    B->>E: Prognose für D anfordern
+    E->>A: POST /v1/forecasts mit stabiler requestId
+    A->>E: Genau D−2 mit lokalem Testschlüssel
+    E-->>A: Freigegebene EG-Tagessummen
+    A-->>E: PENDING beim ersten Auftrag
+    B->>E: Status abrufen
+    E->>A: GET /v1/forecasts/{requestId}
+    A-->>E: DONE mit netKwh und dataUntil
+    E-->>B: Position und Ist-Vergleich
+    B->>E: Versand ausdrücklich auslösen
+    E->>M: Markt lesen und Position mit Idempotency-Key senden
+    M-->>E: Bestätigte Positions-ID
+    B->>E: Testmarkt abschließen und Abrechnung öffnen
+    E->>M: Abschluss auslösen, Position und Geschäfte lesen
+    E-->>B: Marktanteile und Ist-Abweichung
+```
 
 Die Dashboard-Antwort enthält bei fertiger Prognose auch `ist_vergleich`. Sie liest die vollständige Netto-Tagesbilanz des angefragten Liefertags aus PostgreSQL und liefert `ist_kwh`, die Richtung `ist_position`, die Differenz `differenz_kwh` (Ist minus Prognose) und `absolute_abweichung_kwh`. Bei fehlenden, unvollständigen oder momentan nicht abrufbaren Ist-Daten enthält der Vergleich nur den passenden Status. Die eigenständige Positionsableitung verwendet weiterhin den Prognosewert.
 
 ## Position am IMC-Testmarkt
 
-Für den bestätigten Vertrag **IMC v0.3.1** (`openapi_alex_v0.3.1.yaml`) bildet EG-AA die Tagesposition aus AITs prognostiziertem `netKwh`. Positiv ergibt `OFFER`, negativ `DEMAND`. Die absolute Menge wird auf drei Nachkommastellen in kWh gerundet. Bei null wird keine Position erzeugt.
+Für den vorliegenden Vertrag **IMC v0.3.1** (`IMC_OpenAPI_v0.3.1.yaml`) bildet EG-AA die Tagesposition aus AITs prognostiziertem `netKwh`. Positiv ergibt `OFFER`, negativ `DEMAND`. Die absolute Menge wird auf drei Nachkommastellen in kWh gerundet. Bei null wird keine Position erzeugt.
 
 Der lokale Ablauf prüft über `GET /markets/{deliveryDate}` Tagesauflösung, offenen Markt und Marktschluss. Er sendet die Position über `POST /positions` mit `EG_IMC_API_KEY` als `X-API-Key` und stabiler `Idempotency-Key`-UUID. Derselbe Versand liefert im Test dieselbe Positions-ID. Aufträge und Positionen des Testdienstes liegen im Arbeitsspeicher.
 

@@ -2,9 +2,24 @@
 
 [Projektstand](projektstand.md) · [Lokaler Betrieb](betrieb.md#lokal-starten) · [Schnittstellen](schnittstellen.md) · [FH-Bereitstellung](fh-deployment.md)
 
-**Lokaler Prüflauf am 04.12.2026.** EG-AA läuft in WSL. Die Abrechnung verwendet historische OctoMesh-Messdaten. Für die Prognose und den Testmarkt laufen lokale Partnerdienste. Die Zugriffsmatrix wird mit lokal signierten Testtokens geprüft. [Teamaufgaben M3](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md#aufgaben-nach-meilenstein) · [Kursüberblick M3](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
+## Prüfung am 12.12.2026
+
+Prüfbasis `ce94e09` und [laufender FH-Stand](fh-deployment.md#architektur-im-fh-cluster). Der Abruf erfolgte von EG-AA mit dem AIT-Dienstclient. Eine Abnahme durch das Partnerteam ist offen.
+
+| Prüfung | Beobachtung |
+|---|---|
+| HTTPS und Anmeldestart | `/healthz` am Backend und `/dashboard` am Portal 200. `/auth/login` am Portal 303 zu OctoMesh. Grundabrechnung ohne Sitzung am Portal 404. `/dashboard` und `/readyz` am Backend-Host 404. Persönlicher Login lokal und in FH zuvor vom Team bestätigt. Kein neuer interaktiver Login bei dieser Prüfung. |
+| AIT-Zugang | Ohne Token 401. Echtes Token des anderen Clients `eg-aa-api` im selben Mandanten 403. Gültiges `eg-aa-ait` ohne Scope 200. Am 11.12. zusätzlich ungültiges Token 401 und echtes AIT-Token mit Studio-Scopes 403. |
+| Grenzen für D = 12.12.2026 | Der Einzelabruf für 11.12. verletzte D−2 und ergab 422. Die gesamte Historie auf einmal überschritt 731 Tage und ergab ebenfalls 422. |
+| [HTTPS-Abruf](ait-tagessummen.md#abrufbeispiel) in zwei Fenstern | 02.12.2024–31.12.2025 lieferte 395 Tage, 01.01.–10.12.2026 weitere 343. `incompleteDates` enthielt nur den 06.12.2026. Am 24.10.2026 waren es −476,265 kWh netto. |
+| Direkte FH-Datenbankprüfung | 26.684 Zeilen in `tagessummen` über 739 Liefertage. Letzter automatischer Erfolg 11.12. um 20:33 UTC bis 10.12. Die letzten sieben protokollierten Tagesimporte waren erfolgreich. Nur am 06.12. summieren sich die Zähler auf 12 fehlende und 100 ausgeschlossene Werte. In `viertelstunden` stehen 5.184 Zeilen für einen Tag. |
+| Referenztag 24.10.2026 | Im lokalen FastAPI-Testclient mit echten OctoMesh-Daten lieferten Health, Readiness, Dashboard-HTML, technische Tagesbilanz sowie Grundabrechnung im Entwicklungsmodus 200. Netto gerundet −476,265 kWh. Von 20 Kundenzeilen hatten 16 berücksichtigte Mengen. 1.536 Intervalle, keine fehlenden oder ausgeschlossenen Werte. Beide Abrechnungsseiten ergaben je 816,124 kWh. Alle sieben Zählpunkthinweise betrafen fehlende Teilnahme. |
+| Lokal | 207 Tests bestanden zunächst, die PostgreSQL-Fixture scheiterte bei gestopptem Compose-PostgreSQL (Exit 255). Der Importer lief, Port 8000 war in WSL nicht erreichbar. Die vollständige Suite mit `EG_M4_POSTGRES_TEST=1` bestand anschließend mit **208 Tests** gegen ein temporäres PostgreSQL 16 ohne Projektvolume. Eine Deprecation-Warnung von Starlette/AnyIO. Bash-Syntax beider Skripte und Compose-Konfiguration geprüft. |
+| Grenzen des Nachweises | Lokales Bestandsvolume, persönliche Mitgliedszuordnung, echter Fremdmandant, Dash0-Dataset, Partnerlauf und ein FH-Restore wurden nicht neu geprüft. Die 738 ausgelieferten Tage bestätigen die Aggregatabdeckung. Eine lückenlose Einzelwertprüfung des gesamten Archivs steht damit nicht fest. |
 
 ## Lokale Ergebnisse
+
+**Lokaler Prüflauf am 04.12.2026.** EG-AA läuft in WSL. Die Abrechnung verwendet historische OctoMesh-Messdaten. Für die Prognose und den Testmarkt laufen lokale Partnerdienste. Die Zugriffsmatrix wird mit lokal signierten Testtokens geprüft. [Teamaufgaben M3](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md#aufgaben-nach-meilenstein) · [Kursüberblick M3](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/01-ueberblick.md#meilensteine)
 
 | Prüfung | Beobachtung |
 |---|---|
@@ -20,7 +35,7 @@ Die Euro-Vorschau verwendet die aktuell hinterlegten Demosätze. Für M3 belegen
 
 ## Lokal wiederholen
 
-1. Das [Dashboard lokal starten](betrieb.md#lokal-starten). Im Browser den Reiter **Grundabrechnung** öffnen, **24.10.2026** wählen und die Grundabrechnung laden.
+1. Das [Dashboard lokal starten](betrieb.md#lokal-starten) und als Admin anmelden. Im Browser den Reiter **Grundabrechnung** öffnen, **24.10.2026** wählen und die Grundabrechnung laden.
 2. Im Reiter **Prognose und Handel** das lokale Beispiel **26.10.2026** wählen. Die Prognose anfragen, das Ergebnis abrufen und danach die Position ausdrücklich an den lokalen Testmarkt senden.
 3. Im Abschnitt **Prognose und Ist** die prognostizierte Nettoenergie, die gespeicherte Ist-Nettoenergie und **11,160 kWh** absolute Abweichung prüfen. Die zugrunde liegende Ist-Nettoenergie lässt sich in **Tagesbilanz** für den 26.10.2026 aufrufen.
 4. Die reproduzierbaren API- und Rollenprüfungen in einem zweiten Ubuntu-Terminal ausführen.
@@ -28,7 +43,7 @@ Die Euro-Vorschau verwendet die aktuell hinterlegten Demosätze. Für M3 belegen
 ```bash
 cd ~/projekte/eg-aa
 .venv/bin/python -m pytest -q backend/test_grundabrechnung.py backend/test_oidc_api.py backend/test_ait_tagessummen.py backend/test_partner.py
-bash scripts/test-lokal.sh
+PYTHONPATH=backend .venv/bin/python -m pytest -q backend/test_portal_oidc.py backend/test_imc_abschluss.py
 ```
 
 ## Rollen- und Dienstprüfung in FH · 07.12.2026
@@ -40,11 +55,11 @@ bash scripts/test-lokal.sh
 | Technische Tagessummen am regulären Backend | Ohne Schlüssel HTTP 401, mit dem vorgesehenen Dienstschlüssel HTTP 200. |
 | AIT-Historie am regulären Backend | HTTP 503. Die separate Dienstfreigabe ist in FH noch nicht konfiguriert. |
 
-Der Test mit einer gültig signierten fremden Testidentität ist lokal belegt. Für den Nachweis mit echten FH-Tokens fehlen die bestätigte Client-Konfiguration und eine vom Security-Board freigegebene Testidentität. Der INFRA-Servicekatalog vom 26.11.2026 sieht OctoMesh Identity für Gruppendienste und Client Credentials für Dienstzugriffe vor. INFRA klärt, wie die Anmeldung für EG-AA angebunden wird.
+Dieser historische Test verwendete die inzwischen entfernte Demo. Der persönliche Mitgliedstest mit freigegebener FH-Zuordnung bleibt offen.
 
 ## Dash0-Nachweis vorbereiten · 07.12.2026
 
-Backend, Rollen-Demo und Importer verwenden die stabilen Service-Namen `eg-aa-backend`, `eg-aa-dashboard-demo` und `eg-aa-importer`. In den drei laufenden Pods sind der OTLP-Endpunkt und die Python-Instrumentierung injiziert. Nach dem Rollout waren alle drei Deployments bereit.
+Backend, Rollen-Demo und Importer verwendeten die stabilen Service-Namen `eg-aa-backend`, `eg-aa-dashboard-demo` und `eg-aa-importer`. In den drei damaligen Pods waren der OTLP-Endpunkt und die Python-Instrumentierung injiziert. Nach dem Rollout waren alle drei Deployments bereit.
 
 Der autorisierte GET-Aufruf von `/eg/tagessummen` für den 24.10.2026 lieferte HTTP 200. Der Eintrag ist im Backend-Pod-Log bestätigt. Für den Abgleich in Dash0 das Dataset `grp-eg-aa` und den Service `eg-aa-backend` auswählen. Zeitpunkt 07.12.2026, 20:36:30 Uhr Wien. Mitgesendete Trace-ID `ab3dca8e438468433b19dd26b7a56994`. Das Dataset existiert. Das geprüfte FH-Konto erhält dort `No access`. Der Eingang im Dataset ist damit noch nicht bestätigt.
 
@@ -57,7 +72,7 @@ Ein isolierter Testprozess im FH-Backend-Pod verwendete einen kurzlebigen Schlü
 | Aufgabe | Nachweis bei der Abnahme |
 |---|---|
 | Betrieb | Eigene EG-AA-Anwendung läuft im Namespace `grp-eg-aa`. Nach Lesezugriff auf das Dataset dort die Anfrage und den Trace bestätigen. |
-| AIT-Integration | Historienzugriff mit vereinbartem Dienstzugang prüfen. AIT-Auftrag und Ergebnis zum vereinbarten historischen Liefertag dokumentieren. Datenstand D−2 und die zugehörige Fehlerkennzahl festhalten. |
+| AIT-Integration | Historienzugriff vom AIT-System aus bestätigen. AIT-Auftrag und Ergebnis zum vereinbarten historischen Liefertag dokumentieren. Datenstand D−2 und die zugehörige Fehlerkennzahl festhalten. |
 | Testmarkt | Die Tagesposition aus der erhaltenen Prognose für den vorgegebenen Liefertag senden. Bestätigung mit Menge, Richtung und Positions-ID sichern. Teilnahme von mindestens zwei Gemeinschaften im gemeinsamen Lauf mit der Betreuung koordinieren. |
 | Zugriffsmatrix | Mit freigegebenen FH-Testidentitäten erlaubte Rollen und die Ablehnung eines fremden Mandantentokens am eigenen EG-AA-Dienst nachweisen. Datum, Route, Rolle und HTTP-Status erfassen. |
 

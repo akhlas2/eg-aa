@@ -18,7 +18,7 @@
           "AIT · EG-AA"
         ],
         "summary": "Historische EG-Tagessummen für AIT abrufen",
-        "description": "Liefert ausschließlich vollständige EG-Summen bis zum Stichtag D−2.",
+        "description": "Wiener Tage inklusive von und bis, maximal 731 Tage. bis liegt vor heute und spätestens bei liefertag minus zwei Tagen. Nur vollständige, plausible L1/L2-Aggregate. Fehlende Tage zählen in omittedDayCount.",
         "operationId": "ait_tagessummen_ait_v1_tagessummen_get",
         "security": [
           {
@@ -110,14 +110,11 @@
               }
             }
           },
-          "404": {
-            "description": "Pfad am FH-Ingress noch nicht freigegeben"
-          },
           "422": {
             "description": "Ungültige Datumsangaben, mehr als 731 Tage oder D−2-Grenze verletzt"
           },
           "503": {
-            "description": "Tagessummen oder Schlüssel des Identity-Dienstes nicht verfügbar",
+            "description": "Tagessummen, Mandantenkonfiguration oder Identity-Schlüssel nicht verfügbar",
             "content": {
               "application/json": {
                 "schema": {

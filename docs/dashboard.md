@@ -2,6 +2,8 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
 
+Im [FH-Portal](https://eg-aa-portal.machasing.com/dashboard) und [lokal](http://localhost:8000/dashboard) **Anmelden** wählen. Das persönliche Konto bestimmt die Ansicht. `EnergyCommunityManagement` öffnet die sieben Adminbereiche dieses Rundgangs. `EnergyCommunityReporting` öffnet **Meine Messreihen**. Die Liste bleibt ohne Zuordnung leer. In FH fehlt die Mitgliederdatei noch. **Abmelden** beendet die Sitzung. [Berechtigungen](schnittstellen.md#benutzer-und-dienstzugriffe)
+
 Die Screenshots zeigen den lokalen Stand vom 05.12.2026. Die Texte beschreiben auch die später ergänzte Anzeige der Teilnahme und fehlender Werte. Sie zeigen Messdaten aus der Laborumgebung sowie den lokalen Testmarkt. Kunden-, Zählpunkt- und Positionskennungen sind in den Bildern anonymisiert.
 
 ## Inhaltsverzeichnis
@@ -17,9 +19,9 @@ Die Screenshots zeigen den lokalen Stand vom 05.12.2026. Die Texte beschreiben a
 
 ## Lokale Rollen-Demo
 
-Im [lokalen Dashboard](http://127.0.0.1:8000/dashboard) öffnet **Admin** die vollständige Betreiberansicht. **Mitglied-Demo** öffnet **Meine Messreihen** mit der Viertelstundenprüfung für einen fest zugeordneten Demo-Haushalt. Beim Start ist der Testtag **23.10.2026** ausgewählt. Über **Messreihen prüfen** lässt sich auch ein anderer Liefertag prüfen.
+Nur beim lokalen Entwicklungsstart ohne OIDC-Konfiguration öffnet **Admin** die vollständige Betreiberansicht. **Mitglied-Demo** öffnet **Meine Messreihen** mit der Viertelstundenprüfung für einen fest zugeordneten Demo-Haushalt. Beim Start ist der Testtag **23.10.2026** ausgewählt. Über **Messreihen prüfen** lässt sich auch ein anderer Liefertag prüfen.
 
-Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Die Rollenwahl steht beim lokalen Entwicklungsstart zur Verfügung. [Lokales Dashboard starten](betrieb.md#lokal-starten) · [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
+Die lokale Rollenwahl gilt pro Browser-Sitzung. Das Backend verweigert dem Demo-Mitglied sowohl die Gesamtsicht als auch eine Messreihe außerhalb seines Zählpunkts. Der lokale Eintrag `EG_DASHBOARD_DEMO_ZAEHLPUNKT` in `.env` enthält die OctoMesh-Zählpunkt-ID des Demo-Haushalts. Der FH-Demozugang wurde entfernt. [Lokales Dashboard starten](betrieb.md#lokal-starten) · [Benutzer- und Dienstzugriffe](schnittstellen.md#benutzer-und-dienstzugriffe)
 
 ## Übersicht
 
@@ -89,7 +91,7 @@ Unter **Bestätigte Position und Ist** steht die eingereichte Netto-Position aus
 
 Mit **EG kauft Energie** oder **EG verkauft Energie** lassen sich die festen Simulationsbeispiele unabhängig vom Testmarkt anschauen. Die Tabelle **Marktanteile je Kunde · Simulation** zeigt dabei Messbasis, Marktkosten oder Markterlös.
 
-Für den **24.10.2026** verteilt **EG kauft Energie** den simulierten Betrag von **14,00 €** auf zwölf Verbraucher. **EG verkauft Energie** verteilt **8,00 €** auf vier Erzeuger. Beide Fälle verwenden echte OctoMesh-Messwerte als Verteilungsgrundlage. Die Kundenzuordnung der Anlage `01_MeinBetrieb` ist korrigiert. Die beiden neuen Zählpunkte erscheinen für diesen historischen Liefertag mit **Keine Teilnahme an diesem Liefertag**.
+Für den **24.10.2026** verteilt **EG kauft Energie** den simulierten Betrag von **14,00 €** auf zwölf Verbraucher. **EG verkauft Energie** verteilt **8,00 €** auf vier Erzeuger. Beide Fälle verwenden echte OctoMesh-Messwerte als Verteilungsgrundlage. Die Screenshots dokumentieren die korrigierte Kundenzuordnung zum damaligen Stand. Beim [erneuten Abruf](m3-testprotokoll.md#prüfung-am-12122026) erschienen sieben Punkte mit **Keine Teilnahme an diesem Liefertag**.
 
 Fehlen Messwerte bei einem teilnehmenden Punkt, bleibt die endgültige Zuordnung offen. Die Vorschau zeigt **vorläufige** Beiträge für die übrigen Kunden mit vollständiger Messbasis, sofern die Kundenzuordnung eindeutig ist. Auf ausdrücklichen Klick zeigt **Mit Beispielwerten testen** dieselbe Rechenregel an zwei fiktiven Kunden. [Verteilungsregel und Datenvertrag](schnittstellen.md#marktgeschäfte-in-der-lokalen-abrechnung)
 
@@ -101,7 +103,7 @@ Die Kundenauswahl öffnet den **30-Tage-Verlauf**. Das Diagramm zeigt die Energi
 
 ## Prognose und Handel
 
-Die Ansicht führt vom Prognoseauftrag über das Ergebnis zur abgeleiteten Position. Im lokalen Beispiel für den **26.10.2026** zeigt die grüne Bestätigungskarte den Liefertag, die Bedarfsmenge, den Positionsstatus und die Positions-ID.
+Die folgenden Schritte sind ausschließlich lokal mit dem Partnersimulator getestet. In FH fehlen die Partnerziele und der Positionsversand ist gesperrt. Die Ansicht führt vom Prognoseauftrag über das Ergebnis zur abgeleiteten Position. Im lokalen Beispiel für den **26.10.2026** zeigt die grüne Bestätigungskarte den Liefertag, die Bedarfsmenge, den Positionsstatus und die Positions-ID.
 
 Nach dem Positionsversand auf **Testmarkt abschließen** und danach auf **Geschäfte in der Abrechnung ansehen** klicken. Für den **26.10.2026** liefert der lokale IMC-Testdienst einen Abschluss über **476,265 kWh** und **66,68 €**. Nach der korrigierten Kundenzuordnung verteilt die Mitgliederabrechnung die **66,68 €** auf zwölf Verbraucher. Der lokale Testmarkt hält Positionen und Abschlüsse bis zum Neustart seines Dienstes im Arbeitsspeicher.
 

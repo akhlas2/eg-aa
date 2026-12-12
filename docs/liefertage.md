@@ -23,14 +23,16 @@ Die drei Schritte mit UTC-Zeit liegen im Wiener Sommer eine Stunde später. Die 
 | 10.12.2026 | 08.12. | 09.12. | 11.12. |
 
 ```mermaid
-flowchart LR
-    A["Vollständige EG-Historie bis D−2"] --> B["AIT · Prognose für D"]
-    B --> C["EG-AA · Tagesposition vor IMC-Marktschluss"]
+flowchart TB
+    A["Vollständige EG-Historie bis D−2"] -.-> B["Lokale Testprognose für D"]
+    B -.-> C["EG-AA · Position am lokalen IMC-Testmarkt"]
     D["OctoMesh · Rohwerte am Morgen D+1"] --> P["EG-AA · vorläufige Rohmengen mit Abdeckung"]
     D --> V["Lab-Plattform · Verteilung am Abend D+1"]
-    V --> E["EG-AA · vollständige Tagesbilanz und PostgreSQL-Import"]
-    E --> F["Ist-Vergleich und Abrechnung mit abrechenbarer Qualität"]
-    C --> F
+    V --> E["EG-AA · Import und Vollständigkeitsprüfung"]
+    E -->|vollständiges Ist| F["Ist-Vergleich"]
+    E -->|Lücken| G["Unvollständig anzeigen und nachprüfen"]
+    V -->|L1 und L2 je Mitglied| H["Grundabrechnung"]
+    C -.-> F
 ```
 
 ## Fehlende Werte und Abrechnung
@@ -46,7 +48,7 @@ Laut Kursseite 3 gilt: „Abgerechnet wird nur L1 und L2.“ L1 ist gemessen, L2
 
 Beispiel mit zwei Verbrauchszählern. Ein Zähler hat 96 gültige Werte mit zusammen 24 kWh. Beim zweiten sind 92 Werte mit zusammen 19 kWh verfügbar. Die Vorschau zeigt **43 kWh · 188/192 Viertelstundenwerte**. Für die vier fehlenden Werte wird keine Menge angesetzt. Bei einer vollständig fehlenden zweiten Reihe zeigt dieselbe Rechnung **24 kWh · 96/192**.
 
-Die Vorschau speichert keine Ersatzwerte. Sie zeigt weder Nettoenergie noch eine neu berechnete Eigendeckung oder einen Überschuss für den unvollständigen Tag. Die vollständige Tagesbilanz braucht die OctoMesh-Verteilungsregister und die erwarteten Messreihen. Die Datenbank-Historie und der Ist-Vergleich verwenden weiterhin vollständige Tagesbilanzen. AIT erhält aggregierte, freigegebene Historie bis D−2. IMC erhält die Tagesposition aus der Prognose und liefert die bestätigten Geschäfte für die spätere Zuordnung. Nachträgliche Messwerte können die Ist-Auswertung und eine darauf gestützte Abrechnung verbessern. Bestätigte Handelsabschlüsse werden dadurch nicht neu berechnet. [FH-Kurs · Prognose bis D−2](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/09-team-prognose.md) · [FH-Kurs · Handelsvertrag](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/10-team-handelsplattform.md) · [AIT v1.0 und IMC v0.3.1](schnittstellen.md)
+Die Vorschau speichert keine Ersatzwerte. Sie zeigt weder Nettoenergie noch eine neu berechnete Eigendeckung oder einen Überschuss für den unvollständigen Tag. Die vollständige Tagesbilanz braucht die OctoMesh-Verteilungsregister und die erwarteten Messreihen. Die Datenbank-Historie und der Ist-Vergleich verwenden weiterhin vollständige Tagesbilanzen. AIT erhält aggregierte, freigegebene Historie bis D−2. Im lokalen Vertragstest erhält der IMC-Simulator die Tagesposition aus der Prognose und liefert die bestätigten Geschäfte für die spätere Zuordnung. Nachträgliche Messwerte können die Ist-Auswertung und eine darauf gestützte Abrechnung verbessern. Bestätigte Handelsabschlüsse werden dadurch nicht neu berechnet. [FH-Kurs · Prognose bis D−2](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/09-team-prognose.md) · [FH-Kurs · Handelsvertrag](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/10-team-handelsplattform.md) · [AIT v1.0 und IMC v0.3.1](schnittstellen.md)
 
 ## Anzeige und Nachimport
 
@@ -57,6 +59,8 @@ Die Ist-Felder erlauben höchstens heute in `Europe/Vienna`. Der laufende Tag er
 Der FH-Importer liest täglich sieben abgeschlossene Tage erneut. Eintreffende Werte werden je Liefertag und Register in PostgreSQL aktualisiert. Der nächste Abruf zeigt die vorhandene Bilanz und blendet die Vorschau aus, sobald der Tag vollständig ist. Ein fehlgeschlagener technischer Import wird nach fünf Minuten wieder versucht. Für nachgelieferte Werte außerhalb des Wiederholungsfensters steht der [gezielte Nachimport](betrieb.md#fh-import-prüfen) bereit.
 
 ## Nachweis im Dezember
+
+Der [Abgleich vom 12.12.](m3-testprotokoll.md#prüfung-am-12122026) bestätigt die Lücke am 06.12. erneut. Die folgenden Beobachtungen stammen aus der damaligen Vorführung und dem Test am 09.12.
 
 - **06.12.** Drei neu teilnehmende Reihen beginnen fachlich um Mitternacht Wien. OctoMesh liefert je Rohreihe 92 von 96 Werten. Die fehlenden Endzeitstempel sind 00:15, 00:30, 00:45 und 01:00 Uhr Wiener Zeit. Der hinterlegte UTC-Teilnahmebeginn `05.12. 23:00Z` entspricht korrekt `06.12. 00:00` in Wien. Schon der direkte Archivabruf hat die Lücke. Weshalb OctoMesh die erste Stunde nicht geliefert hat, ist plattformseitig noch zu klären. Im FH-Dashboard zeigte die Vorschau **1244/1248** Verbrauchs- und **568/576** Erzeugungswerte.
 - **07.12.** Die FH-Demo lieferte eine vollständige Bilanz. Die Tagessummen waren gespeichert und die vorläufige Anzeige ausgeblendet.

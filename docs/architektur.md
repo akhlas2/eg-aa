@@ -1,92 +1,51 @@
 # Applikationsdesign der Energiegemeinschaft EG-AA
 
-[Start](../README.md) · [Dashboard](dashboard.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Sicherheitsmodell](sicherheit.md) · [Projektstand](projektstand.md)
+[Start](../README.md) · [Kubernetes](fh-deployment.md) · [DFD und Risiken](sicherheit.md) · [Schnittstellen](schnittstellen.md)
 
-**Stand 07.12.2026.** OctoMesh liefert Stammdaten und Messwerte. Das EG-AA-Backend berechnet Bilanzen und Abrechnungen, liefert das Dashboard aus und steuert den Austausch mit den Partnerdiensten. PostgreSQL hält je Umgebung eine Kopie der Messdaten für Historie und Auswertung. AIT und IMC werden beim lokalen Start durch einen EG-AA-Testdienst simuliert.
-
-## Inhaltsverzeichnis
-
-- [Umgebungen](#umgebungen)
-- [Datenflüsse](#datenflüsse)
-- [Ein Liefertag von der Messung bis zur Abrechnung](#ein-liefertag-von-der-messung-bis-zur-abrechnung)
-- [Fachmodell](#fachmodell)
-- [Energiebilanz und Kennzahlen](#energiebilanz-und-kennzahlen)
-- [Aufbau des Codes](#aufbau-des-codes)
-
-## Umgebungen
-
-| Umgebung | Ort | Zweck |
-|---|---|---|
-| Eigene EG-AA-Anwendung | `~/projekte/eg-aa` in WSL, FastAPI auf `127.0.0.1:8000` | Liefert Dashboard-HTML und APIs aus. Das JavaScript im Browser ruft das EG-AA-Backend auf. |
-| Lokale Datenbank | Docker Compose, PostgreSQL auf `127.0.0.1:55432` | Tagessummen, ausgewählte Viertelstundentage, Importstatus und Importläufe. Das Compose-Volume überdauert den Neustart. |
-| Importer | Eigener Docker-Compose-Container im selben Projekt | Ruft OctoMesh ab und schreibt über das Compose-Netz an `postgres:5432`. |
-| Lokaler Partner-Testdienst | WSL, `127.0.0.1:8001`, Pfade `/ait` und `/imc` | Simuliert AIT und den IMC-Testmarkt. Testaufträge und Marktzustand liegen im Arbeitsspeicher. |
-| Lokale Kubernetes-Übung | kind-Cluster `vsct`, Kontext `kind-vsct`, Namespace `grp-uebung` | Lehr-Referenzdienst und Ausfallübungen |
-| FH-Lab-Cluster | Kontext `cloud-lab`, Namespace `grp-eg-aa` | Reguläres Backend mit Dashboard, Importer und persistentes PostgreSQL. |
-| OctoMesh | Mandant `eg-aa` | Fachliche Stammdaten und Viertelstundenwerte |
-
-Die WSL-App und der FH-Cluster greifen auf denselben OctoMesh-Mandanten zu. Sie verwenden getrennte PostgreSQL-Datenbanken. Im FH-Cluster nutzen Backend und Importer den internen Datenbankservice. Die reguläre Dashboard-Oberfläche ist per Port-Forward erreichbar. Der öffentliche Ingress stellt den Health-Check bereit. Die Browser-Anmeldung und die echte Partnerverbindung stehen aus. [Lokaler Betrieb](betrieb.md#lokal-starten) · [FH-Bereitstellung](fh-deployment.md)
+EG-AA ist die Anwendung der Gruppe AA für den OctoMesh-Mandanten `eg-aa`. Die FH simuliert und verteilt Energie. EG-AA prüft die Ergebnisse, berechnet die Tagesbilanz und rechnet die zugeteilte Energie je Kunde ab. Der Tageswert verbindet die Viertelstunden innerhalb der EG mit der Prognose und dem Markt.
 
 ## Datenflüsse
 
-Das folgende Datenflussdiagramm (DFD) zeigt, wie die Daten im lokalen Betrieb zwischen Dashboard, Backend, Importer, Datenbank und angebundenen Diensten fließen. [DFD für den FH-Betrieb mit Vertrauensgrenzen](sicherheit.md#datenflussdiagramm-dfd-mit-vertrauensgrenzen)
-
-Die Pfeile zeigen, **wer eine Anfrage startet**. Die Antwort läuft über dieselbe Verbindung zurück. Die Bereiche markieren die Grenzen zwischen Browser, den lokal betriebenen Komponenten und dem externen OctoMesh-Mandanten. Der Partner-Testdienst läuft lokal in einem eigenen Prozess. Für den FH-Lauf liegen AIT und IMC außerhalb der EG-AA-Anwendung.
-
 ```mermaid
-flowchart LR
-    Browser["Browser"]
-    subgraph Local["Laptop · WSL und Docker Compose"]
-        API["EG-AA FastAPI · Port 8000"]
-        Import["Importer · Compose"]
-        DB[("PostgreSQL · Compose")]
-        subgraph Test["Partner-Testdienst · Port 8001"]
-            AIT["AIT-Simulation"]
-            IMC["IMC-Simulation"]
+flowchart TB
+    User["Person im Browser"] -->|Portal per HTTPS| Web
+    AIT["AIT-Dienstclient"] -->|GET Tagessummen| Api
+    subgraph EG["FH · grp-eg-aa"]
+        subgraph App["Ein FastAPI-Backend"]
+            Web["Dashboard und OIDC-Sitzung"] --> F["Rollen, Qualität, Bilanz, Abrechnung"]
+            Api["AIT-Tokenprüfung und D−2-Filter"]
         end
+        I["Automatischer Importer"] -->|Tagessummen und Laufprotokoll| DB[("PostgreSQL 16")]
+        DB -->|Register je Tag| Api
+        DB -->|Historie und Profile| F
+        F -->|Detailimport auf Anforderung| DB
     end
-    subgraph Octo["OctoMesh · externer Dienst"]
-        IdP["Identity-Service · OAuth"]
-        Data["GraphQL · Mandant eg-aa"]
-    end
-    Browser -->|"Dashboard und Daten-API"| API
-    API -->|"Dienst-Token"| IdP
-    Import -->|"Dienst-Token"| IdP
-    API -->|"Stammdaten, Tageswerte, Messreihen"| Data
-    Import -->|"Archivdaten abrufen"| Data
-    Import -->|"Tagessummen und Importstatus schreiben"| DB
-    API -->|"Historie lesen, Tagesprofil bei Bedarf speichern"| DB
-    API -->|"Prognose anfragen und abrufen"| AIT
-    AIT -->|"Freigegebene EG-Tagessummen abrufen"| API
-    API -->|"Testposition senden, Abschluss abrufen"| IMC
+    ID["OctoMesh Identity"] -->|Login und Signaturschlüssel| App
+    ID -->|Diensttoken| I
+    ID -->|Diensttoken| AIT
+    OM["OctoMesh GraphQL · eg-aa"] -->|Messreihen und Teilnahme| I
+    OM -->|Stammdaten, Tarife und Messwerte| F
+    F -.->|Prognoseauftrag und Status| P["AIT-Prognose"]
+    F -.->|Position und Marktabschluss| M["IMC-Markt"]
 ```
 
-| Funktion | Datenquelle |
-|---|---|
-| Gewählter Liefertag, Einzeltagsbilanz und Einzeltags-Datenqualität | Direktes OctoMesh-Lesen |
-| Technische API-Routen `/eg/tagessummen` und `/eg/tagesbilanz` | Dieselben OctoMesh-Tagessummen wie im Dashboard |
-| Datenqualität von–bis | Zeitstempel der am jeweiligen Liefertag erwarteten Messreihen direkt aus OctoMesh |
-| Zählpunktliste | OctoMesh-Stammdaten, Teilnahmezeitraum und zugeordnete Messreihen, sofern vorhanden |
-| Nettoverlauf, Monatsprofile und Importprotokoll | PostgreSQL der jeweiligen Umgebung |
-| Viertelstundenprofil eines Tages | Neueste Revisionen aus PostgreSQL. Ein expliziter Nachimport verlangt vollständige gespeicherte Tagessummen. Das Backend holt dann die Viertelstunden aus OctoMesh, prüft sie gegen die Tagessummen und speichert sie. |
-| Verteilungsabgleich | Drei OctoMesh-Tagessummen. Die Datenqualität zeigt die Differenz zwischen G.03 und G.01T − P.01T. |
-| Grundabrechnung und Kundenverlauf | OctoMesh-Stammdaten, Viertelstundenwerte mit Qualität L1/L2 und aktuelle Demotarife. Die Gesamtsicht zeigt fehlende Kundenzuordnungen. |
-| EG-Historie für AIT | Vollständige EG-Tagessummen aus PostgreSQL |
-| Prognose und Position | Der lokale Partnerdienst liefert die Testprognose. EG-AA leitet daraus die Position ab. Der simulierte IMC-Markt bestätigt sie und liefert nach Abschluss die Geschäfte. |
-| Positionsvergleich | Die bestätigte IMC-Positionsmenge kommt aus dem Markt. Das Ist desselben Liefertags kommt aus der vollständigen gespeicherten PostgreSQL-Tagesbilanz. |
-| Eigene Zählermeldung | Separates WSL-Kommando für den Labor-Adapter. Vorschau und Zugriffsmatrix sind lokal geprüft. Für die Meldung in OctoMesh ist der Meldezugang offen. |
+Durchgezogene Pfeile zeigen Datenbezüge und Aufrufe im realen Betrieb. Der AIT-Abruf ist mit dem vorgesehenen Dienstclient von EG-AA aus geprüft. Gestrichelte Partnerflüsse sind bisher lokal simuliert. Der gemeinsame Lauf mit den Partnerdiensten steht aus. [AIT-Sequenz](ait-tagessummen.md#anfrageablauf) · [Lokaler Prognoseablauf](schnittstellen.md#eg-aa-fragt-eine-prognose-an)
 
-EG-AA ermittelt Messreihen und ihre Zählpunkte aus den OctoMesh-Stammdaten. Am Referenztag 24.10.2026 nahmen **16 Zählpunkte mit 36 Messreihen** teil. Neuere Zählpunkte erscheinen in den Stammdaten, während die Auswertungen ihre individuellen Teilnahmezeiträume berücksichtigen. Fehlende Messwerte bleiben leer. Gemessene Nullwerte bleiben 0 kWh. Die Zeitstempelprüfung verwendet **Europe/Vienna** für den Liefertag und UTC für Archivabfragen. Ein Tag hat normalerweise 96 Viertelstunden, bei Zeitumstellung 92 oder 100. Fehlende, doppelte und ungültige Intervallzeitpunkte werden getrennt gezählt. Eine inhaltliche Plausibilitätsprüfung sämtlicher Energiewerte gehört zum weiteren Ausbau.
+## Umgebungen
 
-Die Datenbank enthält Tagesaggregate je Mandant, Liefertag, Zählpunkt und Register. Für ausgewählte Liefertage speichert sie zusätzlich die Viertelstunden mit UTC-Endzeit, kWh und Qualitätskennzeichen. Eine Änderung am Messwert oder an der Qualität wird als neue Revision gespeichert. Der Archivimport zählt vorhandene Werte. Die unmittelbare Qualitätsabfrage prüft die tatsächlichen Zeitstempel. **Alle Daten** bezieht sich bei Nettoverlauf und Monatsprofilen auf die gespeicherten Tagessummen bis zum gewählten Stichtag.
+| Aufgabe | Lokal in WSL | FH-Cluster |
+|---|---|---|
+| Dashboard, API und Sitzung | FastAPI auf `localhost:8000` | `eg-aa-backend` auf 8080 hinter dem [Service und drei Ingressen](fh-deployment.md) |
+| Daten | Compose-Importer und PostgreSQL auf lokalem Volume, vom Host über 55432 | Eigenständiger Importer, PostgreSQL über Headless Service und PVC |
+| Partner | `local_partner_test` auf 8001, Aufträge und Geschäfte im RAM | AIT liest freigegebene Historie. Ausgehende Partnerziele fehlen |
+| Zugang | Persönliches OIDC, separater Entwicklungsmodus bei fehlender OIDC-Konfiguration | Persönliches OIDC, beide Testmodi aus. Keine eigene Dashboard-Instanz |
 
 ## Ein Liefertag von der Messung bis zur Abrechnung
 
-1. **Messung und Verteilung.** OctoMesh hält die Viertelstundenwerte. Die Laborplattform schreibt die endgültige Verteilung für den Liefertag D beim Lauf D+1. EG-AA liest diese Register. Das Dashboard prüft Datenlücken und die Verteilungsgleichung.
-2. **Historie.** Der automatische Import arbeitet frühestens ab 20:30 UTC mit dem Vortag als jüngstem abgeschlossenem Tag. Er berücksichtigt ein Korrekturfenster der letzten sieben Tage und holt bei Bedarf ältere fehlende Tage seit dem letzten gespeicherten Tag nach. Für den AIT-Abruf fasst das Backend vollständige Tagesaggregate der EG zusammen.
-3. **Prognose vor dem Handel.** Für eine Prognose von D reicht die Historie höchstens bis D−2. Das Backend schickt Auftrags-ID, EG-Kennung und Liefertag an AIT und ruft das Ergebnis über dieselbe Auftrags-ID ab. Im lokalen Ablauf holt der Testdienst die Historie über die geschützte EG-API.
-4. **Tagesposition und Abschluss.** Aus der prognostizierten Nettoenergie entsteht ein Angebot bei positivem Vorzeichen oder ein Bedarf bei negativem Vorzeichen. Der lokale Versand prüft Marktstatus und Marktschluss. Die stabile Anfragenummer schützt vor doppelter Einreichung derselben Position. Nach Marktschluss und Abrechnung liest EG-AA die eigene bestätigte Position und die dazugehörigen Geschäfte. Der Versand an den FH-Markt fehlt im aktuellen Code.
-5. **Vergleich und Mitgliederabrechnung.** EG-AA vergleicht die bestätigte Positionsmenge mit dem gespeicherten Ist für D. Die gehandelte Menge kann bei einer Teilzuteilung abweichen. Für die Euro-Zuordnung verwendet EG-AA die Geschäfte des Markts und die Abrechnungsregister aus OctoMesh. Kaufkosten gehen nach ungedecktem Verbrauch an die Verbraucher, Verkaufserlöse nach gemessenem Überschuss an die Erzeuger. [Schnittstellen](schnittstellen.md#position-am-imc-testmarkt) · [Lokaler Ablauf](m3-testprotokoll.md)
+1. **Vor Marktschluss** darf AIT für den Prognosetag D höchstens Historie bis D−2 erhalten. EG-AA leitet aus der prognostizierten Nettomenge eine Tagesposition ab. Den Versand und Abschluss gibt es bisher am lokalen Testmarkt.
+2. **Nach D** liefert OctoMesh zunächst Rohdaten und abends die D+1-Verteilung. Der Importer speichert je teilnehmendem Zählpunkt und Register Mengen, Abdeckung und Qualitätszähler in `tagessummen`. `importstatus` und `importlaeufe` dokumentieren Fortschritt und Einzelversuche. Ein erfolgreicher Import kann Lücken enthalten.
+3. **Beim Abruf** lesen Übersicht, Qualitätsprüfung und Grundabrechnung direkt aus OctoMesh. Für Verläufe, Monatsprofile, Ist-Vergleich und AIT nutzt das Backend PostgreSQL. Die vierte Tabelle `viertelstunden` enthält gezielt nachgeladene Tagesprofile mit Revisionen. [Zeitachse und Lücken](liefertage.md)
+4. **Bei der Abrechnung** bewertet EG-AA L1/L2 und trennt EG-Tarife und gehandelte Mengen. Der lokale Testfall zeigt, wie ein abgerechnetes Geschäft anteilig auf Mitglieder entfällt. [Verteilungsregel](schnittstellen.md#marktgeschäfte-in-der-lokalen-abrechnung)
 
 ## Fachmodell
 
@@ -101,7 +60,7 @@ flowchart LR
     Wert["Viertelstundenwert · Intervall, kWh, Qualität"]
     Tarif["EG-Tarif"]
     Abr["Grundabrechnung · Kunde und Liefertag"]
-    Pos["IMC-Position · EG und Liefertag"]
+    Pos["IMC-Position · lokaler Testmarkt"]
     Deal["IMC-Geschäft · Menge, Preis und Betrag"]
     EG -->|"führt"| Kunde
     Kunde -->|"hat zugeordnete"| Anlage
@@ -113,9 +72,9 @@ flowchart LR
     Wert --> Abr
     EG --> Tarif
     Tarif --> Abr
-    EG --> Pos
+    EG -.-> Pos
     Pos -->|"kann mehrere Abschlüsse haben"| Deal
-    Deal -->|"fließt in Marktanteile ein"| Abr
+    Deal -.->|"fließt in Marktanteile ein"| Abr
 ```
 
 - Die fachliche Kundennummer dient der Anzeige. Die Abrechnung verknüpft Kunde, Anlage und Zählpunkt über OctoMesh-Objekt-IDs. Ein gemeldeter Zählpunkt besitzt eine separate Zählpunktnummer. Eine Messreihe hat eine eigene Anker-ID.
@@ -151,3 +110,5 @@ flowchart LR
 | [tagesbilanz.py](../backend/tagesbilanz.py), [grundabrechnung.py](../backend/grundabrechnung.py) | Bilanz und Grundabrechnung berechnen |
 | [auth.py](../backend/auth.py), [permissions.py](../backend/permissions.py) | Authentifizierung und Rollenprüfung |
 | [ait_tagessummen.py](../backend/ait_tagessummen.py), [partner.py](../backend/partner.py), [local_partner_test.py](../backend/local_partner_test.py) | AIT-Datenfreigabe, Partner-Clients und lokaler Vertragstest |
+| [portal_oidc.py](../backend/portal_oidc.py), [dashboard_demo.py](../backend/dashboard_demo.py) | Persönliche Anmeldung und getrennte lokale Rollen-Demo |
+| [dashboard_liefertag.py](../backend/dashboard_liefertag.py), [marktabrechnung.py](../backend/marktabrechnung.py) | Datenstand und Vorschau, Aufteilung der Marktgeschäfte |
