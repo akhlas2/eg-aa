@@ -102,9 +102,24 @@ Der Befehl speichert in PostgreSQL die kWh, das Qualitätskennzeichen und die UT
 
 ## Labor 4b · Eigene Messwerte melden
 
-Im OctoMesh-Portal von `eg-aa` sind für den Speicher ein Verbrauchs- und ein Erzeugungszählpunkt angelegt. Die Testwerte entstehen im Kommandozeilenprogramm `backend/melde_zaehler.py`. Im EG-AA-Dashboard gibt es bislang keine Eingabe für die Meldung. Das Dashboard dient dem anschließenden Abgleich der D+1-Verteilung.
+### Prüfstand vom 12.12.2026 · Sonnenwerk
 
-Für den lokalen Test erzeugt `plan` die Viertelstundenwerte eines Speichers. Er lädt um 12:00 Uhr Wiener Zeit mit 1 kWh und entlädt um 18:00 Uhr mit 0,8 kWh. Die anderen Intervalle enthalten explizit 0 kWh. An Zeitumstellungstagen umfasst der Plan 92 oder 100 Intervalle je Zählpunkt. Der folgende Aufruf verwendet Beispielnummern und zeigt eine Vorschau im Terminal.
+**In OctoMesh angelegt und zurückgelesen.** Im Mandanten `eg-aa` gehört die Anlage „EG-AA Labor 4b Speicher Sonnenwerk“ zum Beispielkunden **1004 · EG-AA Labor 4b Sonnenwerk**. Beide Zählpunkte haben die Datenquelle `SELF_REPORTED`, den Status `NEW` und einen Aufteilungsfaktor von 100 %. Es gibt noch keinen Teilnahmezeitraum. Vor einer Registrierung die vorhandene Zuordnung prüfen, damit keine doppelten Stammdaten entstehen.
+
+| Zählpunkt | Nummer | Richtung |
+|---|---|---|
+| EG-AA 4b Sonnenwerk Laden | `AT0099980000000000000000000004401` | `consumption` |
+| EG-AA 4b Sonnenwerk Entladen | `AT0099980000000000000000000004402` | `production` |
+
+**Nur lokal getestet.** Im Projektordner unter `outputs/EG-AA-Labor4b-20261212/` liegen außerhalb des Repositories die vier Stammdaten-CSVs mit `rtId`, die Datei `Sonnenwerk.xlsx`, `Messwerte.csv` und fünf JSON-Tagesmeldungen. Die Profile vom 13. bis 17.12.2026 enthalten 5 × 96 Viertelstunden je Richtung, insgesamt 960 Werte. Excel, CSV und JSON stimmen überein. Beide Registrierungen und die Tagesmeldungen wurden mit einem simulierten Adapter geprüft. Alle neun Tests in `backend/test_melde_zaehler.py` bestanden.
+
+**Warum die Live-Prüfung offen ist.** Der lesende Aufruf `POST https://adapter-eg-aa.machasing.com/eg-aa/communityBalance` scheiterte unter Windows und WSL an der DNS-Auflösung des Hostnamens. Der Adapter lieferte daher keinen HTTP-Status. Der Tokenabruf mit `eg-aa-api`, `scope=octo_api` und `acr_values=tenant:eg-aa` gelang. Im Token fehlte die laut FH erforderliche Rolle `MeterReporter`. Die Registrierung über `/registerMeteringPoint` und die Meldung über `/meterReadings` stehen aus. Es wurden keine Messwerte übertragen.
+
+**Vor dem Fortsetzen** mit der Betreuung Adapteradresse, Freischaltung, Meldeclient und Übernahme der bestehenden Zählpunkte samt Kunde und Anlage klären. Der manuelle Teilnahmezeitraum auf [FH-Seite 04](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/04-daten-und-simulation.md) gehört zur Anleitung für simulierte Zähler. Bei der Adapterregistrierung für `SelfReported` den Beginn über `participationFrom` abstimmen und anschließend je Zählpunkt den Zeitraum und die Messanker prüfen.
+
+### Lokale Vorschau und spätere Meldung
+
+Für den lokalen Test erzeugt `plan` die Viertelstundenwerte eines Speichers. Er lädt um 12:00 Uhr Wiener Zeit mit 1 kWh und entlädt um 18:00 Uhr mit 0,8 kWh. Die anderen Intervalle enthalten explizit 0 kWh. An Zeitumstellungstagen umfasst der Plan 92 oder 100 Intervalle je Zählpunkt. Die Beispielnummern unten sind ausschließlich für die lokale Vorschau mit `plan` bestimmt. Für die spätere Meldung die bestätigten Sonnenwerk-Nummern aus der Tabelle verwenden.
 
 ```bash
 cd ~/projekte/eg-aa
@@ -128,8 +143,8 @@ Den Zugang nach der Freischaltung zuerst lesend prüfen. Dieser Aufruf verwendet
 .venv/bin/python backend/melde_zaehler.py zugang
 ```
 
-1. Mit der Betreuung klären, ob die im Portal angelegten Zählpunkte am Melde-Adapter bereits registriert sind. Wenn sie noch registriert werden müssen, `anmelden` anstelle von `plan` verwenden. Der Aufruf registriert die Zählpunkte mit ihrer Richtung und dem Teilnahmestart. Bei gleicher Nummer und Richtung ist die Registrierung laut Kursvertrag wiederholbar.
-2. Für denselben Liefertag `melden` verwenden. Für den vollständigen Tagesplan liegt das Zeitfenster nach Ende des Liefertags und vor dem Meldeschluss um **06:00 Uhr Wiener Zeit am Folgetag**. Der Melde-Adapter bestätigt den fachlichen Status in der Antwort.
+1. Nach der Freigabe den Registrierungsstand prüfen. Bei Bedarf beide bestätigten Nummern mit Richtung, passendem Anzeigenamen, Teilnahmestart und Faktor über `/registerMeteringPoint` anmelden. Bei gleicher Nummer und Richtung ist die Registrierung laut Kursvertrag wiederholbar.
+2. Nur abgeschlossene Viertelstunden ab Teilnahmebeginn senden. Für einen vollständigen Tagesplan liegt das Zeitfenster nach Ende des Liefertags und vor **06:00 Uhr Wiener Zeit am Folgetag**. Für bereits gesperrte Tage (`DAY_FROZEN`) neue Profile für offene Tage erstellen. Der Befehl `melden` erzeugt den Standardplan und liest die JSON-Dateien nicht ein. Für die Sonnenwerk-Profile jeweils den geprüften Tagesinhalt an `/meterReadings` senden. Auch bei HTTP 200 den fachlichen `status` und mögliche Teilfehler prüfen.
 3. Optional lässt sich mit `bilanz` und beiden Nummern die vorläufige Adapterbilanz der letzten vier Intervalle abrufen. Dafür entfällt der Liefertag im Aufruf. Den endgültigen Nachweis nach der abendlichen Verteilung **D+1** im Portal unter **Energiemengen** erbringen. Die gemeldeten Zählpunkte, den Liefertag und die verteilten Mengen festhalten und mit Tagesbilanz und Deckungsgrad im EG-AA-Dashboard abgleichen.
 
 Die lokale Zugriffsmatrix lässt sich mit `.venv/bin/python -m pytest -q backend/test_melde_zaehler.py` reproduzieren. Der simulierte Adapter bestätigt den eigenen `MeterReporter`, weist die fehlende Berechtigung und den falschen Mandanten mit HTTP 403 ab und prüft auch den Fall HTTP 401. Die Zuordnung und Freischaltung im FH-Labor werden anschließend mit `zugang` am echten Adapter geprüft.
