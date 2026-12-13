@@ -27,7 +27,7 @@ flowchart TB
 
 | Workload und Strategie | Pod bei der Prüfung | Image mit Digest im Manifest |
 |---|---|---|
-| Deployment `eg-aa-backend` · RollingUpdate | `eg-aa-backend-56d8d9bbb4-kcjtc` | `ghcr.io/akhlas2/eg-aa:fh-kunden-20261213` |
+| Deployment `eg-aa-backend` · RollingUpdate | `eg-aa-backend-6d5f5db879-n7g4z` | `ghcr.io/akhlas2/eg-aa:fh-logout-20261213` |
 | Deployment `eg-aa-importer` · Recreate | `eg-aa-importer-969cc97fb-jc27w` | `ghcr.io/akhlas2/eg-aa:fh-liefertage-e343014fab` |
 | StatefulSet `eg-aa-postgres` | `eg-aa-postgres-0` | `postgres:16` |
 
@@ -42,6 +42,8 @@ Alle drei Pods liefen mit 1/1 Ready und null Neustarts. Der PVC war `Bound` (loc
 ## Persönlich am FH-Portal anmelden
 
 Im [FH-Dashboard](https://eg-aa-portal.machasing.com/dashboard) **Mit OctoMesh anmelden** wählen und beim FH-Identitätsdienst im Mandanten `eg-aa` anmelden. Der Client `eg-aa-portal` verwendet exakt `https://eg-aa-portal.machasing.com/callback/` und nach dem Logout `https://eg-aa-portal.machasing.com/`. Bei einem Pod-Wechsel erneut anmelden. Die [OIDC-Sequenz und Rollengrenzen](sicherheit.md) erklären, welche Daten verfügbar sind.
+
+**Abmelden** beendet die Portalsitzung. Bei OctoMesh-Anmeldung steht `acr_values=tenant:eg-aa` in der URL von `/connect/endsession`, damit OctoMesh den Client vor der Prüfung des Rücksprungs findet (ID2052). Client-ID, ID-Token und die registrierte Startadresse mit abschließendem `/` bleiben im POST-Formular. Auf der OctoMesh-Seite **Abgemeldet** auf **Zurück zur Anwendung** klicken. Über `/` öffnet sich wieder die Anmeldeseite unter `/dashboard`.
 
 ## Kundenkonto in FH testen
 

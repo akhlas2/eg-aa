@@ -124,6 +124,22 @@ def test_admin_sitzung_logout_und_wiederverwendung(umgebung):
     assert client.get("/auth/session").json()["rolle"] is None
 
 
+@pytest.mark.parametrize("umgebung", ["http://localhost:8000", "https://eg-aa-portal.machasing.com"], indirect=True)
+def test_logout_waehlt_mandanten_in_der_url_und_kehrt_zum_dashboard_zurueck(umgebung):
+    client, anmelden = umgebung
+    origin = str(client.base_url).rstrip("/")
+    _, token, _ = anmelden()
+    antwort = client.post("/auth/logout", headers={"Origin": origin})
+    assert antwort.status_code == 200
+    assert 'action="https://connect.machasing.com/connect/endsession?acr_values=tenant%3Aeg-aa"' in antwort.text
+    assert 'name="client_id" value="eg-aa-portal"' in antwort.text
+    assert f'name="id_token_hint" value="{token}"' in antwort.text
+    assert f'name="post_logout_redirect_uri" value="{origin}/"' in antwort.text
+    assert client.get("/auth/session").json()["rolle"] is None
+    assert client.get("/").headers["location"] == "/dashboard"
+    assert client.get("/dashboard").status_code == 200
+
+
 def test_mitglied_aus_userinfo_sieht_nur_eigene_messreihen(umgebung):
     client, anmelden = umgebung
     callback, _, _ = anmelden({"role": None}, {

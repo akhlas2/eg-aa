@@ -337,7 +337,8 @@ def logout(request: Request):
     antwort = RedirectResponse("/", status_code=303, headers=PRIVAT)
     if sitzung and sitzung.id_token and sitzung.ende > time.time():
         try:
-            ziel = discovery()["end_session_endpoint"]
+            # OctoMesh wählt den Mandanten vor der Auswertung des POST-Formulars.
+            ziel = discovery()["end_session_endpoint"] + "?" + urlencode({"acr_values": f"tenant:{cfg.tenant}"})
         except (httpx.HTTPError, KeyError, TypeError, ValueError):
             ziel = None
         if ziel:
@@ -345,6 +346,7 @@ def logout(request: Request):
             antwort = HTMLResponse(
                 f'<!doctype html><html lang="de"><meta charset="utf-8"><title>Abmelden</title>'
                 f'<form method="post" action="{escape(ziel)}">'
+                f'<input type="hidden" name="client_id" value="{escape(cfg.client)}">'
                 f'<input type="hidden" name="id_token_hint" value="{escape(sitzung.id_token)}">'
                 f'<input type="hidden" name="post_logout_redirect_uri" value="{escape(cfg.origin)}/">'
                 '<button type="submit">Bei OctoMesh abmelden</button></form>'
