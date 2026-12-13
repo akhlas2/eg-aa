@@ -2,11 +2,11 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Prüfprotokoll](m3-testprotokoll.md) · [Cluster](fh-deployment.md)
 
-**12.12.2026 · Team AA** · Die eigene EG-Anwendung läuft im FH-Cluster. Der Dienstclient kann die historische EG-Bilanz abrufen. Bis zur integrierten M3-Demo fehlt die Kette vom echten AIT-Modell über den gemeinsamen IMC-Testmarkt bis zum nachweisbaren Trace. Die technische Bereitstellung einzelner Komponenten ist keine formale Abnahme.
+**13.12.2026 · Team AA** · Die [Kundenverwaltung und persönliche Energieansicht](fh-deployment.md#kundenkonto-in-fh-testen) laufen lokal und in FH. Der erste persönliche FH-Durchlauf vom Admin bis zum Kundenlogin steht aus. Der Dienstclient kann die historische EG-Bilanz abrufen. Bis zur integrierten M3-Demo fehlt die Kette vom echten AIT-Modell über den gemeinsamen IMC-Testmarkt bis zum nachweisbaren Trace. Die technische Bereitstellung einzelner Komponenten ist keine formale Abnahme.
 
 ## Nachweisgrundlage
 
-Quellstand [ce94e09](https://github.com/akhlas2/eg-aa/tree/ce94e09), automatisierte Tests, lesende Kubernetes- und SQL-Prüfungen und reale HTTPS-Aufrufe. Der [Prüfbericht](m3-testprotokoll.md#prüfung-am-12122026) trennt den aktuellen Stand von früheren Demonstrationen. Für die Aufgaben gilt der [geprüfte FH-Stand f33b111](https://github.com/fhgerald/vsct-lab-studierende/tree/f33b11128770e7d28fa824e86ffaa077a0591038) einschließlich Seiten 00–13 und [Laborbeispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/README.md). Hinzu kommen die bereitgestellten Teams-Aufträge vom 11.11. und 27.11. sowie der INFRA-Servicekatalog vom 26.11. Neuere Teams-Beschlüsse und formale Bewertungen sind hier nicht belegt.
+Bisheriger Nachweis zum Quellstand [ce94e09](https://github.com/akhlas2/eg-aa/tree/ce94e09), automatisierte Tests, lesende Kubernetes- und SQL-Prüfungen und reale HTTPS-Aufrufe. Der [Prüfbericht](m3-testprotokoll.md#prüfung-am-12122026) trennt den aktuellen Stand von früheren Demonstrationen. Für die Aufgaben gilt der [geprüfte FH-Stand f33b111](https://github.com/fhgerald/vsct-lab-studierende/tree/f33b11128770e7d28fa824e86ffaa077a0591038) einschließlich Seiten 00–13 und [Laborbeispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/README.md). Hinzu kommen die bereitgestellten Teams-Aufträge vom 11.11. und 27.11. sowie der INFRA-Servicekatalog vom 26.11. Neuere Teams-Beschlüsse und formale Bewertungen sind hier nicht belegt.
 
 ## Meilensteine
 

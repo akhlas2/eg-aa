@@ -2,7 +2,7 @@
 
 [Applikationsdesign und Fachmodell](architektur.md) · [Schnittstellen](schnittstellen.md) · [M3-Testprotokoll](m3-testprotokoll.md) · [FH-Bereitstellung](fh-deployment.md)
 
-**Stand 12.12.2026** · Das Modell umfasst die produktiv erreichbaren FH-Routen im Labor, den lokalen Simulator und die Vertrauensgrenzen zu den Partnern. [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix) · [FH-Bestand](fh-deployment.md)
+**Stand 13.12.2026** · Das Modell umfasst die produktiv erreichbaren FH-Routen im Labor, den lokalen Simulator und die Vertrauensgrenzen zu den Partnern. [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix) · [FH-Bestand](fh-deployment.md)
 
 ## Datenklassifikation
 
@@ -99,6 +99,12 @@ sequenceDiagram
 ```
 
 Der Portal-Client ist an `eg-aa` gebunden. Der Code prüft `tenant_id`, sofern vorhanden, und fordert den Mandanten beim Login und beim Code-Tausch explizit an. Die Sitzung läuft bis zum ID-Token-Ablauf oder maximal eine Stunde. Ihr zufälliger Schlüssel liegt im Cookie mit `SameSite=Lax`, in FH zusätzlich `Secure` und `__Host-`. Ein Neustart verwirft den prozesslokalen Zustand. Mehrere Replikate hätten getrennte Sitzungen. Logout prüft den Origin. Für ausgewählte Schreibaktionen verlangt das Backend `X-EG-AA-Action: 1`.
+
+### EG-AA-Kundenkonten
+
+Nur OIDC-Admins verwalten Zugänge für bestehende Kunden. Das Backend bindet jede Kundensitzung an Mandant, Kundennummer und OctoMesh-ID und prüft die Anlagenzuordnung bei jedem Datenabruf. Kunden erhalten keine allgemeinen Messreihen- oder Adminrechte. Ein EG-AA-Konto vergibt keine OctoMesh-Rolle.
+
+Die Datenbank speichert Salz und scrypt-Hash. Anmeldung und Passwortwechsel erlauben pro Prozess innerhalb einer Minute fünf Fehlversuche je Kundennummer und insgesamt 30. Passwortwechsel, Reset und Sperre beenden die bisherigen Sitzungen dieses Kontos. Sitzungsdauer höchstens eine Stunde. In FH gelten HTTPS, Host-Cookie und die getrennte FH-Datenbank. Bei mehreren Replikaten müssten Sitzungen, Sperren und Fehlversuche gemeinsam verwaltet werden.
 
 ### Dienstidentitäten
 

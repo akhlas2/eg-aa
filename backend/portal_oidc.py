@@ -69,8 +69,9 @@ class Anmeldung:
 class Sitzung:
     benutzer: Benutzer
     name: str
-    id_token: str
+    id_token: str | None
     ende: float
+    kundenkonto: tuple[str, str] | None = None
 
 
 ausstehend: OrderedDict[str, Anmeldung] = OrderedDict()
@@ -108,12 +109,38 @@ def speichern(daten: OrderedDict[str, Eintrag], key: str, wert: Eintrag) -> None
         daten[key] = wert
 
 
+def kundenlogin_aktiv(request: Request) -> bool:
+    """Getrennte Freigaben für Loopback und das HTTPS-Portal hinter dem FH-Ingress."""
+    from dashboard_demo import dashboard_loopback
+    if os.getenv("EG_KUNDENLOGIN") == "fh":
+        return (
+            os.getenv("DASHBOARD_DEV_MODE") == "0" and os.getenv("EG_PARTNER_TEST") == "0"
+            and os.getenv("OIDC_POST_LOGOUT_REDIRECT_URI") == "https://eg-aa-portal.machasing.com/"
+            and os.getenv("EG_POSTGRES_HOST") == "eg-aa-postgres"
+            and os.getenv("EG_POSTGRES_PORT") == "5432"
+            and request.url.netloc == "eg-aa-portal.machasing.com"
+            and request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+            and "authorization" not in request.headers and "x-api-key" not in request.headers
+        )
+    return (
+        os.getenv("EG_KUNDENLOGIN") == "1"
+        and os.getenv("DASHBOARD_DEV_MODE") != "1"
+        and os.getenv("OIDC_POST_LOGOUT_REDIRECT_URI") == "http://localhost:8000/"
+        and os.getenv("EG_POSTGRES_HOST", "127.0.0.1") == "127.0.0.1"
+        and os.getenv("EG_POSTGRES_PORT", "55432") == "55432"
+        and request.url.netloc == "localhost:8000"
+        and dashboard_loopback(request)
+    )
+
+
 def aktuelle_sitzung(request: Request, cfg: Einstellungen) -> Sitzung | None:
     if not cfg.richtiger_host(request):
         return None
     key = request.cookies.get(cfg.cookie("portal"), "")
     with sperre:
         sitzung = sitzungen.get(key)
+        if sitzung and sitzung.kundenkonto and not kundenlogin_aktiv(request):
+            return None
         if sitzung and sitzung.ende <= time.time():
             sitzungen.pop(key)
             return None
@@ -184,6 +211,8 @@ def sitzungsstatus(request: Request, response: Response):
     cfg = einstellungen()
     sitzung = aktuelle_sitzung(request, cfg)
     return {
+        "kundenlogin": kundenlogin_aktiv(request),
+        "kundenkonto": bool(sitzung and sitzung.kundenkonto),
         "aktiv": True, "anmelden": cfg.origin + "/auth/login",
         "rolle": sitzung.benutzer.rolle if sitzung else None,
         "name": sitzung.name if sitzung else None,
@@ -306,7 +335,7 @@ def logout(request: Request):
         sitzung = sitzungen.pop(request.cookies.get(cfg.cookie("portal"), ""), None)
         ausstehend.pop(request.cookies.get(cfg.cookie("login"), ""), None)
     antwort = RedirectResponse("/", status_code=303, headers=PRIVAT)
-    if sitzung and sitzung.ende > time.time():
+    if sitzung and sitzung.id_token and sitzung.ende > time.time():
         try:
             ziel = discovery()["end_session_endpoint"]
         except (httpx.HTTPError, KeyError, TypeError, ValueError):

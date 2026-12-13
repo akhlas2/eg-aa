@@ -2,7 +2,23 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Betrieb](betrieb.md) · [Schnittstellen](schnittstellen.md) · [Projektstand](projektstand.md)
 
-Im [FH-Portal](https://eg-aa-portal.machasing.com/dashboard) und [lokal](http://localhost:8000/dashboard) **Anmelden** wählen. Das persönliche Konto bestimmt die Ansicht. `EnergyCommunityManagement` öffnet die sieben Adminbereiche dieses Rundgangs. `EnergyCommunityReporting` öffnet **Meine Messreihen**. Die Liste bleibt ohne Zuordnung leer. In FH fehlt die Mitgliederdatei noch. **Abmelden** beendet die Sitzung. [Berechtigungen](schnittstellen.md#benutzer-und-dienstzugriffe)
+Im [FH-Portal](https://eg-aa-portal.machasing.com/dashboard) und [lokal](http://localhost:8000/dashboard) **Mit OctoMesh anmelden** wählen. Das persönliche Konto bestimmt die Ansicht. `EnergyCommunityManagement` öffnet die Adminbereiche dieses Rundgangs. `EnergyCommunityReporting` öffnet **Meine Messreihen**. Die Liste bleibt ohne Zuordnung leer. In FH fehlt die Mitgliederdatei noch. **Abmelden** beendet die Sitzung. [Berechtigungen](schnittstellen.md#benutzer-und-dienstzugriffe)
+
+Unter [Kundenverwaltung](betrieb.md#kundenverwaltung-im-dashboard) richten persönlich angemeldete Admins Zugänge für vorhandene OctoMesh-Kunden ein. Im Bereich **Als Kunde anmelden** die Kundennummer und das Passwort der jeweiligen Umgebung eingeben. [FH-Selbsttest](fh-deployment.md#kundenkonto-in-fh-testen). Der Wechsel über [Passwort ändern](betrieb.md#persönliches-kundenpasswort) ist freiwillig.
+
+Unter **Energie und Abrechnung** ein Datum wählen. **Tag** öffnet die einzelnen Messwerte aus OctoMesh. **Monat** zeigt den Kalendermonat mit einer Zeile pro Tag, **Jahr** das Kalenderjahr mit einer Zeile pro Monat. Zum Testen mit Konto 1002 den 10.12.2026 wählen und den Tageswert mit dem 10. Dezember in der Monatsansicht vergleichen. Der Dezemberwert in der Jahresansicht entspricht der Monatsübersicht.
+
+**Meine Abrechnungsvorschau** verwendet die gespeicherten PostgreSQL-Tagessummen bis zum letzten laut Importplan abgeschlossenen Liefertag. Laufende Zeiträume tragen einen Stichtag. OctoMesh liefert die aktuelle Zuordnung, die Teilnahmezeiträume und die aktuellen Demotarife. Die Vorschau addiert die täglich auf Cent gerundeten Kosten für EG-Bezug und die Gutschriften für verteilte Erzeugung. Überwiegt die Gutschrift, erscheint ein Guthaben. Die Beträge sind vorläufig. Historische Tarifgültigkeit und Marktgeschäfte sind darin nicht berücksichtigt.
+
+Tage ohne Teilnahme zählen nicht mit. Fehlende Register, unpassende Messreihen oder eine unvollständige Anzahl abrechenbarer Intervalle lassen die betroffene Summe offen. Sind EG-Mengen oder dafür benötigte Preise unvollständig, bleibt auch der Saldo offen.
+
+**Meine Anlagen und Zählpunkte** gruppiert die eigenen Verbraucher und Erzeuger nach Anlage. Angezeigt werden Nummer, Status, Datenquelle und, soweit hinterlegt, erste Teilnahme und Teilnahmefaktor. Die Zuordnung stammt aus der angemeldeten Sitzung und den aktuellen OctoMesh-Stammdaten. Auch an Tagen vor der Teilnahme bleiben die zugeordneten Anlagen sichtbar. Ein Strich steht für einen nicht verfügbaren Wert.
+
+**Mein Tagesverlauf** zeigt Verbrauch und Erzeugung je Viertelstunde in Wiener Zeit. Wähle **Alle eigenen Zählpunkte** oder einen einzelnen Zählpunkt mit Teilnahme am Liefertag. Wechsle zwischen **Gesamt** und **Nur EG-Anteil**. Der EG-Anteil umfasst den Bezug aus der Gemeinschaft und die darin verteilte Erzeugung. Für die verteilte Erzeugung wird der Überschuss abgezogen.
+
+Unter **Viertelstunden als Tabelle** stehen die Werte mit bis zu sechs Nachkommastellen. Die Tageskarten runden auf drei Stellen. Der Intervallbeginn wird bei der Zeitumstellung im Herbst mit UTC-Offset ergänzt. Je Tag gibt es 92, 96 oder 100 Intervalle. Fehlt bei einem teilnehmenden Zählpunkt ein benötigter Wert oder ist die Qualität nicht L1 oder L2, bleibt die betroffene Kurve an dieser Stelle offen. Außerhalb der Teilnahme erscheint ebenfalls ein Strich. Echte Nullwerte werden als 0,000 kWh angezeigt.
+
+**Meine Tarife** zeigt die aktuellen EG-Demotarife für Bezug und verteilte Erzeugung. Die Euro-Vorschau verwendet nur die jeweilige EG-Menge und dieselbe Berechnung wie die Grundabrechnung. Bei fehlendem Tarif oder unvollständiger Messreihe bleibt der betreffende Betrag offen. Die Vorschau belegt keine historische Tarifgültigkeit.
 
 Die Screenshots zeigen den lokalen Stand vom 05.12.2026. Die Texte beschreiben auch die später ergänzte Anzeige der Teilnahme und fehlender Werte. Sie zeigen Messdaten aus der Laborumgebung sowie den lokalen Testmarkt. Kunden-, Zählpunkt- und Positionskennungen sind in den Bildern anonymisiert.
 

@@ -4,7 +4,7 @@ Team AA entwickelt im Labor Verteilte Systeme und Cloud-Technologien der FH Salz
 
 ## Projektstand
 
-**12.12.2026** · Im [FH-Portal](https://eg-aa-portal.machasing.com/dashboard) mit dem persönlichen FH-Konto anmelden. Das Portal, der [Health-Check](https://eg-aa-backend.machasing.com/healthz) und die [geschützte Tagessummen-API](docs/ait-tagessummen.md) laufen im Namespace `grp-eg-aa`. Die ausgehende Prognose und der Handel wurden mit lokalen Partnerdiensten erprobt. Der gemeinsame Testmarkt steht aus.
+**13.12.2026** · Im [FH-Portal](https://eg-aa-portal.machasing.com/dashboard) als Admin über OctoMesh oder als Kunde mit EG-AA-Kundennummer und Passwort anmelden. [Konto anlegen und testen](docs/fh-deployment.md#kundenkonto-in-fh-testen). Das Portal, der [Health-Check](https://eg-aa-backend.machasing.com/healthz) und die [geschützte Tagessummen-API](docs/ait-tagessummen.md) laufen im Namespace `grp-eg-aa`. Die ausgehende Prognose und der Handel wurden mit lokalen Partnerdiensten erprobt. Der gemeinsame Testmarkt steht aus.
 
 [Meilensteine und priorisierte Aufgaben](docs/projektstand.md) · [Prüfprotokoll](docs/m3-testprotokoll.md) · [FH-Auftrag](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/08-team-energiegemeinschaft.md)
 

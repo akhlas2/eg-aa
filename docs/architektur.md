@@ -12,11 +12,12 @@ flowchart TB
     AIT["AIT-Dienstclient"] -->|GET Tagessummen| Api
     subgraph EG["FH · grp-eg-aa"]
         subgraph App["Ein FastAPI-Backend"]
-            Web["Dashboard und OIDC-Sitzung"] --> F["Rollen, Qualität, Bilanz, Abrechnung"]
+            Web["Dashboard und Portal-Sitzung"] --> F["Rollen, Qualität, Bilanz, Abrechnung"]
             Api["AIT-Tokenprüfung und D−2-Filter"]
         end
         I["Automatischer Importer"] -->|Tagessummen und Laufprotokoll| DB[("PostgreSQL 16")]
         DB -->|Register je Tag| Api
+        DB -->|Kundenkonten| Web
         DB -->|Historie und Profile| F
         F -->|Detailimport auf Anforderung| DB
     end
@@ -38,7 +39,7 @@ Durchgezogene Pfeile zeigen Datenbezüge und Aufrufe im realen Betrieb. Der AIT-
 | Dashboard, API und Sitzung | FastAPI auf `localhost:8000` | `eg-aa-backend` auf 8080 hinter dem [Service und drei Ingressen](fh-deployment.md) |
 | Daten | Compose-Importer und PostgreSQL auf lokalem Volume, vom Host über 55432 | Eigenständiger Importer, PostgreSQL über Headless Service und PVC |
 | Partner | `local_partner_test` auf 8001, Aufträge und Geschäfte im RAM | AIT liest freigegebene Historie. Ausgehende Partnerziele fehlen |
-| Zugang | Persönliches OIDC, separater Entwicklungsmodus bei fehlender OIDC-Konfiguration | Persönliches OIDC, beide Testmodi aus. Keine eigene Dashboard-Instanz |
+| Zugang | OctoMesh-OIDC und lokale EG-AA-Kundenkonten | OctoMesh-OIDC und separate EG-AA-Kundenkonten in FH. Beide Testmodi aus |
 
 ## Ein Liefertag von der Messung bis zur Abrechnung
 

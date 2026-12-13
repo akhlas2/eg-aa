@@ -52,6 +52,78 @@
     .marke strong { display: block; font-size: 18px; line-height: 1.15; }
     .marke small { display: block; color: var(--muted); font-size: 12px; }
     .demo-rollen { margin-inline-start: auto; }
+    #portal-anmeldung.mit-kunde { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px; max-width:980px; }
+    #portal-anmeldung.mit-kunde[hidden] { display:none; }
+    #portal-anmeldung.mit-kunde .bereich { margin:0; }
+    #portal-anmeldung.mit-kunde h1 { font-size:clamp(23px,3vw,31px); overflow-wrap:anywhere; }
+    #portal-anmeldung.mit-kunde #portal-anmelden { display:inline-block; padding:10px 18px; border-radius:9px; color:#4a2d8d; background:#f1ebfa; font-weight:600; text-decoration:none; }
+    #kundentag { margin-top:12px; }
+    #kunden-auswahl.untermenue { margin:0; }
+    #kunden-auswahl button { padding:9px 18px; }
+    #meine-periode { margin:20px 0; }
+    #meine-periode .saldo { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:16px 18px; background:#f6f3fc; border-radius:12px; }
+    #meine-periode .saldo h2 { font-size:18px; margin:0; }
+    #meine-periode .saldo strong { font-size:22px; color:#4a2d8d; }
+    #meine-periode .saldo p { margin:4px 0 0; }
+    #meine-periode .tabellenbereich { max-height:430px; border:1px solid var(--border); border-radius:12px; }
+    #meine-periode thead th { position:sticky; top:0; background:#f6f5fa; }
+    #perioden-werte { font-variant-numeric:tabular-nums; white-space:nowrap; }
+    #perioden-werte th { font-weight:600; }
+    #perioden-werte .ohne { text-align:left; color:var(--muted); font-style:italic; }
+    #perioden-werte .offen { background:#fff8e9; }
+    #perioden-werte tr:last-child > * { border-bottom:0; }
+    @media (max-width:760px) {
+      #meine-periode table, #perioden-werte { display:block; }
+      #meine-periode thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      #perioden-werte tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:8px; border-top:1px solid var(--border); }
+      #perioden-werte tr:first-child { border:0; }
+      #perioden-werte :is(th,td) { text-align:left; padding:0; border:0; white-space:normal; font-size:14px; }
+      #perioden-werte th, #perioden-werte .ohne { grid-column:1/-1; }
+      #perioden-werte td[data-feld]::before { content:attr(data-feld); display:block; color:var(--muted); font-size:12px; }
+    }
+    #mein-profil { margin-top:24px; padding:0 0 20px; border-block:1px solid var(--border); }
+    #mein-profil .steuerung > div { max-width:100%; min-width:0; }
+    #mein-profil select { width:100%; }
+    #profil-info { margin:12px 0 0; }
+    #profil-legende { margin-top:10px; }
+    #mein-profil .tabellenbereich { max-height:360px; margin-top:10px; }
+    #mein-profil thead th { position:sticky; top:0; background:#f6f5fa; }
+    #profil-werte { font-variant-numeric:tabular-nums; }
+    @media (max-width:620px) {
+      #mein-profil .steuerung > div { width:100%; }
+      #mein-profil .abrechnung :is(th,td) { font-size:13px; padding:9px 5px; }
+    }
+    #kundentag .tarifpaar { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:14px; }
+    #kundentag .tarif { padding:15px 18px; border-left:4px solid var(--accent); background:#f7f5fc; border-radius:4px 12px 12px 4px; }
+    #kundentag .tarif:last-child { background:#f1faf6; border-color:var(--angebot); }
+    #kundentag .tarif strong { display:block; font-size:21px; margin:4px 0; font-variant-numeric:tabular-nums; }
+    #kundentag h2 { margin:24px 0 12px; }
+    #kundentag .tarif p { margin:0; }
+    #kunden-punkte article { border:1px solid var(--border); border-radius:13px; overflow:hidden; margin-bottom:16px; }
+    #kunden-punkte header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:14px; background:#f6f5fa; }
+    #kunden-punkte h3 { font-size:17px; margin:0; overflow-wrap:anywhere; }
+    #kunden-punkte .anlage-typ { font-size:13px; color:var(--muted); }
+    #kunden-punkte .punktname { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    #kunden-punkte .punktname span { font-size:12px; background:#f2effa; color:#4a2d8d; padding:2px 8px; border-radius:12px; }
+    #kunden-punkte .punktname .erzeugung { color:#10604e; background:#def6ec; }
+    #kunden-punkte table { width:100%; }
+    #kunden-punkte td { padding:14px; font-variant-numeric:tabular-nums; }
+    #kunden-punkte td small { display:block; margin-top:4px; font-size:13px; overflow-wrap:anywhere; color:var(--muted); }
+    #kunden-punkte tr:last-child td { border-bottom:0; }
+    #kunden-punkte .ohne-punkte { padding:0 14px; }
+    @media (max-width:760px) {
+      #kunden-punkte table, #kunden-punkte tbody { display:block; }
+      #kunden-punkte thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      #kunden-punkte tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:12px; gap:8px 6px; border-top:1px solid var(--border); }
+      #kunden-punkte td { padding:0; border:0; text-align:left; font-size:13px; overflow-wrap:anywhere; }
+      #kunden-punkte td:first-child { grid-column:1/-1; }
+      #kunden-punkte td[data-feld]::before { content:attr(data-feld); display:block; color:var(--muted); font-size:12px; }
+    }
+    #kundenlogin input { width:100%; margin-bottom:16px; }
+    #kundenlogin button { width:100%; }
+    #kundenlogin p:empty { margin:0; }
+    #kundentag .kennzahlen { grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); }
+    #kundentag .kennzahl { grid-column:auto; }
     .portal-zugang { margin-inline-start: auto; }
     .portal-zugang form { display: inline-block; margin-inline-start: 8px; }
     .demo-auswahl { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -415,6 +487,44 @@
       .dashboard-tabs { column-gap: 9px; }
       .dashboard-tabs button { font-size: 13px; padding: 8px 4px; }
     }
+    #ansicht-konten .steuerung { justify-content:space-between; margin-bottom:16px; }
+    #ansicht-konten .steuerung > div:first-child { width:min(340px,100%); }
+    #konto-suche { width:100%; }
+    #kontenliste { width:100%; border-collapse:collapse; text-align:left; }
+    #kontenliste :is(td,th) { padding:13px 10px; border-bottom:1px solid var(--border); }
+    #kontenliste th { color:var(--muted); font-size:13px; background:#f7f6fb; }
+    #kontenliste tr:last-child td { border-bottom:0; }
+    #kontenliste td:nth-child(2) { font-weight:600; overflow-wrap:anywhere; }
+    #kontenliste :is(td,th):last-child { text-align:right; }
+    .konto-status { display:inline-block; padding:4px 10px; border-radius:20px; font-size:13px; background:#f0eff5; color:var(--muted); }
+    .konto-status.aktiv { color:#10604e; background:#def6ec; }
+    .konto-status.gesperrt, .konto-status.abweichend { color:#982b1e; background:#ffebe7; }
+    #kontenliste button { padding:7px 12px; font-size:14px; margin:3px; }
+    button.konto-sperren { color:#aa3023; background:#fff3ef; border-color:#ffd4cd; }
+    #konto-dialog { color:var(--text); width:min(460px,94vw); border:none; padding:25px; border-radius:16px; }
+    #konto-dialog::backdrop { background:rgba(22,12,43,.48); }
+    #konto-dialog .steuerung { margin-top:22px; justify-content:flex-end; }
+    #konto-geheimnis { width:100%; background:#f6f5fa; font-family:monospace; }
+    @media (max-width:760px) {
+      #kontenliste, #konten-zeilen { display:block; }
+      #kontenliste thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+      #kontenliste tr { display:grid; grid-template-columns:1fr auto; padding:12px 0; border-top:1px solid var(--border); }
+      #kontenliste td { border:0; padding:2px; }
+      #kontenliste td:first-child { font-size:13px; color:var(--muted); }
+      #kontenliste td:nth-child(2) { grid-row:2; }
+      #kontenliste td:nth-child(3) { grid-column:2; grid-row:1/3; align-self:center; }
+      #kontenliste td:last-child { grid-column:1/-1; text-align:left; margin-top:6px; }
+      #kontenliste button { margin-left:0; }
+    }
+    #pw-bereich { max-width:540px; }
+    #pw-bereich h1 { font-size:clamp(24px,4vw,32px); }
+    #pw-formular input { width:100%; margin-bottom:16px; }
+    #pw-fehler:empty, #pw-erfolg:empty { display:none; }
+    #pw-hilfe { margin-top:14px; color:var(--muted); font-size:14px; }
+    #pw-hilfe summary { cursor:pointer; color:var(--accent); font-weight:600; }
+    #pw-erfolg { color:var(--angebot); font-weight:600; }
+    #pw-oeffnen { font-size:14px; margin:4px; }
+    @media (max-width:520px) { #portal-identitaet { display:block; } }
   </style>
 </head>
 <body>
@@ -425,6 +535,7 @@
         <div><strong>EG-AA</strong><small>Energiemonitor</small></div>
         <div class="portal-zugang" id="portal-zugang" hidden>
           <span id="portal-identitaet"></span>
+          <button type="button" class="sekundaer" id="pw-oeffnen" hidden>Passwort ändern</button>
           <form id="portal-abmelden" action="/auth/logout" method="post" hidden>
             <button type="submit">Abmelden</button>
           </form>
@@ -445,6 +556,7 @@
           <button id="tab-datenqualitaet" type="button" role="tab" aria-selected="false" aria-controls="ansicht-datenqualitaet" tabindex="-1">Datenqualität</button>
           <button id="tab-zaehlpunkte" type="button" role="tab" aria-selected="false" aria-controls="ansicht-zaehlpunkte" tabindex="-1">Zählpunkte</button>
           <button id="tab-abrechnung" type="button" role="tab" aria-selected="false" aria-controls="ansicht-abrechnung" tabindex="-1">Grundabrechnung</button>
+          <button id="tab-konten" type="button" role="tab" aria-selected="false" aria-controls="ansicht-konten" tabindex="-1" hidden>Kundenverwaltung</button>
           <button id="tab-prognose" type="button" role="tab" aria-selected="false" aria-controls="ansicht-prognose" tabindex="-1">Prognose und Handel</button>
         </div>
       </nav>
@@ -456,6 +568,43 @@
       <h1>EG-AA Energiegemeinschaft</h1>
       <p id="portal-status" role="status">Melde dich mit deinem persönlichen OctoMesh-Konto an.</p>
       <a id="portal-anmelden" href="/auth/login" hidden>Anmelden</a>
+    </section>
+    <section class="bereich" id="kundenlogin" hidden>
+      <h2>Als Kunde anmelden</h2>
+      <p class="hinweis">Verwende deine Kundennummer und dein EG-AA-Passwort.</p>
+      <form method="post" action="/auth/kunde" id="kunden-formular">
+        <label for="kunden-nummer">Kundennummer</label>
+        <input id="kunden-nummer" autocomplete="username" inputmode="numeric" pattern="[0-9]{1,20}" required>
+        <label for="kunden-passwort">Passwort</label>
+        <input id="kunden-passwort" type="password" autocomplete="current-password" maxlength="128" required>
+        <button type="submit">Meine Energiedaten öffnen</button>
+        <p id="kunden-fehler" class="statuszeile fehler" role="alert"></p>
+      </form>
+      <details id="pw-hilfe">
+        <summary>Passwort vergessen?</summary>
+        <p>Wende dich mit deiner Kundennummer an die EG-AA-Administration. Nach der Identitätsprüfung bekommst du ein neues Startpasswort. Dein bisheriges Passwort brauchst du dafür nicht mitzuteilen.</p>
+      </details>
+    </section>
+  </main>
+
+  <main id="pw-bereich" hidden>
+    <section class="bereich">
+      <h1 id="pw-titel">Passwort ändern</h1>
+      <p class="hinweis" id="pw-info"></p>
+      <form method="post" action="/auth/kunde/passwort" id="pw-formular">
+        <label id="pw-aktuell-label" for="pw-aktuell">Aktuelles Passwort</label>
+        <input id="pw-aktuell" type="password" autocomplete="current-password" maxlength="128" required>
+        <label for="pw-neu">Neues Passwort</label>
+        <p class="hinweis" id="pw-regel">15 bis 128 Zeichen. Verwende ein eigenes Passwort für diesen Zugang.</p>
+        <input id="pw-neu" type="password" autocomplete="new-password" maxlength="128" minlength="15" aria-describedby="pw-regel" required>
+        <label for="pw-wiederholen">Neues Passwort wiederholen</label>
+        <input id="pw-wiederholen" type="password" autocomplete="new-password" maxlength="128" minlength="15" required>
+        <div class="steuerung">
+          <button id="pw-speichern" type="submit">Passwort speichern</button>
+          <button id="pw-abbrechen" class="sekundaer" type="button">Abbrechen</button>
+        </div>
+        <p id="pw-fehler" class="fehler" role="alert"></p>
+      </form>
     </section>
   </main>
 
@@ -993,6 +1142,45 @@
         </div>
       </section>
     </section>
+    <section id="ansicht-konten" role="tabpanel" aria-labelledby="tab-konten" hidden>
+      <header class="seitenkopf">
+        <div><h1>Kundenverwaltung</h1>
+          <p class="hinweis">Portalzugänge für bestehende Kunden in EG-AA. Die OctoMesh-Konten bleiben unverändert.</p>
+        </div>
+        <button type="button" class="sekundaer" id="konten-neuladen">Aktualisieren</button>
+      </header>
+      <section class="bereich">
+        <div class="steuerung">
+          <div><label for="konto-suche">Kunde suchen</label>
+            <input id="konto-suche" type="search" placeholder="Name oder Kundennummer" autocomplete="off"></div>
+          <div><label for="konto-filter">Kontostatus</label>
+            <select id="konto-filter"><option value="">Alle Kunden</option><option value="aktiv">Aktiv</option>
+              <option value="gesperrt">Gesperrt</option><option value="fehlt">Ohne Konto</option></select></div>
+        </div>
+        <p id="konten-hinweis" class="hinweis" role="status"></p>
+        <table id="kontenliste" aria-label="EG-AA-Kundenkonten" hidden>
+          <thead><tr><th>Nr.</th><th>Kunde</th><th>Kontostatus</th><th>Aktionen</th></tr></thead>
+          <tbody id="konten-zeilen"></tbody>
+        </table>
+      </section>
+      <dialog id="konto-dialog" aria-labelledby="konto-titel">
+        <h2 id="konto-titel"></h2>
+        <strong id="konto-person"></strong>
+        <p id="konto-text"></p>
+        <div id="konto-ausgabe" hidden>
+          <label for="konto-geheimnis">Neues Passwort</label>
+          <input readonly id="konto-geheimnis" type="password" autocomplete="off">
+          <p class="hinweis" id="konto-kopie" role="status"></p>
+        </div>
+        <p class="fehler" role="alert" id="konto-fehler"></p>
+        <div class="steuerung">
+          <button type="button" id="konto-schliessen" class="sekundaer">Abbrechen</button>
+          <button type="button" id="konto-sicht" class="sekundaer" hidden>Anzeigen</button>
+          <button type="button" id="konto-kopieren" hidden>Kopieren</button>
+          <button type="button" id="konto-bestaetigen"></button>
+        </div>
+      </dialog>
+    </section>
     <section id="ansicht-prognose" role="tabpanel" aria-labelledby="tab-prognose" hidden>
       <header class="seitenkopf">
         <div><h1>Prognose und Handel</h1><p class="hinweis">Von der Prognose für einen Liefertag zur passenden Position</p></div>
@@ -1068,6 +1256,7 @@
   </main>
 
   <main id="mitglied-dashboard" hidden>
+    <p id="pw-erfolg" role="status"></p>
     <header class="seitenkopf">
       <div>
         <h1>Meine Messreihen</h1>
@@ -1081,9 +1270,86 @@
           <label for="mitglied-datum">Liefertag</label>
           <input type="date" id="mitglied-datum" value="2026-10-23" required>
         </div>
-        <button type="submit" id="mitglied-laden">Messreihen prüfen</button>
+        <div id="kunden-auswahl">
+          <button type="submit" id="mitglied-laden" data-zeitraum="tag">Messreihen prüfen</button>
+          <button type="submit" data-zeitraum="monat" hidden>Monat</button>
+          <button type="submit" data-zeitraum="jahr" hidden>Jahr</button>
+        </div>
       </form>
       <p class="statuszeile" id="mitglied-status" role="status"></p>
+      <div id="kundentag" hidden>
+        <dl class="kennzahlen">
+          <div class="kennzahl"><dt>Verbrauch gesamt</dt><dd class="kennzahl-wert" id="mein-verbrauch"></dd></div>
+          <div class="kennzahl"><dt>Davon aus der EG</dt><dd class="kennzahl-wert" id="mein-bezug"></dd><dd class="hinweis" id="meine-kosten"></dd></div>
+          <div class="kennzahl"><dt>Erzeugung gesamt</dt><dd class="kennzahl-wert" id="meine-erzeugung"></dd></div>
+          <div class="kennzahl"><dt>Davon in der EG verteilt</dt><dd class="kennzahl-wert" id="meine-einspeisung"></dd><dd class="hinweis" id="meine-gutschrift"></dd></div>
+        </dl>
+        <section id="meine-periode" aria-labelledby="periode-titel" hidden>
+          <div class="saldo">
+            <div>
+              <h2 id="periode-titel">Meine Abrechnungsvorschau</h2>
+              <p class="hinweis" id="periode-formel"></p>
+            </div>
+            <strong id="periode-saldo"></strong>
+          </div>
+          <p class="hinweis" id="periode-hinweis"></p>
+          <h2 id="periode-gliederung"></h2>
+          <div class="tabellenbereich" tabindex="0" role="region" aria-labelledby="periode-gliederung">
+            <table class="abrechnung" aria-labelledby="periode-gliederung">
+              <thead><tr id="perioden-spalten"></tr></thead>
+              <tbody id="perioden-werte"></tbody>
+            </table>
+          </div>
+        </section>
+        <div id="mein-tag-inhalt">
+          <section id="mein-profil" aria-labelledby="profil-titel" hidden>
+            <h2 id="profil-titel">Mein Tagesverlauf</h2>
+            <div class="steuerung">
+              <div>
+                <label for="profil-punkt">Zählpunkt</label>
+                <select id="profil-punkt"></select>
+              </div>
+              <div>
+                <label for="profil-menge">Energiemenge</label>
+                <select id="profil-menge">
+                  <option value="gesamt_kwh">Gesamt</option>
+                  <option value="anteil_kwh">Nur EG-Anteil</option>
+                </select>
+              </div>
+            </div>
+            <p id="profil-info" class="hinweis" role="status"></p>
+            <ul class="diagramm-legende" id="profil-legende"></ul>
+            <div class="diagramm-rahmen" id="profil-rahmen">
+              <svg id="profil-kurve" class="bilanzdiagramm" role="img" aria-labelledby="profil-titel profil-info"></svg>
+            </div>
+            <details class="werte-details">
+              <summary>Viertelstunden als Tabelle</summary>
+              <div class="tabellenbereich">
+                <table class="abrechnung" aria-labelledby="profil-titel profil-info">
+                  <thead><tr id="profil-spalten"></tr></thead>
+                  <tbody id="profil-werte"></tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+          <h2>Meine Tarife</h2>
+          <div class="tarifpaar">
+            <div class="tarif">
+              <b>Bezug aus der EG</b>
+              <strong id="tarif-verbrauch"></strong>
+              <p id="rechnung-verbrauch"></p>
+            </div>
+            <div class="tarif">
+              <b>In der EG verteilte Erzeugung</b>
+              <strong id="tarif-erzeugung"></strong>
+              <p id="rechnung-erzeugung"></p>
+            </div>
+          </div>
+          <p class="hinweis">Vorschau mit den aktuell hinterlegten EG-Demotarifen, auch für frühere Liefertage. Nur der EG-Anteil zählt. Bei unvollständigen Messwerten bleibt der betroffene Betrag offen.</p>
+          <h2>Meine Anlagen und Zählpunkte</h2>
+          <div id="kunden-punkte"></div>
+        </div>
+      </div>
       <div class="tabellenbereich" id="mitglied-tabelle" hidden>
         <table class="abrechnung" aria-label="Datenqualität der eigenen Messreihen">
           <thead><tr><th scope="col">Register</th><th scope="col">Prüfstatus</th><th scope="col">Werte / erwartet</th><th scope="col">Fehlend</th><th scope="col">Doppelt</th><th scope="col">Ungültig</th></tr></thead>
@@ -1170,6 +1436,153 @@
       feld.addEventListener("change", () => setzeDatum(feld, feld.value));
     }
 
+    const kontenPfad = "/dashboard/api/kundenkonten";
+    const kontoFeld = id => document.getElementById("konto-" + id);
+    const kontoDialog = kontoFeld("dialog");
+    const kontoPasswort = kontoFeld("geheimnis");
+    const kontoStatus = { aktiv: "Aktiv", gesperrt: "Gesperrt", fehlt: "Ohne Konto", abweichend: "Zuordnung prüfen" };
+    const kontoAktionen = {
+      anlegen: ["Konto anlegen", "Die Kundennummer dient als Benutzername. Das Passwort wird einmalig angezeigt und kann vom Kunden jederzeit geändert werden."],
+      sperren: ["Sperren", "Alle laufenden Sitzungen dieses Kunden werden beendet. Die Anmeldung bleibt bis zur Freigabe gesperrt."],
+      freigeben: ["Freigeben", "Der Kunde kann sich anschließend wieder mit seinem aktuellen Passwort anmelden."],
+      passwort: ["Passwort zurücksetzen", "Das bisherige Passwort wird ungültig. Alle Sitzungen dieses Kunden enden. Eine bestehende Sperre bleibt erhalten."]
+    };
+    let konten = [];
+    let kontoLaedt = false;
+    let kontoAuftrag = null;
+
+    function zeigeKonten() {
+      if (kontoLaedt) return;
+      const suche = kontoFeld("suche").value.trim().toLowerCase();
+      const status = kontoFeld("filter").value;
+      const auswahl = konten.filter(k => (!status || k.status === status)
+        && (k.nummer.includes(suche) || k.name.toLowerCase().includes(suche)));
+      const zeilen = document.getElementById("konten-zeilen");
+      zeilen.replaceChildren();
+      for (const k of auswahl) {
+        const zeile = zeilen.insertRow();
+        zeile.insertCell().textContent = k.nummer;
+        zeile.insertCell().textContent = k.name;
+        const marke = document.createElement("span");
+        marke.className = "konto-status " + k.status;
+        marke.textContent = kontoStatus[k.status];
+        zeile.insertCell().append(marke);
+        const feld = zeile.insertCell();
+        const aktionen = { aktiv: ["passwort", "sperren"], gesperrt: ["passwort", "freigeben"], fehlt: ["anlegen"] };
+        for (const aktion of aktionen[k.status] || []) {
+          const knopf = document.createElement("button");
+          knopf.type = "button";
+          knopf.className = aktion === "sperren" ? "konto-sperren" : "sekundaer";
+          knopf.textContent = kontoAktionen[aktion][0];
+          knopf.addEventListener("click", () => oeffneKonto(k, aktion));
+          feld.append(knopf);
+        }
+      }
+      document.getElementById("kontenliste").hidden = !auswahl.length;
+      anzeigen("konten-hinweis", auswahl.length + " von " + konten.length + " Kunden · "
+        + konten.filter(k => k.status === "aktiv").length + " aktive Konten insgesamt");
+    }
+    async function ladeKonten() {
+      if (kontoLaedt) return;
+      kontoLaedt = true;
+      const neu = document.getElementById("konten-neuladen");
+      neu.disabled = true;
+      document.getElementById("kontenliste").hidden = true;
+      anzeigen("konten-hinweis", "Kunden werden geladen …");
+      try {
+        konten = (await demoDaten(kontenPfad)).kunden;
+        kontoLaedt = false;
+        zeigeKonten();
+      } catch (fehler) {
+        konten = [];
+        document.getElementById("konten-zeilen").replaceChildren();
+        anzeigen("konten-hinweis", fehler.message);
+      } finally {
+        kontoLaedt = false;
+        neu.disabled = false;
+      }
+    }
+    document.getElementById("konten-neuladen").addEventListener("click", ladeKonten);
+    kontoFeld("suche").addEventListener("input", zeigeKonten);
+    kontoFeld("filter").addEventListener("change", zeigeKonten);
+
+    function oeffneKonto(k, aktion) {
+      kontoAuftrag = { nummer:k.nummer, aktion };
+      const [titel, text] = kontoAktionen[aktion];
+      anzeigen("konto-titel", titel);
+      anzeigen("konto-person", k.nummer + " · " + k.name);
+      anzeigen("konto-text", text);
+      anzeigen("konto-fehler", "");
+      anzeigen("konto-kopie", "");
+      anzeigen("konto-schliessen", "Abbrechen");
+      const ok = kontoFeld("bestaetigen");
+      ok.textContent = titel;
+      ok.hidden = false;
+      ok.className = aktion === "sperren" ? "konto-sperren" : "";
+      kontoDialog.showModal();
+      kontoFeld("schliessen").focus();
+    }
+    function verwerfePasswort() {
+      kontoPasswort.value = "";
+      kontoPasswort.type = "password";
+      anzeigen("konto-sicht", "Anzeigen");
+      for (const id of ["ausgabe", "sicht", "kopieren"]) kontoFeld(id).hidden = true;
+      kontoAuftrag = null;
+    }
+    kontoFeld("schliessen").onclick = () => kontoDialog.close();
+    kontoDialog.addEventListener("close", verwerfePasswort);
+    window.addEventListener("pagehide", verwerfePasswort);
+    kontoDialog.addEventListener("cancel", event => {
+      if (kontoFeld("bestaetigen").disabled) event.preventDefault();
+    });
+    kontoFeld("sicht").onclick = () => {
+      kontoPasswort.type = kontoPasswort.type === "password" ? "text" : "password";
+      anzeigen("konto-sicht", kontoPasswort.type === "password" ? "Anzeigen" : "Verbergen");
+    };
+    kontoFeld("kopieren").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(kontoPasswort.value);
+        anzeigen("konto-kopie", "Passwort kopiert.");
+      } catch {
+        anzeigen("konto-kopie", "Bitte das Passwort anzeigen und von Hand kopieren.");
+      }
+    };
+    kontoFeld("bestaetigen").onclick = async () => {
+      const ok = kontoFeld("bestaetigen");
+      const ende = kontoFeld("schliessen");
+      if (!kontoAuftrag || ok.disabled) return;
+      ok.disabled = ende.disabled = true;
+      try {
+        const ergebnis = await demoDaten(kontenPfad, {
+          method: "POST", headers: { "Content-Type":"application/json", "X-EG-AA-Action":"1" },
+          body: JSON.stringify(kontoAuftrag)
+        });
+        if (!kontoDialog.open || !kontoAuftrag) return;
+        ok.hidden = true;
+        anzeigen("konto-schliessen", "Schließen");
+        if (ergebnis.passwort) {
+          anzeigen("konto-titel", kontoAuftrag.aktion === "anlegen" ? "Konto angelegt" : "Passwort zurückgesetzt");
+          anzeigen("konto-text", "Jetzt sicher übernehmen. Nach dem Schließen ist das Startpasswort nicht mehr abrufbar. Eine Änderung ist freiwillig.");
+          kontoPasswort.value = ergebnis.passwort;
+          for (const id of ["ausgabe", "sicht", "kopieren"]) kontoFeld(id).hidden = false;
+          kontoFeld("kopieren").focus();
+        } else {
+          const sperre = kontoAuftrag.aktion === "sperren";
+          anzeigen("konto-titel", sperre ? "Konto gesperrt" : "Konto freigegeben");
+          anzeigen("konto-text", sperre ? "Aktive Sitzungen wurden beendet." : "Die Anmeldung ist wieder möglich.");
+        }
+        ladeKonten();
+      } catch (fehler) {
+        anzeigen("konto-fehler", fehler.message);
+        ok.hidden = true;
+        anzeigen("konto-schliessen", "Schließen");
+        ladeKonten();
+      } finally {
+        ok.disabled = ende.disabled = false;
+        if (kontoFeld("ausgabe").hidden) ende.focus();
+      }
+    };
+
     const tabs = Array.from(document.querySelectorAll(".dashboard-tabs [role='tab']"));
     const datumSteuerung = document.getElementById("datum-steuerung");
     const tagesAnsichten = {
@@ -1193,6 +1606,7 @@
         tab.tabIndex = ausgewaehlt ? 0 : -1;
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !ausgewaehlt;
       }
+      if (aktiv.id === "tab-konten") ladeKonten();
       if (aktiv.id === "tab-abrechnung") {
         document.getElementById("datumsleiste").prepend(datumSteuerung);
       } else {
@@ -1207,14 +1621,16 @@
       if (aktiv.id === "tab-monatsprofil" && !monatsansicht.hidden && !monatStatus.textContent) ladeMonatswerte();
       if (aktiv.id === "tab-datenqualitaet") ladeImportlaeufe();
     }
-    for (const [index, tab] of tabs.entries()) {
+    for (const tab of tabs) {
       tab.addEventListener("click", () => zeigeAnsicht(tab));
       tab.addEventListener("keydown", event => {
+        const sichtbar = tabs.filter(t => !t.hidden);
+        const index = sichtbar.indexOf(tab);
         let ziel;
-        if (event.key === "ArrowRight") ziel = tabs[(index + 1) % tabs.length];
-        if (event.key === "ArrowLeft") ziel = tabs[(index - 1 + tabs.length) % tabs.length];
-        if (event.key === "Home") ziel = tabs[0];
-        if (event.key === "End") ziel = tabs.at(-1);
+        if (event.key === "ArrowRight") ziel = sichtbar[(index + 1) % sichtbar.length];
+        if (event.key === "ArrowLeft") ziel = sichtbar[(index - 1 + sichtbar.length) % sichtbar.length];
+        if (event.key === "Home") ziel = sichtbar[0];
+        if (event.key === "End") ziel = sichtbar.at(-1);
         if (!ziel) return;
         event.preventDefault();
         zeigeAnsicht(ziel);
@@ -2112,6 +2528,19 @@
     const tagesprofilUhrMitZone = new Intl.DateTimeFormat("de-AT", {
       hour: "2-digit", minute: "2-digit", timeZone: "Europe/Vienna", timeZoneName: "shortOffset"
     });
+    function mitWienerUhrzeiten(intervalle) {
+      const zeiten = intervalle.map(punkt => new Date(punkt.beginn));
+      const uhrzeiten = zeiten.map(zeit => tagesprofilUhr.format(zeit));
+      const doppelte = new Set(uhrzeiten.filter((zeit, index) => uhrzeiten.indexOf(zeit) !== index));
+      return intervalle.map((punkt, index) => {
+        const uhrzeit = uhrzeiten[index];
+        return {
+          ...punkt, uhrzeit,
+          uhrzeitTabelle: doppelte.has(uhrzeit) ? tagesprofilUhrMitZone.format(zeiten[index]) : uhrzeit
+        };
+      });
+    }
+
     let profilIntervalle = [];
     let profilDatum;
     let tagesprofilAnfrage;
@@ -2257,17 +2686,8 @@
             : "Für EG-AA sind noch keine Viertelstundenwerte gespeichert.";
           return;
         }
-        const zeiten = profil.intervalle.map(punkt => new Date(punkt.beginn));
         profilDatum = profil.datum;
-        const uhrzeiten = zeiten.map(zeit => tagesprofilUhr.format(zeit));
-        const doppelte = new Set(uhrzeiten.filter((zeit, index) => uhrzeiten.indexOf(zeit) !== index));
-        profilIntervalle = profil.intervalle.map((punkt, index) => {
-          const uhrzeit = uhrzeiten[index];
-          return {
-            ...punkt, uhrzeit,
-            uhrzeitTabelle: doppelte.has(uhrzeit) ? tagesprofilUhrMitZone.format(zeiten[index]) : uhrzeit
-          };
-        });
+        profilIntervalle = mitWienerUhrzeiten(profil.intervalle);
         for (const punkt of profilIntervalle) {
           const zeile = tagesprofilZeilen.insertRow();
           const zeit = document.createElement("th");
@@ -2887,14 +3307,374 @@
       return daten;
     }
 
-    async function ladeMitgliedsqualitaet() {
+    document.getElementById("kunden-formular").addEventListener("submit", async event => {
+      event.preventDefault();
+      const fehler = document.getElementById("kunden-fehler");
+      const feld = document.getElementById("kunden-passwort");
+      const knopf = event.currentTarget.querySelector("button");
+      knopf.disabled = true;
+      fehler.textContent = "";
+      try {
+        await demoDaten("/auth/kunde", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-EG-AA-Action": "1" },
+          body: JSON.stringify({ nummer: document.getElementById("kunden-nummer").value, passwort: feld.value })
+        });
+        window.location.replace("/dashboard");
+      } catch (problem) {
+        fehler.textContent = problem.message;
+      } finally {
+        feld.value = "";
+        knopf.disabled = false;
+      }
+    });
+
+    const pw = id => document.getElementById("pw-" + id);
+    function zeigePasswortwechsel() {
+      pw("formular").reset();
+      pw("fehler").textContent = "";
+      pw("erfolg").textContent = "";
+      pw("info").textContent = "Beim Speichern werden deine anderen Sitzungen abgemeldet.";
+      pw("oeffnen").hidden = true;
+      document.getElementById("mitglied-dashboard").hidden = true;
+      pw("bereich").hidden = false;
+      pw("aktuell").focus();
+    }
+    pw("oeffnen").onclick = zeigePasswortwechsel;
+    pw("abbrechen").onclick = () => {
+      pw("formular").reset();
+      pw("bereich").hidden = true;
+      pw("oeffnen").hidden = false;
+      document.getElementById("mitglied-dashboard").hidden = false;
+      pw("oeffnen").focus();
+    };
+    pw("formular").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (pw("speichern").disabled) return;
+      pw("fehler").textContent = "";
+      if (pw("neu").value !== pw("wiederholen").value) {
+        pw("fehler").textContent = "Die neuen Passwörter stimmen nicht überein.";
+        pw("wiederholen").focus();
+        return;
+      }
+      pw("speichern").disabled = pw("abbrechen").disabled = true;
+      try {
+        await demoDaten("/auth/kunde/passwort", {
+          method: "POST", headers: { "Content-Type":"application/json", "X-EG-AA-Action":"1" },
+          body: JSON.stringify({ bisher:pw("aktuell").value, neu:pw("neu").value, bestaetigung:pw("wiederholen").value })
+        });
+        pw("formular").reset();
+        pw("bereich").hidden = true;
+        pw("erfolg").textContent = "Passwort geändert. Du bist mit deiner neuen Sitzung angemeldet.";
+        await starteDashboard();
+      } catch (fehler) {
+        pw("aktuell").value = "";
+        pw("fehler").textContent = fehler.message;
+      } finally {
+        pw("speichern").disabled = pw("abbrechen").disabled = false;
+      }
+    });
+    window.addEventListener("pagehide", () => pw("formular").reset());
+
+    let kundenKonto = false;
+    window.addEventListener("pageshow", event => {
+      if (event.persisted && (kundenKonto || !document.getElementById("tab-konten").hidden)) window.location.reload();
+    });
+    const profilZahl = new Intl.NumberFormat("de-AT", { minimumFractionDigits: 3, maximumFractionDigits: 6 });
+    const profilKwh = wert => Number.isFinite(wert) ? profilZahl.format(wert) + " kWh" : "–";
+    const profilElement = id => document.getElementById("profil-" + id);
+    const punktWahl = profilElement("punkt");
+    const mengenWahl = profilElement("menge");
+    let eigenePunkte = [];
+    let eigeneWerte = [];
+    let eigeneReihen = [];
+
+    function zeichneEigenesProfil() {
+      const rahmen = profilElement("rahmen");
+      const grafik = profilElement("kurve");
+      if (!rahmen.clientWidth || !eigeneWerte.length) return;
+      const maximum = Math.max(0, ...eigeneWerte.flatMap(w => eigeneReihen.map(([feld]) => w[feld] ?? 0)));
+      const abstand = rahmen.clientWidth < 520 ? 6 : 3;
+      const labels = eigeneWerte.map(({ uhrzeit }) => {
+        const [h, m] = uhrzeit.split(":").map(Number);
+        return m === 0 && h % abstand === 0 ? uhrzeit : "";
+      });
+      const skala = Math.max(0.4, Math.ceil(maximum / 0.4) * 0.4);
+      const mass = diagrammflaeche(rahmen, grafik, skala, "", labels, 1);
+      for (const [feld, name] of eigeneReihen) {
+        const punkte = eigeneWerte.map((w, index) => Number.isFinite(w[feld]) ? {
+          x: mass.x(index), y: mass.y(w[feld]), titel: w.uhrzeitTabelle + " · " + name + " · " + profilKwh(w[feld])
+        } : null);
+        zeichneKurve(grafik, punkte, "kundenlinie linie-" + feld, feld, 1.8);
+      }
+    }
+
+    function aktualisiereEigenesProfil() {
+      const auswahl = punktWahl.value === "alle" ? eigenePunkte : [eigenePunkte[Number(punktWahl.value)]];
+      const feld = mengenWahl.value;
+      eigeneReihen = [["verbrauch", "Verbrauch"], ["erzeugung", "Erzeugung"]]
+        .filter(([seite]) => auswahl.some(p => p.richtung === seite));
+      let luecken = 0;
+      eigeneWerte = mitWienerUhrzeiten(auswahl[0].viertelstunden).map(({uhrzeit, uhrzeitTabelle}, index) => {
+        const zeile = {uhrzeit, uhrzeitTabelle};
+        for (const [seite] of eigeneReihen) {
+          const intervalle = auswahl.filter(p => p.richtung === seite)
+            .map(p => p.viertelstunden[index]).filter(w => w.teilnahme);
+          const fehlt = intervalle.some(w => !Number.isFinite(w[feld]));
+          if (fehlt) luecken++;
+          zeile[seite] = !intervalle.length || fehlt ? null : intervalle.reduce((summe, w) => summe + w[feld], 0);
+        }
+        return zeile;
+      });
+      const legende = profilElement("legende");
+      const kopf = profilElement("spalten");
+      const werte = profilElement("werte");
+      legende.replaceChildren();
+      kopf.replaceChildren();
+      werte.replaceChildren();
+      werte.closest(".tabellenbereich").scrollTop = 0;
+      function spalte(name) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = name;
+        kopf.append(th);
+      }
+      spalte("Beginn");
+      for (const [seite, name] of eigeneReihen) {
+        const eintrag = document.createElement("li");
+        const punkt = document.createElement("span");
+        punkt.className = "legendenpunkt " + seite;
+        eintrag.append(punkt, name);
+        legende.append(eintrag);
+        spalte(name);
+      }
+      for (const wert of eigeneWerte) {
+        const zeile = werte.insertRow();
+        const zeit = document.createElement("th");
+        zeit.scope = "row";
+        zeit.textContent = wert.uhrzeitTabelle;
+        zeile.append(zeit);
+        for (const [seite] of eigeneReihen) zeile.insertCell().textContent = profilKwh(wert[seite]);
+      }
+      const sichtbar = eigeneWerte.some(w => eigeneReihen.some(([feld]) => Number.isFinite(w[feld])));
+      profilElement("rahmen").hidden = !sichtbar;
+      profilElement("info").textContent = eigeneWerte.length + " Viertelstunden · Wiener Zeit · kWh je Viertelstunde"
+        + (sichtbar ? "" : " · Keine auswertbaren Werte")
+        + (luecken ? " · Fehlende oder ausgeschlossene Werte bleiben offen." : "");
+      zeichneEigenesProfil();
+    }
+
+    function zeigeEigenesProfil(punkte) {
+      eigenePunkte = punkte;
+      eigeneWerte = [];
+      const abschnitt = document.getElementById("mein-profil");
+      abschnitt.hidden = !punkte.length;
+      punktWahl.replaceChildren(new Option("Alle eigenen Zählpunkte", "alle"));
+      profilElement("werte").replaceChildren();
+      profilElement("kurve").replaceChildren();
+      if (!punkte.length) return;
+      punkte.forEach((p, index) => punktWahl.add(new Option((p.name || "Zählpunkt") + " · " + p.nummer, index)));
+      mengenWahl.value = "gesamt_kwh";
+      abschnitt.querySelector("details").open = false;
+      aktualisiereEigenesProfil();
+    }
+
+    punktWahl.addEventListener("change", aktualisiereEigenesProfil);
+    mengenWahl.addEventListener("change", aktualisiereEigenesProfil);
+    new ResizeObserver(zeichneEigenesProfil).observe(profilElement("rahmen"));
+
+    function zeigeKundenanlagen(daten) {
+      const liste = document.getElementById("kunden-punkte");
+      liste.replaceChildren();
+      const art = { HOUSEHOLD:"Haushalt", BUSINESS:"Betrieb", STORAGE:"Speicher" };
+      const status = { ACTIVE:"Aktiv", NEW:"Neu", INACTIVE:"Inaktiv" };
+      const quelle = { SIMULATED:"Simulation", SELF_REPORTED:"Selbstmeldung" };
+      function text(parent, tag, wert, klasse = "") {
+        const element = document.createElement(tag);
+        element.textContent = wert;
+        if (klasse) element.className = klasse;
+        parent.append(element);
+        return element;
+      }
+      if (!daten.anlagen.length) text(liste, "p", "Es ist noch keine Anlage zugeordnet.", "hinweis");
+      for (const anlage of daten.anlagen) {
+        const block = document.createElement("article");
+        liste.append(block);
+        const kopf = document.createElement("header");
+        block.append(kopf);
+        text(kopf, "h3", anlage.name);
+        text(kopf, "span", art[anlage.typ] || anlage.typ || "Typ nicht hinterlegt", "anlage-typ");
+        if (!anlage.zaehlpunkte.length) {
+          text(block, "p", "Noch keine Zählpunkte zugeordnet.", "hinweis ohne-punkte");
+          continue;
+        }
+        const tabelle = document.createElement("table");
+        tabelle.className = "abrechnung";
+        tabelle.setAttribute("aria-label", "Zählpunkte der Anlage " + anlage.name);
+        block.append(tabelle);
+        const spalten = ["Zählpunkt", "Gesamt", "EG-Anteil", "EG-Intervalle"];
+        const titel = tabelle.createTHead().insertRow();
+        for (const spalte of spalten) text(titel, "th", spalte).scope = "col";
+        const zeilen = tabelle.createTBody();
+        for (const punkt of anlage.zaehlpunkte) {
+          const zeile = zeilen.insertRow();
+          const name = zeile.insertCell();
+          const label = text(name, "div", "", "punktname");
+          text(label, "b", punkt.name || "Zählpunkt");
+          text(label, "span", punkt.richtung === "verbrauch" ? "Verbrauch" : "Erzeugung", punkt.richtung);
+          text(name, "small", punkt.nummer, "punktnummer");
+          const details = [status[punkt.status] || punkt.status, quelle[punkt.datenquelle] || punkt.datenquelle];
+          if (punkt.erste_teilnahme) details.push("Erste Teilnahme " + deutschDatum(punkt.erste_teilnahme));
+          if (typeof punkt.teilnahmefaktor === "number") {
+            details.push("Teilnahmefaktor " + punkt.teilnahmefaktor.toLocaleString("de-AT") + " %");
+          }
+          text(name, "small", details.filter(Boolean).join(" · "));
+          const messung = punkt.am_liefertag && daten.punkte.find(
+            m => m.nummer === punkt.nummer && m.richtung === punkt.richtung);
+          if (!messung) text(name, "small", "Keine Teilnahme am ausgewählten Liefertag");
+          for (const menge of [messung?.gesamt, messung?.anteil]) {
+            zeile.insertCell().textContent = !menge || menge.fehlend || menge.ausgeschlossen ? "–" : kwh(menge.kwh);
+          }
+          const teil = messung?.anteil;
+          zeile.insertCell().textContent = teil
+            ? teil.beruecksichtigt + " / " + (teil.beruecksichtigt + teil.fehlend + teil.ausgeschlossen) : "–";
+          for (let i = 1; i < spalten.length; i++) zeile.cells[i].dataset.feld = spalten[i];
+        }
+      }
+    }
+
+    const euroWert = wert => typeof wert === "number"
+      ? wert.toLocaleString("de-AT", { style: "currency", currency: "EUR" }) : "–";
+    const zeitraumTitel = new Intl.DateTimeFormat("de-DE", { month:"long", year:"numeric", timeZone:"UTC" });
+    const monatsName = new Intl.DateTimeFormat("de-DE", { month:"long", timeZone:"UTC" });
+
+    function zeigeMeineSummen(daten) {
+      anzeigen("mein-verbrauch", kwh(daten.gesamtverbrauch_kwh));
+      anzeigen("mein-bezug", kwh(daten.verbrauch_kwh));
+      anzeigen("meine-kosten", "Kosten " + euroWert(daten.verbrauch_eur));
+      anzeigen("meine-erzeugung", kwh(daten.gesamterzeugung_kwh));
+      anzeigen("meine-einspeisung", kwh(daten.erzeugung_kwh));
+      anzeigen("meine-gutschrift", "Gutschrift " + euroWert(daten.erzeugung_eur));
+    }
+
+    function tarifPreis(preis) {
+      return typeof preis === "number"
+        ? preis.toLocaleString("de-AT", { minimumFractionDigits:2, maximumFractionDigits:8 }) + " €/kWh"
+        : null;
+    }
+
+    function zeigeMeinePeriode(daten) {
+      const monat = daten.zeitraum === "monat";
+      const titel = monat ? zeitraumTitel.format(new Date(daten.von)) : daten.von.slice(0, 4);
+      const stand = daten.laufend && daten.bis ? " · Zwischenstand bis " + deutschDatum(daten.bis) : "";
+      const luecken = daten.lueckentage ? " · " + daten.lueckentage +
+        (daten.lueckentage === 1 ? " Tag mit Messlücken" : " Tage mit Messlücken") : "";
+      const tage = daten.teilnahmetage;
+      const status = !daten.bis ? "Noch kein abgeschlossener Liefertag" :
+        !tage ? "Keine aktive Teilnahme" : tage + (tage === 1 ? " Teilnahmetag" : " Teilnahmetage");
+      mitgliedStatus.textContent = titel + stand + " · " + status + luecken;
+      const saldo = daten.saldo_eur;
+      anzeigen("periode-saldo", !tage ? "–" : saldo === null ? "Saldo offen" :
+        (saldo < 0 ? "Guthaben " : saldo > 0 ? "Kostenüberschuss " : "Ausgeglichen ") + euroWert(Math.abs(saldo)));
+      anzeigen("periode-formel", !tage ? status : "Kosten " + euroWert(daten.verbrauch_eur)
+        + "  −  Gutschrift " + euroWert(daten.erzeugung_eur));
+      const tarife = daten.tarife_eur_pro_kwh;
+      anzeigen("periode-hinweis", "Aktuelle EG-Demotarife für Bezug (" + (tarifPreis(tarife.verbrauch) || "offen")
+        + ") und verteilte Erzeugung (" + (tarifPreis(tarife.erzeugung) || "offen")
+        + "). Die Vorschau addiert täglich gerundete Beträge. Bei Messlücken bleiben die betroffenen Summen offen.");
+      anzeigen("periode-gliederung", (monat ? "Tage im " : "Monate im Jahr ") + titel);
+      const bereich = document.querySelector("#meine-periode .tabellenbereich");
+      bereich.hidden = !daten.zeilen.length;
+      document.getElementById("periode-gliederung").hidden = bereich.hidden;
+      const spalten = [monat ? "Tag" : "Monat", "Verbrauch", "EG-Bezug", "Erzeugung", "EG-Verteilung", "Kosten", "Gutschrift"];
+      const kopf = document.getElementById("perioden-spalten");
+      const zeilen = document.getElementById("perioden-werte");
+      kopf.replaceChildren();
+      zeilen.replaceChildren();
+      for (const name of spalten) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = name;
+        kopf.append(th);
+      }
+      let ersteTeilnahme;
+      for (const z of daten.zeilen) {
+        const tr = zeilen.insertRow();
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = monat ? deutschDatum(z.datum) : monatsName.format(new Date(z.datum));
+        tr.append(th);
+        if (!z.teilnahmetage) {
+          const td = tr.insertCell();
+          td.colSpan = spalten.length - 1;
+          td.className = "ohne";
+          td.textContent = "Keine Teilnahme";
+          continue;
+        }
+        ersteTeilnahme ??= tr;
+        if (z.lueckentage) {
+          tr.className = "offen";
+          th.append(" · Messlücke");
+        }
+        for (const wert of [kwh(z.gesamtverbrauch_kwh), kwh(z.verbrauch_kwh), kwh(z.gesamterzeugung_kwh),
+                            kwh(z.erzeugung_kwh), euroWert(z.verbrauch_eur), euroWert(z.erzeugung_eur)]) {
+          const td = tr.insertCell();
+          td.dataset.feld = spalten[td.cellIndex];
+          td.textContent = wert;
+        }
+      }
+      if (ersteTeilnahme) bereich.scrollTop = ersteTeilnahme.offsetTop - zeilen.offsetTop;
+      else bereich.scrollTop = 0;
+    }
+
+    async function ladeKundentag(datum, zeitraum) {
+      const tag = zeitraum === "tag";
+      const pfad = tag ? "mein-tag?" : "mein-zeitraum?zeitraum=" + zeitraum + "&";
+      const daten = await demoDaten("/dashboard/api/" + pfad + "datum=" + encodeURIComponent(datum));
+      zeigeMeineSummen(daten);
+      document.getElementById("meine-periode").hidden = tag;
+      document.getElementById("mein-tag-inhalt").hidden = !tag;
+      if (!tag) {
+        document.getElementById("kundentag").hidden = false;
+        zeigeMeinePeriode(daten);
+        return;
+      }
+      for (const seite of ["verbrauch", "erzeugung"]) {
+        const preis = daten.tarife_eur_pro_kwh[seite];
+        const tarif = tarifPreis(preis);
+        const menge = daten[seite + "_kwh"];
+        const betrag = daten[seite + "_eur"];
+        anzeigen("tarif-" + seite, tarif || "Tarif nicht verfügbar");
+        anzeigen("rechnung-" + seite, tarif && typeof betrag === "number"
+          ? kwh(menge) + " × " + tarif + " = " + euroWert(betrag) : "Keine Berechnung für diesen Tag");
+      }
+      zeigeKundenanlagen(daten);
+      zeigeEigenesProfil(daten.punkte);
+      mitgliedStatus.textContent = deutschDatum(datum) + " · " + (daten.punkte.length
+        ? daten.punkte.length + (daten.punkte.length === 1 ? " teilnehmender Zählpunkt" : " teilnehmende Zählpunkte")
+        : "Keine aktive Teilnahme am Liefertag");
+      document.getElementById("kundentag").hidden = false;
+    }
+
+    const kundenAuswahl = document.getElementById("kunden-auswahl");
+    const zeitraumKnopfe = kundenAuswahl.querySelectorAll("button");
+
+    async function ladeMitgliedsqualitaet(zeitraum = "tag") {
       const datum = mitgliedDatum.value;
-      mitgliedLaden.disabled = true;
+      for (const knopf of zeitraumKnopfe) {
+        knopf.disabled = true;
+        if (kundenKonto) knopf.setAttribute("aria-pressed", String(knopf.dataset.zeitraum === zeitraum));
+      }
       mitgliedTabelle.hidden = true;
       mitgliedZeilen.replaceChildren();
       mitgliedStatus.className = "statuszeile";
       mitgliedStatus.textContent = `Messreihen für ${deutschDatum(datum)} werden geprüft …`;
       try {
+        document.getElementById("kundentag").hidden = true;
+        if (kundenKonto) {
+          if (zeitraum !== "tag") mitgliedStatus.textContent = "Abrechnungsvorschau wird geladen …";
+          await ladeKundentag(datum, zeitraum);
+          return;
+        }
         const { messreihen } = await demoDaten(mitgliedMessreihenPfad);
         if (!messreihen.length) {
           mitgliedStatus.textContent = "Für deine Ansicht sind keine Messreihen zugeordnet.";
@@ -2927,13 +3707,13 @@
         mitgliedStatus.classList.add("fehler");
         mitgliedStatus.textContent = fehler.message;
       } finally {
-        mitgliedLaden.disabled = false;
+        for (const knopf of zeitraumKnopfe) knopf.disabled = false;
       }
     }
 
     document.getElementById("mitglied-formular").addEventListener("submit", event => {
       event.preventDefault();
-      if (mitgliedDatum.value) ladeMitgliedsqualitaet();
+      if (mitgliedDatum.value) ladeMitgliedsqualitaet(event.submitter?.dataset.zeitraum || "tag");
     });
 
     for (const button of demoButtons) {
@@ -2962,6 +3742,11 @@
           if (!portal.rolle) {
             const anmelden = document.getElementById("portal-anmelden");
             anmelden.href = portal.anmelden;
+            if (portal.kundenlogin) {
+              document.getElementById("portal-anmeldung").classList.add("mit-kunde");
+              document.getElementById("kundenlogin").hidden = false;
+              anmelden.textContent = "Mit OctoMesh anmelden";
+            }
             anmelden.hidden = false;
             document.getElementById("portal-anmeldung").hidden = false;
             return;
@@ -2973,10 +3758,24 @@
           document.getElementById("portal-abmelden").hidden = false;
           if (portal.rolle === "mitglied") {
             mitgliedMessreihenPfad = "/dashboard/api/messreihen";
+            kundenKonto = portal.kundenkonto;
+            if (kundenKonto) {
+              pw("oeffnen").hidden = false;
+              document.querySelector("#mitglied-dashboard h1").textContent = "Meine Energiedaten";
+              document.querySelector("#mitglied-dashboard .hinweis").textContent = "Wähle ein Datum und öffne den zugehörigen Tag, Monat oder das Jahr.";
+              document.getElementById("mitglied-pruefung").textContent = "Energie und Abrechnung";
+              kundenAuswahl.className = "untermenue";
+              kundenAuswahl.setAttribute("role", "group");
+              kundenAuswahl.setAttribute("aria-label", "Zeitraum zum ausgewählten Datum");
+              for (const knopf of zeitraumKnopfe) knopf.hidden = false;
+              mitgliedLaden.textContent = "Tag";
+              setzeDatum(mitgliedDatum, "2026-12-10");
+            }
             document.getElementById("mitglied-dashboard").hidden = false;
             ladeMitgliedsqualitaet();
             return;
           }
+          document.getElementById("tab-konten").hidden = !(portal.kundenlogin && portal.rolle === "admin");
           document.getElementById("markt-test-auswahl").hidden = !portal.lokaler_testmarkt;
           zeigeAdminDashboard();
           return;

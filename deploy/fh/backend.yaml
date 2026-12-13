@@ -41,9 +41,9 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: eg-aa-backend
             - name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
-              value: '/callback(/|[?]|$),/auth/'
+              value: '/callback(/|[?]|$),/auth/,/dashboard/api/kundenkonten'
             - name: OTEL_PYTHON_STARLETTE_EXCLUDED_URLS
-              value: '/callback(/|[?]|$),/auth/'
+              value: '/callback(/|[?]|$),/auth/,/dashboard/api/kundenkonten'
             - name: OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS
               value: 'authorization,cookie,set-cookie,location'
             - name: OCTO_CLIENT_ID
@@ -96,6 +96,8 @@ spec:
                   name: eg-aa-partner
                   key: EG_IMC_API_KEY
                   optional: true
+            - name: EG_KUNDENLOGIN
+              value: "fh"
             - name: DASHBOARD_DEV_MODE
               value: "0"
             - name: OIDC_CLIENT_ID

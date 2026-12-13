@@ -44,7 +44,7 @@ fragment Abrechnungsteilnahme on EnergyCommunityParticipationPeriod_PeriodsUnion
 """
 
 STAMMDATEN = """
-{ runtime {
+query($kundendetails: Boolean! = false) { runtime {
   energyCommunityEnergyPrice(first: 100) {
     totalCount pageInfo { hasNextPage }
     items { rtWellKnownName price currency }
@@ -55,7 +55,11 @@ STAMMDATEN = """
       rtId customerNumber
       facilities(ckTypeIds: ["Basic.Energy/OperatingFacility"], first: 100) {
         totalCount pageInfo { hasNextPage }
-        items { ... on BasicEnergyOperatingFacility { rtId } }
+        items { ... on BasicEnergyOperatingFacility {
+          rtId
+          name @include(if: $kundendetails)
+          facilityType @include(if: $kundendetails)
+        } }
       }
     }
   }
@@ -71,6 +75,8 @@ STAMMDATEN = """
 } }
 fragment Verbraucher on EnergyCommunityConsumer {
   rtId name state meteringPointNumber
+  meteringDataSource @include(if: $kundendetails)
+  partitionFactor @include(if: $kundendetails)
   periods(ckTypeIds: ["EnergyCommunity/ParticipationPeriod"], first: 100) {
     totalCount pageInfo { hasNextPage } items { ...Abrechnungsteilnahme }
   }
@@ -80,6 +86,8 @@ fragment Verbraucher on EnergyCommunityConsumer {
 }
 fragment Erzeuger on EnergyCommunityProducer {
   rtId name state meteringPointNumber
+  meteringDataSource @include(if: $kundendetails)
+  partitionFactor @include(if: $kundendetails)
   periods(ckTypeIds: ["EnergyCommunity/ParticipationPeriod"], first: 100) {
     totalCount pageInfo { hasNextPage } items { ...Abrechnungsteilnahme }
   }

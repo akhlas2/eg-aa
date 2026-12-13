@@ -27,7 +27,9 @@ Die [Ingress-Tabelle](fh-deployment.md#architektur-im-fh-cluster) zeigt, welche 
 |---|---|---|
 | `GET /dashboard` | Öffentlich | Statisches HTML. Die Daten lädt der Browser über getrennte, geschützte Aufrufe. |
 | `GET /`, `GET /auth/login`, `GET /callback/` | Browserzugang; Callback mit gültiger Anmeldeanfrage | Startseite, Start der OctoMesh-Anmeldung und einmaliger Code-Tausch. |
-| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Meldet Portalstatus, Anmeldelink, Rolle, Anzeigenamen und lokalen Testmarktstatus. Die Abmeldung löscht die lokale Sitzung und leitet zur OctoMesh-Abmeldung weiter. |
+| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Meldet Portalstatus, Anmeldelink, Rolle, Anzeigenamen und lokalen Testmarktstatus. Die Abmeldung beendet die Sitzung und leitet nur OIDC-Benutzer zur OctoMesh-Abmeldung weiter. |
+| `POST /auth/kunde`, `POST /auth/kunde/passwort` | Gleicher Origin und `X-EG-AA-Action: 1` | Anmeldung mit Kundennummer und Passwort. Änderung nur mit Kundensitzung und aktuellem Passwort. |
+| `GET /dashboard/api/kundenkonten`, `POST /dashboard/api/kundenkonten` | Persönliche OIDC-Admins | Bestehende Kunden anzeigen und Portalzugänge verwalten. POST erfordert gleichen Origin und `X-EG-AA-Action: 1`. |
 | `GET /docs`, `GET /docs/oauth2-redirect`, `GET /redoc`, `GET /openapi.json` | Öffentlich | Interaktive Dokumentation, Swagger-Hilfsseite und API-Schema. Die Authentifizierung gilt an der aufgerufenen Fachroute. |
 | `GET /healthz`, `GET /readyz` | Öffentlich | Prozessstatus bzw. OctoMesh-Bereitschaft. |
 | `GET /datenqualitaet/test` | Öffentlich | Frühere Rechenhilfe. Verarbeitet nur Datum und übergebene Anzahl. Ruft keine Messwerte ab. |
@@ -40,6 +42,8 @@ Die [Ingress-Tabelle](fh-deployment.md#architektur-im-fh-cluster) zeigt, welche 
 | `GET /dashboard/api/uebersicht`, `GET /dashboard/api/datenqualitaet/zeitraum` | Dashboard-Admin | Tagesansicht bzw. Tagesfolge mit Datenqualität direkt aus OctoMesh. Zeitraum mit `von` und `bis` inklusiv als NDJSON. |
 | `GET /dashboard/api/importstatus`, `GET /dashboard/api/importlaeufe` | Dashboard-Admin | Importstand und Importprotokoll in PostgreSQL. |
 | `GET /dashboard/api/nettoverlauf`, `GET /dashboard/api/monatsprofil` | Dashboard-Admin | Zeitraum-Auswertungen aus PostgreSQL für 30, 90, 365 Tage oder alle gespeicherten Daten. |
+| `GET /dashboard/api/mein-tag?datum=2026-12-10` | EG-AA-Kundensitzung | Eigene Anlagen, Tagessummen, Tarifvorschau und Viertelstunden je teilnehmendem Zählpunkt. Nur `datum` ist zulässig. Die Kundenzuordnung kommt aus der Sitzung. Die Antwort wird mit `Cache-Control: no-store` ausgeliefert. |
+| `GET /dashboard/api/mein-zeitraum?datum=2026-12-10&zeitraum=monat` | EG-AA-Kundensitzung | Kalendermonat (`monat`) oder Kalenderjahr (`jahr`) des Datums. Eigene Tagessummen aus PostgreSQL nach aktueller OctoMesh-Zuordnung und Prüfung von Teilnahme, Register, Messreihe und Qualität. Liefert den Stichtag, Mengen, Vorschau in Euro und Zeilen pro Tag oder Monat. Zusatzparameter und doppelte Parameter werden abgewiesen. `Cache-Control: no-store`. |
 | `GET /dashboard/api/tagesprofil` | Dashboard-Admin | Bereits gespeicherte Viertelstundenwerte. |
 | `POST /dashboard/api/tagesprofil` | Dashboard-Admin und `X-EG-AA-Action: 1` | Lädt fehlende Viertelstunden für einen Tag mit vollständigen Tagessummen nach. |
 | `GET /dashboard/api/grundabrechnung` | Dashboard-Admin | Abrechnung für einen Liefertag. Optional Abschluss aus IMC lesen. Testgeschäfte und feste Beispielwerte sind dem lokalen Admin vorbehalten. |
@@ -69,7 +73,7 @@ Im lokalen Zugriffslog stehen die aktualisierten Aufrufpfade ohne Kundennummer u
 
 **Authorize** hinterlegt die Zugangsdaten für die nachfolgenden Swagger-Aufrufe. `EGAAApiKey` verwendet den lokalen `API_KEY` als Header `X-API-Key`. `EGAAUserToken` verwendet ein persönliches OIDC-Zugriffstoken und `AITTagessummen` ein dediziertes OctoMesh-Diensttoken. Bei den Bearer-Feldern ergänzt Swagger `Bearer` im HTTP-Header.
 
-Der Browser meldet sich mit dem Client `eg-aa-portal` über OctoMesh an. Das Backend tauscht den Code mit PKCE S256 und Client-Secret ein und prüft Signatur, Aussteller, Audience, Ablaufdatum und Nonce. Wenn Rollen nur über UserInfo geliefert werden, muss dort dieselbe Benutzer-ID (`sub`) stehen. Die Sitzung läuft im Backend, höchstens bis zum Ablauf des ID-Tokens bzw. eine Stunde. Der Browser erhält ein zufälliges HttpOnly-Cookie, am HTTPS-Portal zusätzlich mit Secure und Host-Präfix.
+Bei der persönlichen FH-Anmeldung meldet sich der Browser mit dem Client `eg-aa-portal` über OctoMesh an. Das Backend tauscht den Code mit PKCE S256 und Client-Secret ein und prüft Signatur, Aussteller, Audience, Ablaufdatum und Nonce. Wenn Rollen nur über UserInfo geliefert werden, muss dort dieselbe Benutzer-ID (`sub`) stehen. Die Sitzung läuft im Backend, höchstens bis zum Ablauf des ID-Tokens bzw. eine Stunde. Der Browser erhält ein zufälliges HttpOnly-Cookie, am HTTPS-Portal zusätzlich mit Secure und Host-Präfix.
 
 Die OctoMesh-Rolle `EnergyCommunityManagement` gibt die Adminansicht frei. `EnergyCommunityReporting` erlaubt die eingeschränkte Mitgliedsansicht. Ein Mitglied sieht nur die in `EG_OIDC_MITGLIEDER_DATEI` zu seiner Benutzer-ID zugeordneten Zählpunkte. Ohne Zuordnung bleibt die Liste leer. Konten ohne passende Rolle erhalten HTTP 403. `UserManagement` allein erteilt keine Dashboard-Rechte. [FH-Anleitung zum eigenen OIDC-Client](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/13-eigener-oidc-client.md)
 

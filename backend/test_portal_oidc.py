@@ -20,16 +20,16 @@ def schluessel():
 
 
 @pytest.fixture
-def umgebung(monkeypatch, schluessel, tmp_path):
-    lokaler_host = "http://localhost:8000"
+def umgebung(monkeypatch, schluessel, tmp_path, request):
+    portal_host = getattr(request, "param", "http://localhost:8000")
     for key, value in {
         "OIDC_CLIENT_ID": "eg-aa-portal",
         "OIDC_SECRET": "nur-test",
         "OIDC_ISSUER": portal.ISSUER,
         "OIDC_TENANT": "eg-aa",
         "OIDC_SCOPE": "openid profile email role",
-        "OIDC_REDIRECT_URI": lokaler_host + "/callback/",
-        "OIDC_POST_LOGOUT_REDIRECT_URI": lokaler_host + "/",
+        "OIDC_REDIRECT_URI": portal_host + "/callback/",
+        "OIDC_POST_LOGOUT_REDIRECT_URI": portal_host + "/",
         "OCTO_TENANT": "eg-aa",
         "DASHBOARD_DEV_MODE": "0",
     }.items():
@@ -56,7 +56,7 @@ def umgebung(monkeypatch, schluessel, tmp_path):
     ])
     monkeypatch.setattr(main, "qualitaet_eines_ankers", lambda *_: {"datenqualitaet": {}})
     monkeypatch.setattr(main, "lade_nettoverlauf", lambda *_: {"tage": []})
-    client = TestClient(main.app, base_url=lokaler_host, follow_redirects=False)
+    client = TestClient(main.app, base_url=portal_host, client=("127.0.0.1", 50000), follow_redirects=False)
     http_client = httpx.Client
     with client:
         def anmelden(aenderungen=None, userinfo=None, state_gueltig=True):
@@ -65,7 +65,7 @@ def umgebung(monkeypatch, schluessel, tmp_path):
             ziel = urlsplit(start.headers["location"])
             params = {name: werte[0] for name, werte in parse_qs(ziel.query).items()}
             assert (ziel.hostname, params["acr_values"], params["redirect_uri"]) == (
-                "connect.machasing.com", "tenant:eg-aa", lokaler_host + "/callback/",
+                "connect.machasing.com", "tenant:eg-aa", portal_host + "/callback/",
             )
             assert params["code_challenge_method"] == "S256"
             assert "client_secret" not in params
@@ -86,7 +86,7 @@ def umgebung(monkeypatch, schluessel, tmp_path):
                 form = {name: werte[0] for name, werte in parse_qs(request.content.decode()).items()}
                 assert form["acr_values"] == "tenant:eg-aa"
                 assert form["client_secret"] == "nur-test"
-                assert form["redirect_uri"] == lokaler_host + "/callback/"
+                assert form["redirect_uri"] == portal_host + "/callback/"
                 assert portal.b64sha256(form["code_verifier"]) == params["code_challenge"]
                 return httpx.Response(200, json={
                     "id_token": token, "access_token": "test-access", "token_type": "Bearer",

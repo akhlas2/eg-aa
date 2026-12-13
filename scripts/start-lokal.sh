@@ -27,7 +27,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-DASHBOARD_DEV_MODE="$demo_modus" EG_PARTNER_TEST=1 EG_POSTGRES_HOST=127.0.0.1 EG_POSTGRES_PORT=55432 \
+EG_KUNDENLOGIN="${EG_KUNDENLOGIN:-1}" DASHBOARD_DEV_MODE="$demo_modus" EG_PARTNER_TEST=1 EG_POSTGRES_HOST=127.0.0.1 EG_POSTGRES_PORT=55432 \
     EG_AIT_TAGESSUMMEN_KEY="$historie_key" EG_AIT_API_KEY="$ait_key" EG_IMC_API_KEY="$imc_key" \
     EG_AIT_URL=http://127.0.0.1:8001/ait EG_IMC_URL=http://127.0.0.1:8001/imc \
     "$python" -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000 --no-proxy-headers &

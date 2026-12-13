@@ -49,7 +49,38 @@ bash scripts/start-lokal.sh
 
 Das Skript startet PostgreSQL und den automatischen Importer per Compose. FastAPI läuft auf Port 8000 und der Partner-Testdienst auf Port 8001. Bei vorhandener OIDC-Konfiguration deaktiviert das Skript den lokalen Demo-Modus. Der lokale Partner-Testdienst bleibt verfügbar. Mit **Strg+C** enden beide WSL-Prozesse. Compose und das persistente Volume `tagessummen` stehen weiter bereit.
 
-Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://localhost:8000/dashboard). Klicke **Anmelden** und gib deine FH-Zugangsdaten ausschließlich bei OctoMesh ein. Für den Browser-Login `localhost` verwenden, weil der OAuth-Rücksprung auf genau diesen Namen registriert wurde. Beim nächsten Start verwendet PostgreSQL wieder dasselbe Volume. Für den lokalen Partnertest liest die AIT-Route die historische Zeitreihe aus PostgreSQL. `scripts/test-lokal.sh` setzt für seine anonymen Browser-API-Aufrufe einen separaten lokalen Lauf im Entwicklungsmodus ohne OIDC-Konfiguration voraus. Die automatisierten Sicherheits- und Fachtests lassen sich auch mit eingerichteter Portal-Konfiguration ausführen.
+Lass das Ubuntu-Terminal offen und öffne das [Dashboard](http://localhost:8000/dashboard). Klicke **Mit OctoMesh anmelden** und gib deine FH-Zugangsdaten ausschließlich bei OctoMesh ein. Für den Browser-Login `localhost` verwenden, weil der OAuth-Rücksprung auf genau diesen Namen registriert wurde. Beim nächsten Start verwendet PostgreSQL wieder dasselbe Volume. Für den lokalen Partnertest liest die AIT-Route die historische Zeitreihe aus PostgreSQL. `scripts/test-lokal.sh` setzt für seine anonymen Browser-API-Aufrufe einen separaten lokalen Lauf im Entwicklungsmodus ohne OIDC-Konfiguration voraus. Die automatisierten Sicherheits- und Fachtests lassen sich auch mit eingerichteter Portal-Konfiguration ausführen.
+
+### Lokale Kundenanmeldung
+
+Beim normalen Start mit `bash scripts/start-lokal.sh` ist die Kundenanmeldung auf [localhost:8000/dashboard](http://localhost:8000/dashboard) automatisch verfügbar. Die vorhandenen Konten werden beim Anmelden aus PostgreSQL gelesen. Der Start legt keine Konten an und setzt keine Passwörter zurück. Bei Bedarf deaktiviert `EG_KUNDENLOGIN=0 bash scripts/start-lokal.sh` das Formular für diesen Start. Die Beschränkung auf Loopback, lokale OIDC-Konfiguration und lokales PostgreSQL bleibt bestehen. Der FH-Cluster ist davon unabhängig.
+
+Für den Vergleich zwei getrennte Browsersitzungen verwenden, etwa ein normales und ein privates Fenster. In jeder Sitzung mit einer anderen Kundennummer anmelden und den 10.12.2026 aufrufen. Die Tagesansicht prüft die Kundenzuordnung anhand der Sitzung und der aktuellen OctoMesh-Stammdaten. Sie zeigt die eigenen aktiven Zählpunkte, Verbrauch, Erzeugung und EG-Anteile mit Euro-Vorschau. Der Zugriff auf die Gesamtabrechnung muss in beiden Sitzungen mit HTTP 403 scheitern. Die Abmeldung in einem Fenster darf die andere Sitzung nicht beenden.
+
+### Persönliches Kundenpasswort
+
+Mit dem gültigen Passwort öffnet sich die Tagesansicht direkt. Das gilt auch beim ersten Login und nach einem Zurücksetzen durch den Admin.
+
+**Passwort ändern** ist freiwillig. Dafür das aktuelle Passwort eingeben und das neue Passwort mit 15 bis 128 Zeichen zweimal eintragen. Abbrechen behält das bisherige Passwort. Beim Speichern enden alle bisherigen Sitzungen dieses Kontos. Die Passwörter anderer Kunden und die OctoMesh-Anmeldung bleiben unverändert.
+
+Unter **Passwort vergessen?** steht der Weg zur EG-AA-Administration. Nach Identitätsprüfung kann der Admin ein neues Startpasswort erzeugen und sicher übergeben. EG-AA versendet keine E-Mails. Eine eventuell vorhandene lokale Startpasswortdatei wird beim Passwortwechsel nicht aktualisiert. Sie enthält danach nur den ungültigen früheren Wert.
+
+### Kundenverwaltung im Dashboard
+
+Über **Mit OctoMesh anmelden** mit dem persönlichen EG-AA-Administratorkonto anmelden. Unter **Kundenverwaltung** nach Name oder Kundennummer suchen und bei Bedarf den Kontostatus filtern. Die Anwendung liest die Kunden aus OctoMesh. Die Tabelle `lokale_kundenkonten` liegt in der jeweiligen PostgreSQL-Datenbank. [FH-Konten](fh-deployment.md#kundenkonto-in-fh-testen) und lokale Konten sind getrennt.
+
+| Aktion | Ergebnis |
+|---|---|
+| Konto anlegen | Die Kundennummer dient als Anmeldename. Das Konto ist mit der eindeutigen OctoMesh-Kunden-ID verknüpft. |
+| Sperren | Die laufenden Kundensitzungen enden und weitere Anmeldungen werden abgelehnt. |
+| Freigeben | Das aktuelle Passwort gilt wieder. Beendete Sitzungen bleiben ungültig. |
+| Passwort zurücksetzen | Das neue Passwort gilt sofort und kann freiwillig geändert werden. Aktive Sitzungen enden. Der Sperrstatus bleibt erhalten. |
+
+Beim Anlegen und Zurücksetzen das neue Zufallspasswort im Bestätigungsfenster einmalig übernehmen und sicher übergeben. Nach dem Schließen ist es nicht mehr abrufbar. Die Datenbank enthält einen gesalzenen scrypt-Hash. Das Dashboard schreibt keine Passwortdatei. Bei einer verlorenen Übergabe das Passwort erneut zurücksetzen.
+
+Für zuvor per `scripts/kundentest.py` eingerichtete Konten gilt die Datei `~/.config/eg-aa/kunde-KUNDENNUMMER.passwort` nur bis zum ersten Wechsel oder Zurücksetzen. Die Datei nach Übernahme ins persönliche Passwortmanagement entfernen. Der lokale Test ersetzt keinen Nachweis der FH-Mitgliederrolle.
+
+Der optionale Test `EG_KONTEN_DB_TEST=1 PYTHONPATH=backend .venv/bin/python -m pytest -q backend/test_kundenverwaltung.py` verwendet eine temporäre PostgreSQL-Tabelle und eine simulierte, signierte OIDC-Anmeldung.
 
 ## Historie importieren
 

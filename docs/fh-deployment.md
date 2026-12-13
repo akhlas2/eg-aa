@@ -4,7 +4,7 @@
 
 ## Architektur im FH-Cluster
 
-Bestandsaufnahme vom 12.12.2026 im Kontext `cloud-lab`. Die FH stellt DNS, nginx und TLS bereit. Jede Ingress-Regel zeigt auf denselben internen HTTP-Service. Rollouts können die Pod-Namen ändern.
+Bestandsaufnahme vom 13.12.2026 im Kontext `cloud-lab`. Die FH stellt DNS, nginx und TLS bereit. Jede Ingress-Regel zeigt auf denselben internen HTTP-Service. Rollouts können die Pod-Namen ändern.
 
 ```mermaid
 flowchart TB
@@ -27,7 +27,7 @@ flowchart TB
 
 | Workload und Strategie | Pod bei der Prüfung | Image mit Digest im Manifest |
 |---|---|---|
-| Deployment `eg-aa-backend` · RollingUpdate | `eg-aa-backend-7ccdd868c-s7vdv` | `ghcr.io/akhlas2/eg-aa:fh-ait-20261211` |
+| Deployment `eg-aa-backend` · RollingUpdate | `eg-aa-backend-56d8d9bbb4-kcjtc` | `ghcr.io/akhlas2/eg-aa:fh-kunden-20261213` |
 | Deployment `eg-aa-importer` · Recreate | `eg-aa-importer-969cc97fb-jc27w` | `ghcr.io/akhlas2/eg-aa:fh-liefertage-e343014fab` |
 | StatefulSet `eg-aa-postgres` | `eg-aa-postgres-0` | `postgres:16` |
 
@@ -41,7 +41,17 @@ Alle drei Pods liefen mit 1/1 Ready und null Neustarts. Der PVC war `Bound` (loc
 
 ## Persönlich am FH-Portal anmelden
 
-Im [FH-Dashboard](https://eg-aa-portal.machasing.com/dashboard) **Anmelden** wählen und beim FH-Identitätsdienst im Mandanten `eg-aa` anmelden. Der Client `eg-aa-portal` verwendet exakt `https://eg-aa-portal.machasing.com/callback/` und nach dem Logout `https://eg-aa-portal.machasing.com/`. Bei einem Pod-Wechsel erneut anmelden. Die [OIDC-Sequenz und Rollengrenzen](sicherheit.md) erklären, welche Daten verfügbar sind.
+Im [FH-Dashboard](https://eg-aa-portal.machasing.com/dashboard) **Mit OctoMesh anmelden** wählen und beim FH-Identitätsdienst im Mandanten `eg-aa` anmelden. Der Client `eg-aa-portal` verwendet exakt `https://eg-aa-portal.machasing.com/callback/` und nach dem Logout `https://eg-aa-portal.machasing.com/`. Bei einem Pod-Wechsel erneut anmelden. Die [OIDC-Sequenz und Rollengrenzen](sicherheit.md) erklären, welche Daten verfügbar sind.
+
+## Kundenkonto in FH testen
+
+1. Im [Portal](https://eg-aa-portal.machasing.com/dashboard) **Mit OctoMesh anmelden** und als Admin **Kundenverwaltung** öffnen.
+2. Bestehenden Kunden suchen, z. B. `1002`. **Konto anlegen** bestätigen und das einmal angezeigte Zufallspasswort sicher übernehmen. Bei bestehendem Konto das aktuelle Passwort verwenden.
+3. Im privaten Browserfenster dasselbe Portal öffnen. Unter **Als Kunde anmelden** Kundennummer und FH-Kundenpasswort eingeben. Am 10.12.2026 **Tag**, **Monat** und **Jahr** vergleichen. [Ansichten](dashboard.md) · [Passwort und Sperre](betrieb.md#kundenverwaltung-im-dashboard)
+
+`EG_KUNDENLOGIN=fh` aktiviert den Zugang ausschließlich für das HTTPS-Portal mit FH-PostgreSQL. Das Anlegen betrifft nur den Portalzugang. OctoMesh-Stammdaten bleiben erhalten. Lokale Passwörter werden nicht übernommen.
+
+**Rollout 13.12.2026** · Nur das Backend aktualisiert. 237 Tests bestanden. Beide Anmeldewege im Browser sichtbar. Ohne Sitzung antworteten Konten- und Daten-API mit 403. Im Pod waren 21 Kunden und zunächst keine FH-Konten vorhanden. Für 1001 und 1002 waren die Zählpunkte getrennt und die Tages-, Monats- und Jahreswerte stimmig. Prüfsummen von 26.738 Tagessummen- und 5.184 Viertelstundenzeilen blieben gleich. Der persönliche FH-Test nach Schritt 1–3 steht aus.
 
 ## Nachweis und Selbsttest
 
@@ -89,7 +99,7 @@ Die [Kustomization](../deploy/fh/kustomization.yaml) rendert [Backend](../deploy
 
 - Das aktive `eg-aa-config-hth95fch4g` entspricht dem gerenderten Namen. Backend und Importer nutzen diese ConfigMap. Die ältere Revision bleibt für Rollbacks erhalten.
 - Vor einem Rollout müssen die Referenzen stimmen. `eg-aa-ghcr` dient dem Image-Pull, `eg-aa-octomesh` liefert `OCTO_CLIENT_ID` und `OCTO_CLIENT_SECRET`, `eg-aa-postgres` liefert `EG_POSTGRES_PASSWORT`, `eg-aa-api` liefert `API_KEY` und `eg-aa-portal-oidc` liefert `OIDC_SECRET`. Secret-Werte bleiben außerhalb von Git und Protokollen.
-- **Abweichung im laufenden Backend** · Es referenziert zusätzlich den optionalen Schlüssel `EG_AIT_TAGESSUMMEN_KEY` aus `eg-aa-api`. Diese alte Referenz fehlt im aktuellen Manifest. `DASHBOARD_DEV_MODE=0` und `EG_PARTNER_TEST=0` sperren beide Testmodi. Bei der nächsten genehmigten Aktualisierung die alte Referenz gezielt abgleichen. Der neue AIT-Zugang prüft mit öffentlichen Signaturschlüsseln.
+- Der Rollout entfernte die alte optionale Referenz auf `EG_AIT_TAGESSUMMEN_KEY`. Die öffentliche AIT-Route prüft weiterhin Diensttokens. Beide Testmodi bleiben aus.
 - Die optionalen Partnerreferenzen sind im Deployment vorhanden. Die ConfigMap `eg-aa-partner` fehlt, damit fehlen die Ziele. Es gibt keine konfigurierte Mitgliederdatei. Dash0 ergänzt Instrumentierung zur Laufzeit. Sichtbarkeit im Dataset ist offen.
 
 Für den Vergleich vor einer Freigabe den Manifeststand rendern und serverseitig validieren. Am 12.12. akzeptierte der Server alle folgenden Ressourcen. Die drei Ingress-Regeln, Services und ConfigMap meldeten `unchanged`, die drei Workloads `configured`. Bei den Hauptcontainern stimmten Images, Ressourcen, Probes, Startargumente und die im Soll enthaltenen Umgebungsvariablen überein. Vor einem echten Apply den vollständigen Diff prüfen. Die folgenden Prüfungen speichern keine Ressourcen.

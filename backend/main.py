@@ -36,6 +36,8 @@ from dashboard_demo import (
 )
 from grundabrechnung import STAMMDATEN, KundeNichtGefunden, lade_grundabrechnung, octomesh_abfrage
 from import_tagessummen import IMPORT_FEHLER, importiere_viertelstunden, lade_tag
+from kunden_lokal import router as kunden_router
+from kundenverwaltung import router as verwaltung_router
 from marktabrechnung import Marktseite, marktabrechnung_mit_beispielwerten
 from octomesh_oauth import ARCHIVE_ID, ASSETS_URL, CLIENT_ID, CLIENT_SECRET, TENANT, token
 from tagessummen_db import (
@@ -76,6 +78,8 @@ app = FastAPI(
 )
 app.include_router(ait_router)
 app.include_router(portal_router)
+app.include_router(kunden_router)
+app.include_router(verwaltung_router)
 
 QUERY = """
 query($a: OctoObjectId!, $from: DateTime, $to: DateTime) { streamData { transientStreamDataQuery {

@@ -53,27 +53,29 @@ Die Matrix dokumentiert einzelne Nachweise und offene Kontrollen. Sie ist keine 
 
 ## V6 und V7 · Anmeldung und Sitzungen
 
+Ergänzung vom 13.12.2026 für [EG-AA-Kundenkonten](sicherheit.md#eg-aa-kundenkonten). Die Passwortregeln für persönliche FH-Identitäten bleiben beim Identitätsdienst. [Tests im lokalen und im FH-Modus](../backend/test_kundenverwaltung.py).
+
 | ASVS-ID | Prüfaspekt für EG-AA | Status | Nachweis oder nächster Prüfschritt |
 |---|---|---|---|
-| v5.0.0-6.1.1 | Schutz der Anmeldung und Umgang mit Fehlversuchen dokumentieren | Delegiert | Für den vorgesehenen Identitätsdienst Anmelderichtlinie und Zuständigkeit erfragen. Bei EG-AA die Begrenzung technischer Authentifizierungsanfragen separat prüfen. |
-| v5.0.0-6.2.1 | Mindestlänge für selbst gesetzte Passwörter | Delegiert | FH-Identitätsdienst betreibt Passwortprüfung. Richtlinie für diesen Client bestätigen. |
-| v5.0.0-6.2.2 | Passwortänderung ermöglichen | Delegiert | Vorgesehenen Weg beim Identitätsdienst dokumentieren. |
-| v5.0.0-6.2.3 | Aktuelles Passwort bei der Änderung prüfen | Delegiert | Regel im Identitätsdienst bestätigen. |
-| v5.0.0-6.2.4 | Häufig genutzte Passwörter abweisen | Delegiert | Richtlinie für Registrierung und Passwortwechsel beim Identitätsdienst bestätigen. |
-| v5.0.0-6.2.5 | Zeichenwahl ohne erzwungene Zeichengruppen | Delegiert | Richtlinie des Identitätsdienstes prüfen. |
-| v5.0.0-6.2.6 | Passwortfeld beim Eingeben maskieren | Delegiert | Anmeldeoberfläche des vorgesehenen Identitätsdienstes prüfen. |
-| v5.0.0-6.2.7 | Einfügen und Passwortmanager unterstützen | Delegiert | Für die Anmeldeoberfläche des Identitätsdienstes bestätigen. |
-| v5.0.0-6.2.8 | Passwort unverändert prüfen | Delegiert | Beim Identitätsdienst bestätigen. EG-AA verarbeitet Benutzer-Zugriffstokens. |
-| v5.0.0-6.3.1 | Schutz gegen wiederholte fehlgeschlagene Anmeldungen durchsetzen | Delegiert | Beim Identitätsdienst prüfen. Für die eigenen Fachrouten sind serverseitige Ratenlimits im Cluster nicht belegt. |
-| v5.0.0-6.3.2 | Standardkonten ausschließen | Teil | EG-AA hat keine lokale Benutzerkonten-Datenbank. Der lokale Adminmodus ist ein Entwicklungszugang und wird in den FH-Manifesteinstellungen deaktiviert. Zielkonfiguration und Standardkonten der beteiligten Dienste prüfen. |
-| v5.0.0-6.4.1 | Initialpasswörter oder Aktivierungscodes absichern | Delegiert | Ausstellungs- und Ablaufregeln beim Identitätsdienst klären, soweit diese Zugangsmethode vorgesehen ist. |
-| v5.0.0-6.4.2 | Auf Passworthinweise und Sicherheitsfragen verzichten | Delegiert | Für den vorgesehenen Identitätsdienst bestätigen. |
+| v5.0.0-6.1.1 | Schutz der Anmeldung und Umgang mit Fehlversuchen dokumentieren | Teil | Fünf Fehlversuche je Konto, 30 insgesamt pro Minute im Backend-Prozess. |
+| v5.0.0-6.2.1 | Mindestlänge für selbst gesetzte Passwörter | Teil | EG-AA prüft 15 bis 128 Zeichen bei der Änderung. |
+| v5.0.0-6.2.2 | Passwortänderung ermöglichen | Teil | Freiwilliger Wechsel über Passwort ändern. |
+| v5.0.0-6.2.3 | Aktuelles Passwort bei der Änderung prüfen | Teil | Prüfung des bisherigen Passworts und der Sitzung vor dem Wechsel. |
+| v5.0.0-6.2.4 | Häufig genutzte Passwörter abweisen | Offen | EG-AA hat noch keine Sperrliste häufiger Passwörter. |
+| v5.0.0-6.2.5 | Zeichenwahl ohne erzwungene Zeichengruppen | Teil | Keine Zeichengruppen vorgeschrieben. Reine Leerzeichen sind ausgeschlossen. |
+| v5.0.0-6.2.6 | Passwortfeld beim Eingeben maskieren | Teil | Passwortfelder sind maskiert. Admins können das erzeugte Passwort im Dialog anzeigen. |
+| v5.0.0-6.2.7 | Einfügen und Passwortmanager unterstützen | Teil | Einfügen ist möglich. Autocomplete ist gesetzt. Passwortmanager separat testen. |
+| v5.0.0-6.2.8 | Passwort unverändert prüfen | Teil | scrypt verarbeitet die UTF-8-Bytes des vollständigen Passworts. |
+| v5.0.0-6.3.1 | Schutz gegen wiederholte fehlgeschlagene Anmeldungen durchsetzen | Teil | HTTP 429 nach fünf Fehlversuchen je Kundennummer. Prozesslokale Begrenzung getestet. |
+| v5.0.0-6.3.2 | Standardkonten ausschließen | Teil | Keine vorkonfigurierten Kundenkonten. Admin legt jeden Zugang einzeln an. |
+| v5.0.0-6.4.1 | Initialpasswörter oder Aktivierungscodes absichern | Teil | Zufälliges Startpasswort einmalig im Dialog sichtbar. Kein automatischer Ablauf, Wechsel freiwillig. |
+| v5.0.0-6.4.2 | Auf Passworthinweise und Sicherheitsfragen verzichten | Teil | Keine Passworttipps oder Sicherheitsfragen. Zurücksetzen durch den Admin nach Identitätsprüfung. |
 | v5.0.0-7.2.1 | Sitzungs- und Benutzertokens vertrauenswürdig prüfen | Belegt | FastAPI prüft OIDC-Tokens und lokale Rollenzuordnung serverseitig. [Signierte Testtokens](../backend/test_oidc_api.py) · [Dashboard-Tests](../backend/test_dashboard.py) |
 | v5.0.0-7.2.2 | Dynamische Benutzersitzungen verwenden | Belegt | Server hält die Sitzung bis zum ID-Token-Ablauf oder maximal eine Stunde. [Portal](../backend/portal_oidc.py) |
 | v5.0.0-7.2.3 | Sitzungsreferenzen zufällig und je Sitzung eindeutig erzeugen | Teil | Zufällige Referenz pro Portal-Login. Im getrennten lokalen Demomodus teilt sich eine Rolle die beim Start erzeugte Referenz. Dieser Modus ist in FH aus. |
 | v5.0.0-7.2.4 | Bei erneuter Anmeldung Sitzung erneuern und frühere beenden | Teil | Callback entfernt die referenzierte Sitzung und erzeugt eine neue. Wiederanmeldung mit zwei Browserfenstern in FH prüfen. |
 | v5.0.0-7.4.1 | Abgelaufene oder beendete Sitzungen abweisen | Teil | Logout und abgelaufene Sitzungen werden im Code behandelt. [Lokale Tests](../backend/test_portal_oidc.py) prüfen die Wiederverwendung nach Logout. Browser-Rücknavigation in FH nachweisen. |
-| v5.0.0-7.4.2 | Sitzungen für deaktivierte Konten beenden | Offen | Mit FH klären, wie Kontosperren bestehende Sitzungen und bereits ausgestellte Zugriffstokens betreffen. |
+| v5.0.0-7.4.2 | Sitzungen für deaktivierte Konten beenden | Teil | EG-AA-Sperre beendet Kundensitzungen. Verhalten bei Sperre des FH-Kontos separat prüfen. |
 
 ## V8 bis V10 · Rechte, Tokens und OAuth
 
