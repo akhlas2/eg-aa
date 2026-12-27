@@ -15,7 +15,7 @@
 
 Die Matrix dokumentiert einzelne Nachweise und offene Kontrollen. Sie ist keine Zertifizierung. [Aktueller Prüflauf und Grenzen](m3-testprotokoll.md#prüfung-am-27122026) · [Diensttoken ohne Empfängerbindung](sicherheit.md#dienstidentitäten)
 
-**70 Kontrollen** · 2 Abweichung · 16 Belegt · 4 Delegiert · 10 Entfällt · 6 Offen · 32 Teil
+**70 Kontrollen** · 17 Belegt · 4 Delegiert · 10 Entfällt · 6 Offen · 33 Teil
 
 ## V1 und V2 · Ausgabe, Validierung und Fachlogik
 
@@ -63,14 +63,14 @@ Prüfumfang vom 27.12.2026 für [EG-AA-Kundenkonten](sicherheit.md#eg-aa-kundenk
 | v5.0.0-6.2.1 | Mindestlänge für selbst gesetzte Passwörter | Belegt | Backend verlangt 15 bis 128 Zeichen. Ein zu kurzes Passwort wird mit 400 abgelehnt. |
 | v5.0.0-6.2.2 | Passwortänderung ermöglichen | Belegt | Freiwilliger Wechsel im Test mit temporärer Tabelle. Das neue Passwort funktioniert, das alte wird abgelehnt. |
 | v5.0.0-6.2.3 | Aktuelles Passwort bei der Änderung prüfen | Belegt | Aktives Kundenkonto, bisheriges und bestätigtes neues Passwort erforderlich. Falsches bisheriges Passwort ergibt 401. |
-| v5.0.0-6.2.4 | Häufig genutzte Passwörter abweisen | Abweichung | Die Prüfung gegen mindestens 3.000 häufige, zur Passwortrichtlinie passende Passwörter fehlt. |
+| v5.0.0-6.2.4 | Häufig genutzte Passwörter abweisen | Belegt | [9.728 lokale Vergleichswerte](sicherheit.md#eg-aa-kundenkonten), Abweisung beim Wechsel und erneute Generierung bei Treffern getestet. |
 | v5.0.0-6.2.5 | Zeichenwahl ohne erzwungene Zeichengruppen | Teil | Keine Zeichengruppen vorgeschrieben. Reine Leerzeichen sind ausgeschlossen. |
 | v5.0.0-6.2.6 | Passwortfeld beim Eingeben maskieren | Teil | Passwortfelder sind maskiert. Admins können das erzeugte Passwort im Dialog anzeigen. |
 | v5.0.0-6.2.7 | Einfügen und Passwortmanager unterstützen | Teil | Einfügen ist möglich. Autocomplete ist gesetzt. Passwortmanager separat testen. |
 | v5.0.0-6.2.8 | Passwort unverändert prüfen | Belegt | Der Server prüft die vollständigen UTF-8-Bytes mit scrypt. Die Längengrenze weist überlange Eingaben zurück. Der Leerraumtest verändert das gespeicherte Passwort nicht. |
 | v5.0.0-6.3.1 | Schutz gegen wiederholte fehlgeschlagene Anmeldungen durchsetzen | Teil | Fünf Fehlversuche je Konto und 30 insgesamt pro Minute. 429 und Freigabe nach 60 Sekunden lokal belegt. Zähler gelten nur im laufenden Prozess. |
 | v5.0.0-6.3.2 | Standardkonten ausschließen | Teil | Keine vorkonfigurierten Kundenkonten. Admin legt jeden Zugang einzeln an. |
-| v5.0.0-6.4.1 | Initialpasswörter oder Aktivierungscodes absichern | Abweichung | Zufälliges Startpasswort einmalig im Dialog sichtbar. Es bleibt ohne automatische Befristung gültig und der Wechsel ist freiwillig. |
+| v5.0.0-6.4.1 | Initialpasswörter oder Aktivierungscodes absichern | Teil | Start- und Resetpasswörter laufen nach fünf Kalendermonaten ab. Mehrfachnutzung bis zum Ablauf bleibt möglich. Die kurze Frist oder der Einmalgebrauch gemäß ASVS ist damit nicht vollständig belegt. |
 | v5.0.0-6.4.2 | Auf Passworthinweise und Sicherheitsfragen verzichten | Teil | Keine Passworttipps oder Sicherheitsfragen. Zurücksetzen durch den Admin nach Identitätsprüfung. |
 | v5.0.0-7.2.1 | Sitzungs- und Benutzertokens vertrauenswürdig prüfen | Belegt | FastAPI prüft OIDC-Tokens und lokale Rollenzuordnung serverseitig. [Signierte Testtokens](../backend/test_oidc_api.py) · [Dashboard-Tests](../backend/test_dashboard.py) |
 | v5.0.0-7.2.2 | Dynamische Benutzersitzungen verwenden | Belegt | Server hält die Sitzung bis zum ID-Token-Ablauf oder maximal eine Stunde. [Portal](../backend/portal_oidc.py) |

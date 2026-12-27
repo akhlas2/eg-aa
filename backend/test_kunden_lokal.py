@@ -276,3 +276,12 @@ def test_fehlversuche_bleiben_pro_konto_getrennt(client):
     assert login("101") == 200
     assert client.post("/auth/logout", headers=HEADERS).status_code == 303
     assert login("102") == 429
+
+
+def test_sperrliste_bei_generierung(monkeypatch):
+    assert kunden.zu_haeufig("  123456789012345 ")
+    assert kunden.zu_haeufig("a" * 24)
+    zufall = Mock(side_effect=["123456789012345", "EinNurImTestErzeugterWert"])
+    monkeypatch.setattr(kunden.secrets, "token_urlsafe", zufall)
+    assert kunden.startpasswort() == "EinNurImTestErzeugterWert"
+    assert zufall.call_count == 2

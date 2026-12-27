@@ -5,6 +5,7 @@ import secrets
 import time
 from collections import deque
 from functools import lru_cache
+from pathlib import Path
 from threading import Lock
 
 import httpx
@@ -28,6 +29,24 @@ from tagessummen_db import verbinde_tagessummen
 router = APIRouter(include_in_schema=False)
 versuche = deque()
 login_sperre = Lock()
+
+
+# Nur der Listenvergleich ignoriert Schreibweise und äußere Leerzeichen.
+SPERRLISTE = frozenset(Path(__file__).with_name("passwortsperre.sha256").read_text("ascii").splitlines())
+if len(SPERRLISTE) < 3000 or any(len(wert) != 64 for wert in SPERRLISTE):
+    raise RuntimeError("Passwortsperrliste unvollständig")
+
+
+def zu_haeufig(wert: str) -> bool:
+    norm = wert.strip().casefold()
+    return len(set(norm)) <= 1 or hashlib.sha256(norm.encode()).hexdigest() in SPERRLISTE
+
+
+def startpasswort() -> str:
+    while True:
+        wert = secrets.token_urlsafe(18)
+        if not zu_haeufig(wert):
+            return wert
 
 
 class Zugang(BaseModel):
@@ -54,6 +73,11 @@ def kontoschema():
         )""")
         db.execute("""ALTER TABLE lokale_kundenkonten
                       ADD COLUMN IF NOT EXISTS gesperrt boolean NOT NULL DEFAULT false""")
+        # Erst danach den Default setzen, damit Bestandskonten unbefristet bleiben.
+        db.execute("""ALTER TABLE lokale_kundenkonten
+                      ADD COLUMN IF NOT EXISTS start_gueltig_bis timestamptz""")
+        db.execute("""ALTER TABLE lokale_kundenkonten ALTER COLUMN start_gueltig_bis
+                      SET DEFAULT (statement_timestamp() + INTERVAL '5 months')""")
 
 
 def lokales_konto(nummer: str, passwort: str) -> str | None:
@@ -61,7 +85,8 @@ def lokales_konto(nummer: str, passwort: str) -> str | None:
     with verbinde_tagessummen() as db:
         zeile = db.execute(
             "SELECT kunde_id, salz, passworthash FROM lokale_kundenkonten "
-            "WHERE mandant = %s AND kundennummer = %s AND NOT gesperrt", (TENANT, nummer),
+            "WHERE mandant = %s AND kundennummer = %s AND NOT gesperrt "
+            "AND (start_gueltig_bis IS NULL OR start_gueltig_bis > statement_timestamp())", (TENANT, nummer),
         ).fetchone()
     kunde, salz, erwartet = zeile or (None, bytes(16), bytes(64))
     if secrets.compare_digest(passworthash(passwort, salz), erwartet) and kunde:
@@ -169,6 +194,8 @@ async def passwort_aendern(request: Request, response: Response):
         raise portal.fehler(400, "Die neuen Passwörter stimmen nicht überein.")
     if daten.neu == daten.bisher or not daten.neu.get_secret_value().strip():
         raise portal.fehler(400, "Bitte ein anderes, nicht leeres Passwort wählen.")
+    if zu_haeufig(daten.neu.get_secret_value()):
+        raise portal.fehler(400, "Dieses Passwort ist zu häufig oder zu einfach. Bitte ein anderes wählen.")
     return await run_in_threadpool(wechsel_speichern, daten, request, response, cfg)
 
 
@@ -185,6 +212,7 @@ def wechsel_speichern(daten, request, response, cfg):
             with verbinde_tagessummen() as db:
                 zeile = db.execute("""SELECT salz, passworthash FROM lokale_kundenkonten
                     WHERE mandant = %s AND kundennummer = %s AND kunde_id = %s AND NOT gesperrt
+                    AND (start_gueltig_bis IS NULL OR start_gueltig_bis > statement_timestamp())
                     FOR UPDATE""", (TENANT, nummer, kunde)).fetchone()
                 if not zeile or not secrets.compare_digest(
                     passworthash(daten.bisher.get_secret_value(), zeile[0]), zeile[1]
@@ -193,7 +221,7 @@ def wechsel_speichern(daten, request, response, cfg):
                 salz = secrets.token_bytes(16)
                 digest = passworthash(daten.neu.get_secret_value(), salz)
                 db.execute("""UPDATE lokale_kundenkonten
-                    SET salz = %s, passworthash = %s
+                    SET salz = %s, passworthash = %s, start_gueltig_bis = NULL
                     WHERE mandant = %s AND kundennummer = %s AND kunde_id = %s""",
                     (salz, digest, TENANT, nummer, kunde))
         except (psycopg.Error, RuntimeError):

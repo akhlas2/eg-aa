@@ -6,7 +6,7 @@ import secrets
 
 import httpx
 
-from kunden_lokal import kontoschema, passworthash
+from kunden_lokal import kontoschema, passworthash, startpasswort
 from grundabrechnung import STAMMDATEN, octomesh_abfrage, vollstaendige_liste
 from octomesh_oauth import ASSETS_URL, TENANT, token
 from tagessummen_db import verbinde_tagessummen
@@ -24,7 +24,7 @@ def einrichten(nummer):
                 if k["customerNumber"] == nummer]
     ziel = Path.home() / ".config" / "eg-aa" / f"kunde-{nummer}.passwort"
     ziel.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
-    geheim = secrets.token_urlsafe(18)
+    geheim = startpasswort()
     salz = secrets.token_bytes(16)
     digest = passworthash(geheim, salz)
     kontoschema()

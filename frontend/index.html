@@ -498,7 +498,7 @@
     #kontenliste :is(td,th):last-child { text-align:right; }
     .konto-status { display:inline-block; padding:4px 10px; border-radius:20px; font-size:13px; background:#f0eff5; color:var(--muted); }
     .konto-status.aktiv { color:#10604e; background:#def6ec; }
-    .konto-status.gesperrt, .konto-status.abweichend { color:#982b1e; background:#ffebe7; }
+    .konto-status.gesperrt, .konto-status.abgelaufen, .konto-status.abweichend { color:#982b1e; background:#ffebe7; }
     #kontenliste button { padding:7px 12px; font-size:14px; margin:3px; }
     button.konto-sperren { color:#aa3023; background:#fff3ef; border-color:#ffd4cd; }
     #konto-dialog { color:var(--text); width:min(460px,94vw); border:none; padding:25px; border-radius:16px; }
@@ -582,7 +582,7 @@
       </form>
       <details id="pw-hilfe">
         <summary>Passwort vergessen?</summary>
-        <p>Wende dich mit deiner Kundennummer an die EG-AA-Administration. Nach der Identitätsprüfung bekommst du ein neues Startpasswort. Dein bisheriges Passwort brauchst du dafür nicht mitzuteilen.</p>
+        <p>Startpasswörter gelten fünf Monate. Ist dein Passwort abgelaufen oder vergessen, wende dich mit deiner Kundennummer an die EG-AA-Administration. Nach der Identitätsprüfung bekommst du ein neues Startpasswort. Dein bisheriges Passwort brauchst du dafür nicht mitzuteilen.</p>
       </details>
     </section>
   </main>
@@ -595,7 +595,7 @@
         <label id="pw-aktuell-label" for="pw-aktuell">Aktuelles Passwort</label>
         <input id="pw-aktuell" type="password" autocomplete="current-password" maxlength="128" required>
         <label for="pw-neu">Neues Passwort</label>
-        <p class="hinweis" id="pw-regel">15 bis 128 Zeichen. Verwende ein eigenes Passwort für diesen Zugang.</p>
+        <p class="hinweis" id="pw-regel">15 bis 128 Zeichen. Häufig verwendete Passwörter sind gesperrt.</p>
         <input id="pw-neu" type="password" autocomplete="new-password" maxlength="128" minlength="15" aria-describedby="pw-regel" required>
         <label for="pw-wiederholen">Neues Passwort wiederholen</label>
         <input id="pw-wiederholen" type="password" autocomplete="new-password" maxlength="128" minlength="15" required>
@@ -1155,7 +1155,7 @@
             <input id="konto-suche" type="search" placeholder="Name oder Kundennummer" autocomplete="off"></div>
           <div><label for="konto-filter">Kontostatus</label>
             <select id="konto-filter"><option value="">Alle Kunden</option><option value="aktiv">Aktiv</option>
-              <option value="gesperrt">Gesperrt</option><option value="fehlt">Ohne Konto</option></select></div>
+              <option value="gesperrt">Gesperrt</option><option value="abgelaufen">Startpasswort abgelaufen</option><option value="fehlt">Ohne Konto</option></select></div>
         </div>
         <p id="konten-hinweis" class="hinweis" role="status"></p>
         <table id="kontenliste" aria-label="EG-AA-Kundenkonten" hidden>
@@ -1440,11 +1440,11 @@
     const kontoFeld = id => document.getElementById("konto-" + id);
     const kontoDialog = kontoFeld("dialog");
     const kontoPasswort = kontoFeld("geheimnis");
-    const kontoStatus = { aktiv: "Aktiv", gesperrt: "Gesperrt", fehlt: "Ohne Konto", abweichend: "Zuordnung prüfen" };
+    const kontoStatus = { aktiv: "Aktiv", abgelaufen: "Startpasswort abgelaufen", gesperrt: "Gesperrt", fehlt: "Ohne Konto", abweichend: "Zuordnung prüfen" };
     const kontoAktionen = {
       anlegen: ["Konto anlegen", "Die Kundennummer dient als Benutzername. Das Passwort wird einmalig angezeigt und kann vom Kunden jederzeit geändert werden."],
       sperren: ["Sperren", "Alle laufenden Sitzungen dieses Kunden werden beendet. Die Anmeldung bleibt bis zur Freigabe gesperrt."],
-      freigeben: ["Freigeben", "Der Kunde kann sich anschließend wieder mit seinem aktuellen Passwort anmelden."],
+      freigeben: ["Freigeben", "Die Sperre wird aufgehoben. Abgelaufene Startpasswörter bleiben ungültig."],
       passwort: ["Passwort zurücksetzen", "Das bisherige Passwort wird ungültig. Alle Sitzungen dieses Kunden enden. Eine bestehende Sperre bleibt erhalten."]
     };
     let konten = [];
@@ -1468,7 +1468,7 @@
         marke.textContent = kontoStatus[k.status];
         zeile.insertCell().append(marke);
         const feld = zeile.insertCell();
-        const aktionen = { aktiv: ["passwort", "sperren"], gesperrt: ["passwort", "freigeben"], fehlt: ["anlegen"] };
+        const aktionen = { aktiv: ["passwort", "sperren"], abgelaufen: ["passwort", "sperren"], gesperrt: ["passwort", "freigeben"], fehlt: ["anlegen"] };
         for (const aktion of aktionen[k.status] || []) {
           const knopf = document.createElement("button");
           knopf.type = "button";
@@ -1562,7 +1562,7 @@
         anzeigen("konto-schliessen", "Schließen");
         if (ergebnis.passwort) {
           anzeigen("konto-titel", kontoAuftrag.aktion === "anlegen" ? "Konto angelegt" : "Passwort zurückgesetzt");
-          anzeigen("konto-text", "Jetzt sicher übernehmen. Nach dem Schließen ist das Startpasswort nicht mehr abrufbar. Eine Änderung ist freiwillig.");
+          anzeigen("konto-text", "Jetzt sicher übernehmen. Nach dem Schließen ist das Startpasswort nicht mehr abrufbar. Es gilt fünf Monate. Selbst gewählte Passwörter haben kein Ablaufdatum.");
           kontoPasswort.value = ergebnis.passwort;
           for (const id of ["ausgabe", "sicht", "kopieren"]) kontoFeld(id).hidden = false;
           kontoFeld("kopieren").focus();

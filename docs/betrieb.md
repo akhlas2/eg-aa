@@ -61,7 +61,9 @@ Für den Vergleich zwei getrennte Browsersitzungen verwenden, etwa ein normales 
 
 Mit dem gültigen Passwort öffnet sich die Tagesansicht direkt. Das gilt auch beim ersten Login und nach einem Zurücksetzen durch den Admin.
 
-**Passwort ändern** ist freiwillig. Dafür das aktuelle Passwort eingeben und das neue Passwort mit 15 bis 128 Zeichen zweimal eintragen. Abbrechen behält das bisherige Passwort. Beim Speichern enden alle bisherigen Sitzungen dieses Kontos. Die Passwörter anderer Kunden und die OctoMesh-Anmeldung bleiben unverändert.
+Neue Start- und Resetpasswörter gelten ab Ausgabe fünf Kalendermonate. Nach Ablauf zeigt die Kundenverwaltung **Startpasswort abgelaufen**. Dann ist ein Reset nötig. Freigeben verlängert die Frist nicht. Bereits laufende Sitzungen behalten ihre eigene Laufzeit. Beim ersten Kontenzugriff ergänzt das Backend die Spalte `start_gueltig_bis`. Bestehende Konten haben weder ein bekanntes Ausgabedatum noch einen gespeicherten Passworttyp und bleiben bis zum nächsten Reset unbefristet.
+
+**Passwort ändern** ist freiwillig. Ein selbst gewähltes Passwort hat kein Ablaufdatum. Häufig verwendete Passwörter werden abgelehnt. Dafür das aktuelle Passwort eingeben und das neue Passwort mit 15 bis 128 Zeichen zweimal eintragen. Abbrechen behält das bisherige Passwort. Beim Speichern enden alle bisherigen Sitzungen dieses Kontos. Die Passwörter anderer Kunden und die OctoMesh-Anmeldung bleiben unverändert.
 
 Unter **Passwort vergessen?** steht der Weg zur EG-AA-Administration. Nach Identitätsprüfung kann der Admin ein neues Startpasswort erzeugen und sicher übergeben. EG-AA versendet keine E-Mails. Eine eventuell vorhandene lokale Startpasswortdatei wird beim Passwortwechsel nicht aktualisiert. Sie enthält danach nur den ungültigen früheren Wert.
 
@@ -73,7 +75,7 @@ Unter **Passwort vergessen?** steht der Weg zur EG-AA-Administration. Nach Ident
 |---|---|
 | Konto anlegen | Die Kundennummer dient als Anmeldename. Das Konto ist mit der eindeutigen OctoMesh-Kunden-ID verknüpft. |
 | Sperren | Die laufenden Kundensitzungen enden und weitere Anmeldungen werden abgelehnt. |
-| Freigeben | Das aktuelle Passwort gilt wieder. Beendete Sitzungen bleiben ungültig. |
+| Freigeben | Ein noch gültiges Passwort kann wieder verwendet werden. Beendete Sitzungen bleiben ungültig. |
 | Passwort zurücksetzen | Das neue Passwort gilt sofort und kann freiwillig geändert werden. Aktive Sitzungen enden. Der Sperrstatus bleibt erhalten. |
 
 Beim Anlegen und Zurücksetzen das neue Zufallspasswort im Bestätigungsfenster einmalig übernehmen und sicher übergeben. Nach dem Schließen ist es nicht mehr abrufbar. Die Datenbank enthält einen gesalzenen scrypt-Hash. Das Dashboard schreibt keine Passwortdatei. Bei einer verlorenen Übergabe das Passwort erneut zurücksetzen.

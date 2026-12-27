@@ -108,9 +108,21 @@ def test_kontenlebenszyklus_mit_temporaerer_tabelle(lokal, monkeypatch):
         def browser(port):
             return TestClient(main.app, base_url=host, client=("127.0.0.1", port))
 
+        def frist():
+            return db.execute("""SELECT start_gueltig_bis BETWEEN
+                statement_timestamp() + interval '5 months' - interval '1 minute'
+                AND statement_timestamp() + interval '5 months'
+                FROM lokale_kundenkonten WHERE kundennummer = '101'""").fetchone()[0]
+
         try:
+            # Vor der Migration enthält die temporäre Tabelle keine Fristspalte.
+            db.execute("""INSERT INTO lokale_kundenkonten VALUES
+                ('eg-aa', '999', 'bestand', %s, %s)""", (bytes(16), bytes(64)))
             assert admin.get(PFAD).json()["kunden"][0]["status"] == "fehlt"
+            assert db.execute("""SELECT start_gueltig_bis FROM lokale_kundenkonten
+                WHERE kundennummer = '999'""").fetchone() == (None,)
             alt = aktion("anlegen")
+            assert frist()
             anderes = aktion("anlegen", "102")
             assert alt and anderes and alt != anderes
             aktion("anlegen", status=409)
@@ -133,6 +145,12 @@ def test_kontenlebenszyklus_mit_temporaerer_tabelle(lokal, monkeypatch):
                 assert a.get(tag).json() == {"nr": "101"}
                 wert = "Testphrase freiwilliger Wechsel"
                 daten = {"bisher": alt, "neu": wert, "bestaetigung": wert}
+                haeufig = "123456789012345"
+                abgelehnt = a.post(pfad, headers=header, json={
+                    **daten, "neu": haeufig, "bestaetigung": haeufig,
+                })
+                assert abgelehnt.status_code == 400 and "häufig" in abgelehnt.text
+                assert haeufig not in abgelehnt.text and frist()
                 assert a.post(pfad, json=daten).status_code == 403
                 assert admin.post(pfad, headers=header, json=daten).status_code == 403
                 for falsch, status in [
@@ -149,6 +167,7 @@ def test_kontenlebenszyklus_mit_temporaerer_tabelle(lokal, monkeypatch):
                     key = a.cookies.get(portal.einstellungen().cookie("portal"))
                     ok = a.post(pfad, headers=header, json=daten)
                     assert ok.status_code == 200 and ok.headers["cache-control"] == "no-store"
+                    assert frist() is None
                     assert wert not in ok.text and a.cookies.get(portal.einstellungen().cookie("portal")) != key
                     assert not aktiv(parallel) and aktiv(b)
                     assert a.get(tag).json() == {"nr": "101"}
@@ -167,6 +186,7 @@ def test_kontenlebenszyklus_mit_temporaerer_tabelle(lokal, monkeypatch):
                 aktion("freigeben")
                 assert login(a, "101", alt) == 200
                 neu = aktion("passwort")
+                assert frist()
                 assert neu and neu != alt and not aktiv(a) and aktiv(b)
                 assert login(a, "101", alt) == 401
                 assert login(a, "101", neu) == 200
@@ -176,6 +196,15 @@ def test_kontenlebenszyklus_mit_temporaerer_tabelle(lokal, monkeypatch):
                 assert login(a, "101", neu) == 401
                 aktion("freigeben")
                 assert login(a, "101", neu) == 200 and aktiv(b)
+                db.execute("""UPDATE lokale_kundenkonten SET start_gueltig_bis = statement_timestamp()
+                              WHERE kundennummer = '101'""")
+                assert admin.get(PFAD).json()["kunden"][0]["status"] == "abgelaufen"
+                assert a.post(pfad, headers=header, json={**daten, "bisher": neu}).status_code == 401
+                with browser(10004) as frisch:
+                    assert login(frisch, "101", neu) == 401
+                    ersatz = aktion("passwort")
+                    assert frist() and login(frisch, "101", ersatz) == 200
+                    assert not aktiv(a) and aktiv(b)
                 monkeypatch.setattr(verwaltung, "kundenverzeichnis", lambda: {"101": ("fremd", "Geändert")})
                 aktion("passwort", status=409)
         finally:

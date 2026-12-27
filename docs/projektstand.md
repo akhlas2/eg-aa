@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Prüfprotokoll](m3-testprotokoll.md) · [Cluster](fh-deployment.md)
 
-**27.12.2026 · Team AA** · [244 lokale Tests bestanden](m3-testprotokoll.md#rollen-und-sitzungen). [Dash0 für EG-AA bestätigt](m3-testprotokoll.md#dash0). Die Anwendung läuft weiter mit dem Logout-Fix aus `1b4d8b0`. Portal und technische API behalten ihre Adressen. Der persönliche FH-Durchlauf vom Admin bis zum Kundenlogin ist noch nicht vollständig protokolliert.
+**27.12.2026 · Team AA** · [244 Tests im ersten Prüflauf](m3-testprotokoll.md#rollen-und-sitzungen). [Dash0 für EG-AA bestätigt](m3-testprotokoll.md#dash0). Nach Ergänzung der Passwortregeln sind 245 Tests bestanden. [Backend-Release](fh-deployment.md) Portal und technische API behalten ihre Adressen. Der persönliche FH-Durchlauf vom Admin bis zum Kundenlogin ist noch nicht vollständig protokolliert.
 
 ## Nachweisgrundlage
 

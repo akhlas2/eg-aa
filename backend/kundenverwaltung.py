@@ -10,7 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import portal_oidc as portal
 from grundabrechnung import octomesh_abfrage, vollstaendige_liste
-from kunden_lokal import kontoschema, kundenanfrage, login_sperre, passworthash, sitzungen_beenden
+from kunden_lokal import (
+    kontoschema, kundenanfrage, login_sperre, passworthash, sitzungen_beenden, startpasswort,
+)
 from octomesh_oauth import ASSETS_URL, TENANT, token
 from permissions import Rolle
 from tagessummen_db import verbinde_tagessummen
@@ -71,8 +73,12 @@ def konten():
     try:
         kontoschema()
         with verbinde_tagessummen() as db:
-            lokal = {nr: (kennung, gesperrt) for nr, kennung, gesperrt in db.execute(
-                "SELECT kundennummer, kunde_id, gesperrt FROM lokale_kundenkonten WHERE mandant = %s",
+            lokal = {nr: (kennung, status) for nr, kennung, status in db.execute(
+                """SELECT kundennummer, kunde_id,
+                          CASE WHEN gesperrt THEN 'gesperrt'
+                               WHEN start_gueltig_bis <= statement_timestamp() THEN 'abgelaufen'
+                               ELSE 'aktiv' END
+                   FROM lokale_kundenkonten WHERE mandant = %s""",
                 (TENANT,),
             )}
     except (psycopg.Error, RuntimeError):
@@ -85,7 +91,7 @@ def konten():
             if lokal[nr][0] != kennung:
                 status = "abweichend"
             else:
-                status = "gesperrt" if lokal[nr][1] else "aktiv"
+                status = lokal[nr][1]
         ergebnis.append({"nummer": nr, "name": name, "status": status})
     return {"kunden": ergebnis}
 
@@ -93,7 +99,7 @@ def konten():
 def speichern(nummer, kunde, aktion):
     geheim = None
     if aktion in ("anlegen", "passwort"):
-        geheim = secrets.token_urlsafe(18)
+        geheim = startpasswort()
         salz = secrets.token_bytes(16)
         digest = passworthash(geheim, salz)
     schluessel = (TENANT, nummer, kunde)
@@ -104,7 +110,8 @@ def speichern(nummer, kunde, aktion):
                           VALUES (%s, %s, %s, %s, %s)""", (*schluessel, salz, digest))
         else:
             if aktion == "passwort":
-                cursor = db.execute("""UPDATE lokale_kundenkonten SET salz = %s, passworthash = %s
+                cursor = db.execute("""UPDATE lokale_kundenkonten SET salz = %s, passworthash = %s,
+                    start_gueltig_bis = DEFAULT
                     WHERE mandant = %s AND kundennummer = %s AND kunde_id = %s""",
                     (salz, digest, *schluessel))
             else:

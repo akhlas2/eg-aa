@@ -2,6 +2,10 @@
 
 [Start](../README.md) · [Lokaler Betrieb](betrieb.md) · [Projektstand](projektstand.md) · [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix)
 
+## Backend-Release vom 27.12.2026
+
+`fh-passwort-20261227` ergänzt Sperrliste und [Passwortfrist](betrieb.md#persönliches-kundenpasswort). Nur das Backend-Image wechselt. Der lokale Testlauf mit beiden PostgreSQL-Optionen umfasst 245 bestandene Tests. Der [Kontentest](../backend/test_kundenverwaltung.py) simuliert Ablauf und Reset in einer temporären Tabelle für beide Hostvarianten. Die nachstehende Pod-Tabelle dokumentiert den früheren Stand.
+
 ## Architektur im FH-Cluster
 
 Bestandsaufnahme vom 13.12.2026 im Kontext `cloud-lab`. Die FH stellt DNS, nginx und TLS bereit. Jede Ingress-Regel zeigt auf denselben internen HTTP-Service. Rollouts können die Pod-Namen ändern.

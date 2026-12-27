@@ -3,6 +3,7 @@
 !backend/Dockerfile
 !backend/requirements.txt
 !backend/*.py
+!backend/passwortsperre.sha256
 backend/test_*.py
 !frontend/
 !frontend/index.html

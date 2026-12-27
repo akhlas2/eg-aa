@@ -104,7 +104,11 @@ Der Portal-Client ist an `eg-aa` gebunden. Der Code prüft `tenant_id`, sofern v
 
 Nur OIDC-Admins verwalten Zugänge für bestehende Kunden. Das Backend bindet jede Kundensitzung an Mandant, Kundennummer und OctoMesh-ID und prüft die Anlagenzuordnung bei jedem Datenabruf. Kunden erhalten keine allgemeinen Messreihen- oder Adminrechte. Ein EG-AA-Konto vergibt keine OctoMesh-Rolle.
 
-Die Datenbank speichert Salz und scrypt-Hash. Anmeldung und Passwortwechsel erlauben pro Prozess innerhalb einer Minute fünf Fehlversuche je Kundennummer und insgesamt 30. Passwortwechsel, Reset und Sperre beenden die bisherigen Sitzungen dieses Kontos. Sitzungsdauer höchstens eine Stunde. In FH gelten HTTPS, Host-Cookie und die getrennte FH-Datenbank. Bei mehreren Replikaten müssten Sitzungen, Sperren und Fehlversuche gemeinsam verwaltet werden.
+Die Datenbank speichert Salz und scrypt-Hash. Beim Anlegen und Zurücksetzen hinterlegt PostgreSQL eine Frist von fünf Kalendermonaten. Ein erfolgreicher persönlicher Wechsel hebt sie auf. [Frist und Bestandskonten](betrieb.md#persönliches-kundenpasswort)
+
+Die [lokale Sperrliste](../backend/passwortsperre.sha256) enthält 9.728 eindeutige SHA-256-Vergleichswerte aus [CommonPasswordsByPolicy, Top 1M, Mindestlänge 15](https://github.com/gsuberland/CommonPasswordsByPolicy/blob/459da3a11ea093b2bbb5d4d7b50588642f770f97/from-top-1M/pwlist_cc_len15_cls1.txt). Für ein Update gültige UTF-8-Zeilen mit 15 bis 128 Zeichen wählen, äußere Leerzeichen entfernen, `casefold()` anwenden und die SHA-256-Hexwerte sortiert ohne Duplikate speichern. Der Abgleich erfolgt beim Wechsel und bei der Zufallsgenerierung im Backend. Die tatsächliche Passwortprüfung verwendet unveränderte Eingaben.
+
+Anmeldung und Passwortwechsel erlauben pro Prozess innerhalb einer Minute fünf Fehlversuche je Kundennummer und insgesamt 30. Passwortwechsel, Reset und Sperre beenden die bisherigen Sitzungen dieses Kontos. Sitzungsdauer höchstens eine Stunde. In FH gelten HTTPS, Host-Cookie und die getrennte FH-Datenbank. Bei mehreren Replikaten müssten Sitzungen, Sperren und Fehlversuche gemeinsam verwaltet werden.
 
 ### Dienstidentitäten
 

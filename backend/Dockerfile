@@ -5,7 +5,7 @@ COPY backend/requirements.txt backend/requirements.txt
 # tzdata stellt die Zeitzonendaten für Europe/Vienna bereit.
 RUN pip install --no-cache-dir -r backend/requirements.txt tzdata
 
-COPY backend/*.py backend/
+COPY backend/*.py backend/passwortsperre.sha256 backend/
 COPY frontend/index.html frontend/index.html
 
 ARG APP_VERSION=1.0
