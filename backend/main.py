@@ -27,6 +27,7 @@ import psycopg
 from ait_tagessummen import router as ait_router
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
+from starlette.datastructures import MutableHeaders
 from auth import authentifiziere_benutzer as authentifiziere_bearer
 from auth import authentifiziere_service
 from dashboard_liefertag import beobachtete_rohmengen, quellenstatus, termine
@@ -76,6 +77,35 @@ app = FastAPI(
         {"name": "EG-AA · Prognose und Handel", "description": "Prognoseauftrag, Ergebnis und separater Positionsversand."},
     ],
 )
+
+
+class BrowserSchutz:
+    """Nur die Header bearbeiten, damit der NDJSON-Stream ungepuffert bleibt."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def antwort(nachricht):
+            if nachricht["type"] == "http.response.start":
+                header = MutableHeaders(scope=nachricht)
+                header["X-Content-Type-Options"] = "nosniff"
+                header["Referrer-Policy"] = "no-referrer"
+                header["Cache-Control"] = "no-store"
+                typ = header.get("content-type", "").split(";")[0]
+                if typ in {"application/json", "application/x-ndjson"}:
+                    header["Content-Security-Policy"] = "default-src 'none'; sandbox; frame-ancestors 'none'"
+                elif scope["path"] == "/dashboard" and typ == "text/html":
+                    header["Content-Security-Policy"] = "base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
+            await send(nachricht)
+
+        await self.app(scope, receive, antwort)
+
+
+app.add_middleware(BrowserSchutz)
 app.include_router(ait_router)
 app.include_router(portal_router)
 app.include_router(kunden_router)
@@ -152,7 +182,7 @@ def tagessummen(response: Response, von: dt.date, bis: dt.date):
 @app.get("/healthz", tags=["Betrieb"], summary="Prozessstatus prüfen")
 def healthz():
     """Liveness: Der Prozess antwortet."""
-    return {"status": "ok", "pod": POD, "version": VERSION}
+    return {"status": "ok"}
 
 
 @app.get("/readyz", tags=["Betrieb"], summary="OctoMesh-Bereitschaft prüfen")
@@ -161,12 +191,12 @@ def readyz():
     fehlt = [n for n, v in [("OCTO_TENANT", TENANT), ("OCTO_CLIENT_ID", CLIENT_ID),
                             ("OCTO_CLIENT_SECRET", CLIENT_SECRET), ("API_KEY", API_KEY)] if not v]
     if fehlt:
-        raise HTTPException(status_code=503, detail="fehlt: " + ", ".join(fehlt))
+        raise HTTPException(status_code=503, detail="Konfiguration unvollständig")
     try:
         token()
-    except (httpx.HTTPError, RuntimeError) as e:
-        raise HTTPException(status_code=503, detail=str(e))
-    return {"status": "bereit", "pod": POD}
+    except (httpx.HTTPError, RuntimeError):
+        raise HTTPException(status_code=503, detail="OctoMesh derzeit nicht verfügbar") from None
+    return {"status": "bereit"}
 
 
 from data_quality import pruefe_vollstaendigkeit

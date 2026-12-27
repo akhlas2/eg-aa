@@ -216,3 +216,42 @@ def test_callback_query_wird_nicht_protokolliert():
     )
     assert portal.CallbackOhneParameter().filter(record)
     assert record.args[2] == "/callback/"
+
+
+@pytest.mark.parametrize("umgebung", ["https://eg-aa-portal.machasing.com"], indirect=True)
+def test_erneute_anmeldung_ersetzt_https_sitzung(umgebung):
+    client, anmelden = umgebung
+    name = "__Host-eg_aa_portal"
+    erste = anmelden()[0]
+    assert erste.status_code == 303
+    alt = client.cookies.get(name)
+    assert 0 < client.get("/auth/session").json()["rest_ms"] <= 3600000
+    zweite = anmelden()[0]
+    assert zweite.status_code == 303
+    neu = client.cookies.get(name)
+    assert neu and alt and neu != alt
+    assert alt not in portal.sitzungen and neu in portal.sitzungen
+    for antwort in (erste, zweite):
+        for cookie in antwort.headers.get_list("set-cookie"):
+            assert cookie.startswith("__Host-") and "Domain=" not in cookie
+            assert all(flag in cookie for flag in ("Secure", "HttpOnly", "SameSite=lax", "Path=/"))
+    client.cookies.clear()
+    client.cookies.set(name, alt)
+    assert client.get("/auth/session").json()["rest_ms"] == 0
+    assert client.get("/dashboard/api/nettoverlauf?datum=2026-10-24").status_code == 404
+
+
+def test_mitglied_ohne_zugriff_auf_verwaltungsfunktionen(umgebung):
+    client, anmelden = umgebung
+    assert anmelden({"role": "EnergyCommunityReporting"})[0].status_code == 303
+    tag = "2026-10-24"
+    basis = "/dashboard/api/"
+    for pfad in ("importstatus", "importlaeufe", "monatsprofil", "tagesprofil", "nettoverlauf",
+                 "grundabrechnung", "uebersicht", "prognose", "datenqualitaet/zeitraum"):
+        antwort = client.get(basis + pfad, params={"datum": tag, "von": tag, "bis": tag})
+        assert antwort.status_code == 403, pfad
+    for pfad in ("tagesprofil", "prognose", "testmarkt", "testmarkt/abschluss"):
+        antwort = client.post(basis + pfad, params={"datum": tag}, headers={"X-EG-AA-Action": "1"})
+        assert antwort.status_code == 403, pfad
+    antwort = client.post(basis + "grundabrechnung/kundenverlauf", json={"datum": tag, "kundennummer": "101"})
+    assert antwort.status_code == 403

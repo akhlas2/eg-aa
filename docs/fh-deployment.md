@@ -2,6 +2,10 @@
 
 [Start](../README.md) · [Lokaler Betrieb](betrieb.md) · [Projektstand](projektstand.md) · [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix)
 
+## Portalschutz vom 27.12.2026
+
+`fh-portal-schutz-20261227` ergänzt Antwortheader, Sitzungsbereinigung und HTTPS-Prüfungen im Backend. Health und Readiness liefern im Erfolgsfall nur noch den Status. Pod und Image sind über Kubernetes ersichtlich. Die öffentliche Adressierung bleibt gleich. Importer und PostgreSQL behalten ihre Images. [Prüfprotokoll](asvs-level-1.md#prüfprotokoll-vom-27122026)
+
 ## Backend-Release vom 27.12.2026
 
 `fh-passwort-20261227` ergänzt Sperrliste und [Passwortfrist](betrieb.md#persönliches-kundenpasswort). Nur das Backend-Image wechselt. Der lokale Testlauf mit beiden PostgreSQL-Optionen umfasst 245 bestandene Tests. Der [Kontentest](../backend/test_kundenverwaltung.py) simuliert Ablauf und Reset in einer temporären Tabelle für beide Hostvarianten. Die nachstehende Pod-Tabelle dokumentiert den früheren Stand.

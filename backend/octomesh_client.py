@@ -7,6 +7,7 @@ import os
 import httpx
 
 from data_quality import tagesfenster
+from octomesh_oauth import dienst_url
 
 ARCHIVE_ID = "ec0000000000000000000a01"
 
@@ -63,8 +64,8 @@ def lade_zeitstempel(
 ) -> list[str]:
     """Lädt Zeitstempel einer Messreihe aus OctoMesh."""
 
-    assets_url = os.environ["OCTO_ASSETS_URL"].rstrip("/")
-    token_url = os.environ["OCTO_TOKEN_URL"]
+    assets_url = dienst_url(os.environ["OCTO_ASSETS_URL"]).rstrip("/")
+    token_url = dienst_url(os.environ["OCTO_TOKEN_URL"])
     tenant = os.environ["OCTO_TENANT"]
     client_id = os.environ["OCTO_CLIENT_ID"]
     client_secret = os.environ["OCTO_CLIENT_SECRET"]
@@ -164,8 +165,8 @@ def lade_zeitstempel(
 def lade_messdaten_anker() -> list[dict]:
     """Lädt alle EnergyMeasurement-Anker mit Zählpunkt-Zuordnung."""
 
-    assets_url = os.environ["OCTO_ASSETS_URL"].rstrip("/")
-    token_url = os.environ["OCTO_TOKEN_URL"]
+    assets_url = dienst_url(os.environ["OCTO_ASSETS_URL"]).rstrip("/")
+    token_url = dienst_url(os.environ["OCTO_TOKEN_URL"])
     tenant = os.environ["OCTO_TENANT"]
     client_id = os.environ["OCTO_CLIENT_ID"]
     client_secret = os.environ["OCTO_CLIENT_SECRET"]

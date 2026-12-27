@@ -1531,7 +1531,6 @@
     }
     kontoFeld("schliessen").onclick = () => kontoDialog.close();
     kontoDialog.addEventListener("close", verwerfePasswort);
-    window.addEventListener("pagehide", verwerfePasswort);
     kontoDialog.addEventListener("cancel", event => {
       if (kontoFeld("bestaetigen").disabled) event.preventDefault();
     });
@@ -3373,11 +3372,42 @@
         pw("speichern").disabled = pw("abbrechen").disabled = false;
       }
     });
-    window.addEventListener("pagehide", () => pw("formular").reset());
-
     let kundenKonto = false;
+    let sitzungsTimer;
+    const abmeldung = document.getElementById("portal-abmelden");
+    const meldungen = typeof BroadcastChannel === "function" ? new BroadcastChannel("eg-aa-logout") : null;
+
+    function leerePortalansicht() {
+      clearTimeout(sitzungsTimer);
+      sitzungsTimer = null;
+      verwerfePasswort();
+      document.querySelectorAll('input[type="password"]').forEach(feld => { feld.value = ""; });
+      // Das Formular bleibt für die native POST-Navigation auch ohne JavaScript-Fetch erhalten.
+      abmeldung.hidden = true;
+      document.body.replaceChildren(abmeldung);
+    }
+    function zurAnmeldung() {
+      leerePortalansicht();
+      window.location.replace("/dashboard");
+    }
+    abmeldung.addEventListener("submit", () => {
+      meldungen?.postMessage("abmelden");
+      leerePortalansicht();
+    });
+    if (meldungen) meldungen.onmessage = () => {
+      if (sitzungsTimer) {
+        leerePortalansicht();
+        const link = document.createElement("a");
+        link.href = "/dashboard";
+        link.textContent = "Zurück zur Anmeldung";
+        document.body.append(link);
+      }
+    };
+    window.addEventListener("pagehide", () => {
+      if (sitzungsTimer) leerePortalansicht();
+    });
     window.addEventListener("pageshow", event => {
-      if (event.persisted && (kundenKonto || !document.getElementById("tab-konten").hidden)) window.location.reload();
+      if (event.persisted) window.location.reload();
     });
     const profilZahl = new Intl.NumberFormat("de-AT", { minimumFractionDigits: 3, maximumFractionDigits: 6 });
     const profilKwh = wert => Number.isFinite(wert) ? profilZahl.format(wert) + " kWh" : "–";
@@ -3751,6 +3781,8 @@
             document.getElementById("portal-anmeldung").hidden = false;
             return;
           }
+          clearTimeout(sitzungsTimer);
+          sitzungsTimer = setTimeout(zurAnmeldung, portal.rest_ms ?? 3600000);
           const rolle = portal.rolle === "admin" ? "Admin" : "Mitglied";
           document.getElementById("portal-identitaet").textContent = portal.name
             ? `${portal.name} · ${rolle}` : rolle;

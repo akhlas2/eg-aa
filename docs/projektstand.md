@@ -2,7 +2,7 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Prüfprotokoll](m3-testprotokoll.md) · [Cluster](fh-deployment.md)
 
-**27.12.2026 · Team AA** · [244 Tests im ersten Prüflauf](m3-testprotokoll.md#rollen-und-sitzungen). [Dash0 für EG-AA bestätigt](m3-testprotokoll.md#dash0). Nach Ergänzung der Passwortregeln sind 245 Tests bestanden. [Backend-Release](fh-deployment.md) Portal und technische API behalten ihre Adressen. Der persönliche FH-Durchlauf vom Admin bis zum Kundenlogin ist noch nicht vollständig protokolliert.
+**27.12.2026 · Team AA** · [244 Tests im ersten Prüflauf](m3-testprotokoll.md#rollen-und-sitzungen). [Dash0 für EG-AA bestätigt](m3-testprotokoll.md#dash0). Nach dem [ASVS-Abgleich](asvs-level-1.md#prüfprotokoll-vom-27122026) sind 259 Tests bestanden. 40 Kontrollen sind belegt, 16 teilweise, vier delegiert und zehn entfallen. [Backend-Release](fh-deployment.md) Portal und technische API behalten ihre Adressen. Der persönliche FH-Durchlauf vom Admin bis zum Kundenlogin ist noch nicht vollständig protokolliert.
 
 ## Nachweisgrundlage
 
@@ -34,7 +34,8 @@ Die fünf EG-Punkte aus dem Teams-Auftrag vom 27.11. sind durch das [FH-Dashboar
 
 - [x] [Rollen und Zugriffsregeln](schnittstellen.md#zugriffsmatrix) mit dem Code und den lokalen Tests abgeglichen. Der Kundenlogin bleibt bestehen. Die Abweichung vom INFRA-Katalog ist dokumentiert.
 - [x] [Dash0-Grundintegration](m3-testprotokoll.md#dash0) mit einem erfolgreichen Fachaufruf nachgewiesen.
-- [ ] [ASVS-Matrix](asvs-level-1.md) für die offenen Kontrollen weiterführen. Den persönlichen FH-Durchlauf und die autorisierten Rollen- und Mandantentests getrennt belegen.
+- [x] [ASVS-Matrix](asvs-level-1.md) für alle 39 zuvor offenen oder teilweise belegten Kontrollen abgeglichen.
+- [ ] Restnachweise laut Matrix abschließen. Den persönlichen FH-Durchlauf und die autorisierten Rollen- und Mandantentests getrennt belegen.
 
 ### Zurückgestellt oder extern abhängig
 

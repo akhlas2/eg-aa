@@ -211,6 +211,7 @@ def sitzungsstatus(request: Request, response: Response):
     cfg = einstellungen()
     sitzung = aktuelle_sitzung(request, cfg)
     return {
+        "rest_ms": max(0, int((sitzung.ende - time.time()) * 1000)) if sitzung else 0,
         "kundenlogin": kundenlogin_aktiv(request),
         "kundenkonto": bool(sitzung and sitzung.kundenkonto),
         "aktiv": True, "anmelden": cfg.origin + "/auth/login",

@@ -41,7 +41,7 @@ Die [Ingress-Tabelle](fh-deployment.md#architektur-im-fh-cluster) zeigt, welche 
 |---|---|---|
 | `GET /dashboard` | Öffentlich | Statisches HTML. Die Daten lädt der Browser über getrennte, geschützte Aufrufe. |
 | `GET /`, `GET /auth/login`, `GET /callback/` | Browserzugang; Callback mit gültiger Anmeldeanfrage | Startseite, Start der OctoMesh-Anmeldung und einmaliger Code-Tausch. |
-| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Meldet Portalstatus, Anmeldelink, Rolle, Anzeigenamen und lokalen Testmarktstatus. Die Abmeldung beendet die Sitzung und leitet nur OIDC-Benutzer zur OctoMesh-Abmeldung weiter. |
+| `GET /auth/session`, `POST /auth/logout` | Portalstatus bzw. Sitzung und gleicher Origin zur Abmeldung | Meldet verbleibende Sitzungsdauer in Millisekunden (`rest_ms`), Portalstatus, Anmeldelink, Rolle, Anzeigenamen und lokalen Testmarktstatus. Die Abmeldung beendet die Sitzung und leitet nur OIDC-Benutzer zur OctoMesh-Abmeldung weiter. |
 | `POST /auth/kunde`, `POST /auth/kunde/passwort` | Gleicher Origin und `X-EG-AA-Action: 1` | Anmeldung mit Kundennummer und Passwort. Änderung nur mit Kundensitzung und aktuellem Passwort. |
 | `GET /dashboard/api/kundenkonten`, `POST /dashboard/api/kundenkonten` | Persönliche OIDC-Admins | Bestehende Kunden anzeigen und Portalzugänge verwalten. POST erfordert gleichen Origin und `X-EG-AA-Action: 1`. |
 | `GET /docs`, `GET /docs/oauth2-redirect`, `GET /redoc`, `GET /openapi.json` | Öffentlich | Interaktive Dokumentation, Swagger-Hilfsseite und API-Schema. Die Authentifizierung gilt an der aufgerufenen Fachroute. |

@@ -17,8 +17,8 @@ configMapGenerator:
 images:
   - name: eg-aa-portal-backend
     newName: ghcr.io/akhlas2/eg-aa
-    newTag: fh-passwort-20261227
-    digest: sha256:f0027c922e09e690352f223e451632012d76ed22f16eaecb93f49f334f8cf431
+    newTag: fh-portal-schutz-20261227
+    digest: sha256:4d57880decf97570c6b7ae5bac23272bdf8d0374f3f15da5e6dbac30fa69712a
   - name: eg-aa-backend
     newName: ghcr.io/akhlas2/eg-aa
     newTag: fh-liefertage-e343014fab
