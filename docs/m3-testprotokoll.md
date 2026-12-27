@@ -2,6 +2,42 @@
 
 [Projektstand](projektstand.md) · [Lokaler Betrieb](betrieb.md#lokal-starten) · [Schnittstellen](schnittstellen.md) · [FH-Bereitstellung](fh-deployment.md)
 
+## Prüfung am 27.12.2026
+
+### Rollen und Sitzungen
+
+Anwendungsstand `1b4d8b0` mit fünf zusätzlichen Testfällen. In Ubuntu/WSL aus dem Repository ausgeführt.
+
+```bash
+EG_M4_POSTGRES_TEST=1 EG_KONTEN_DB_TEST=1 .venv/bin/python -B -m pytest -q -p no:cacheprovider backend/
+```
+
+**244 bestanden**, eine DeprecationWarning zu Starlette/AnyIO. Kontentests nutzen eine temporäre PostgreSQL-Tabelle, Nachmeldetests ein zurückgerolltes Schema. Die HTTPS-Variante im TestClient simuliert den FH-Host lokal.
+
+| Prüfung | Ergebnis | Beleg |
+|---|---|---|
+| OIDC und Mandant | Lokal signierte Tokens mit fremdem Mandanten führen zu 403, abgelaufene und noch nicht gültige zu 401. | [Benutzer-API](../backend/test_oidc_api.py), [Portal](../backend/test_portal_oidc.py) |
+| Administrator und Mitglied | Nur der angemeldete OIDC-Admin verwaltet Konten. Mitglied, Kunde und anonymer Zugriff erhalten dort 403. | [Kontenverwaltung](../backend/test_kundenverwaltung.py) |
+| Zwei Kunden | Eigene Daten bleiben getrennt. Zusätzliche Kundennummer ergibt 400, Gesamtabrechnung 403. Sperre, Reset und Passwortwechsel beenden betroffene Sitzungen. Das zweite Konto bleibt aktiv. | [Kundentests](../backend/test_kunden_lokal.py), [Kontenlebenszyklus](../backend/test_kundenverwaltung.py) |
+| Neue Sitzungstests | Abgelaufene Sitzung und simulierte falsche Mandantenzuordnung ergeben bei Tag und Jahr jeweils 403 vor dem OctoMesh-Tokenabruf. Abgelaufene Sitzung entfernt. | `test_ungueltige_kundensitzung_stoppt_vor_datenabruf` |
+| Neues Zeitfenster im Test | Nach 30 Fehlversuchen über verschiedene Konten liefert die Anmeldung nach 59 Sekunden 429 und nach 60 Sekunden mit gültigen Daten 200. Die Testuhr wird lokal simuliert. | `test_prozesslimit_und_freigabe_nach_einer_minute` |
+
+Für die FH-Abnahme fehlen weiterhin der Test mit freigegebener fremder Identität und der Nachweis der realen OIDC-Mitgliedszuordnung. Ein EG-AA-Kundenkonto ersetzt diese OIDC-Rolle nicht. [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix)
+
+### Dash0
+
+Die Gruppe hat das Dataset `grp-eg-aa` über 24 Stunden manuell geprüft und Screenshots separat gesichert. Sichtbar waren Logs von Backend, Importer und PostgreSQL, Service-Monitoring, Dependency Map, HTTP-Traces und Datenbankabfragen. Der Aufruf `GET /dashboard/api/uebersicht` lieferte **HTTP 200 in 525 ms mit 21 Spans** einschließlich OctoMesh-GraphQL. Damit ist der Nachweis für den eigenen Dienst erbracht. Für M3 bleibt der gemeinsame Ablauf mit Prognose und Testmarkt offen.
+
+| Pod | CPU in Cores | RAM in MiB |
+|---|---:|---:|
+| Backend | 0,002 | 69,34 |
+| Importer | 0,000 | 56,96 |
+| PostgreSQL | 0,007 | 31,29 |
+
+Die Werte sind Momentaufnahmen. Die lesende Kubernetes-Prüfung mit VPN bestätigte alle drei Pods mit 1/1 Ready, Running und jeweils null Neustarts. Der PostgreSQL-PVC war gebunden (2 GiB).
+
+**Zwei manuelle Prognoseaufrufe.** Das Backend-Log bestätigte je einmal 503 für GET und POST auf `/dashboard/api/prognose`. Die optionale ConfigMap `eg-aa-partner` fehlte bei der Prüfung. Damit fehlt die konfigurierte Zieladresse. Der [gemeinsame Handler](../backend/main.py) ruft den [Partnerclient](../backend/partner.py) auf, der bei unvollständiger Konfiguration bereits vor der externen Anfrage 503 liefert. Der eingehende Abruf der Tagessummen nutzt einen separaten Zugang.
+
 ## Prüfung am 12.12.2026
 
 Prüfbasis `ce94e09` und [laufender FH-Stand](fh-deployment.md#architektur-im-fh-cluster). Der Abruf erfolgte von EG-AA mit dem AIT-Dienstclient. Eine Abnahme durch das Partnerteam ist offen.
@@ -71,7 +107,7 @@ Ein isolierter Testprozess im FH-Backend-Pod verwendete einen kurzlebigen Schlü
 
 | Aufgabe | Nachweis bei der Abnahme |
 |---|---|
-| Betrieb | Eigene EG-AA-Anwendung läuft im Namespace `grp-eg-aa`. Nach Lesezugriff auf das Dataset dort die Anfrage und den Trace bestätigen. |
+| Betrieb | Eigene EG-AA-Anwendung läuft im Namespace `grp-eg-aa`. [Eigener Trace bestätigt](#dash0). Gemeinsamen Ablauf im Testmarkt nachweisen. |
 | AIT-Integration | Historienzugriff vom AIT-System aus bestätigen. AIT-Auftrag und Ergebnis zum vereinbarten historischen Liefertag dokumentieren. Datenstand D−2 und die zugehörige Fehlerkennzahl festhalten. |
 | Testmarkt | Die Tagesposition aus der erhaltenen Prognose für den vorgegebenen Liefertag senden. Bestätigung mit Menge, Richtung und Positions-ID sichern. Teilnahme von mindestens zwei Gemeinschaften im gemeinsamen Lauf mit der Betreuung koordinieren. |
 | Zugriffsmatrix | Mit freigegebenen FH-Testidentitäten erlaubte Rollen und die Ablehnung eines fremden Mandantentokens am eigenen EG-AA-Dienst nachweisen. Datum, Route, Rolle und HTTP-Status erfassen. |

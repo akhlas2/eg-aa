@@ -32,6 +32,10 @@ flowchart TB
 
 Durchgezogene Pfeile zeigen Datenbezüge und Aufrufe im realen Betrieb. Der AIT-Abruf ist mit dem vorgesehenen Dienstclient von EG-AA aus geprüft. Gestrichelte Partnerflüsse sind bisher lokal simuliert. Der gemeinsame Lauf mit den Partnerdiensten steht aus. [AIT-Sequenz](ait-tagessummen.md#anfrageablauf) · [Lokaler Prognoseablauf](schnittstellen.md#eg-aa-fragt-eine-prognose-an)
 
+## Öffentliche Zugänge
+
+Beide Hostnamen führen über denselben Kubernetes-Service zum selben FastAPI-Backend. Das [Portal](https://eg-aa-portal.machasing.com/dashboard) bedient Browser und OIDC-Callback. Der technische Host `eg-aa-backend.machasing.com` stellt `/healthz` und die geschützte Route `/ait/v1/tagessummen` bereit. Die an die Betreuung übermittelte Adresse bleibt erhalten. [Ingress-Regeln](fh-deployment.md#architektur-im-fh-cluster) · [Dash0-Nachweis](m3-testprotokoll.md#dash0)
+
 ## Umgebungen
 
 | Aufgabe | Lokal in WSL | FH-Cluster |

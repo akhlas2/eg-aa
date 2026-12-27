@@ -2,7 +2,7 @@
 
 [Sicherheitsmodell](sicherheit.md) · [Architektur](architektur.md) · [Projektstand](projektstand.md)
 
-**Abgleich 12.12.2026** · Grundlage ist die [Matrix vom 04.12.](https://github.com/akhlas2/eg-aa/blob/ce94e09/docs/asvs-level-1.md) mit 70 Anforderungen. Die offizielle OWASP-CSV und das Labor-PDF wurden auf Übereinstimmung der IDs geprüft. Bewertet sind EG-AA-Webanwendung, Backend, Importer und die zugehörigen FH-Manifeste. Der FH-Identitätsdienst und die Partnerplattformen sind eigenständig betriebene Dienste. Bei Anforderungen an ihren Betrieb nennt die Matrix den benötigten Nachweis. [OWASP ASVS 5.0.0](https://asvs.owasp.org/) · [Anforderungsliste der Version 5.0.0](https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
+**Abgleich 27.12.2026** · Grundlage ist die [Matrix vom 04.12.](https://github.com/akhlas2/eg-aa/blob/ce94e09/docs/asvs-level-1.md) mit 70 Anforderungen. Die offizielle OWASP-CSV und das Labor-PDF wurden auf Übereinstimmung der IDs geprüft. Bewertet sind EG-AA-Webanwendung, Backend, Importer und die zugehörigen FH-Manifeste. Der FH-Identitätsdienst und die Partnerplattformen sind eigenständig betriebene Dienste. Bei Anforderungen an ihren Betrieb nennt die Matrix den benötigten Nachweis. [OWASP ASVS 5.0.0](https://asvs.owasp.org/) · [Anforderungsliste der Version 5.0.0](https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.csv)
 
 | Status | Bedeutung |
 |---|---|
@@ -13,7 +13,9 @@
 | Delegiert | Die Prüfung betrifft den vorgesehenen FH-Identitätsdienst. Anwendbarkeit und Nachweis mit dessen Betrieb klären. |
 | Entfällt | Der beschriebene Mechanismus fehlt im geprüften Funktionsumfang. Bei dessen Einführung neu bewerten. |
 
-Die Matrix dokumentiert einzelne Nachweise und offene Kontrollen. Sie ist keine Zertifizierung. [Aktueller Prüflauf und Grenzen](m3-testprotokoll.md#prüfung-am-12122026) · [Diensttoken ohne Empfängerbindung](sicherheit.md#dienstidentitäten)
+Die Matrix dokumentiert einzelne Nachweise und offene Kontrollen. Sie ist keine Zertifizierung. [Aktueller Prüflauf und Grenzen](m3-testprotokoll.md#prüfung-am-27122026) · [Diensttoken ohne Empfängerbindung](sicherheit.md#dienstidentitäten)
+
+**70 Kontrollen** · 2 Abweichung · 16 Belegt · 4 Delegiert · 10 Entfällt · 6 Offen · 32 Teil
 
 ## V1 und V2 · Ausgabe, Validierung und Fachlogik
 
@@ -53,29 +55,31 @@ Die Matrix dokumentiert einzelne Nachweise und offene Kontrollen. Sie ist keine 
 
 ## V6 und V7 · Anmeldung und Sitzungen
 
-Ergänzung vom 13.12.2026 für [EG-AA-Kundenkonten](sicherheit.md#eg-aa-kundenkonten). Die Passwortregeln für persönliche FH-Identitäten bleiben beim Identitätsdienst. [Tests im lokalen und im FH-Modus](../backend/test_kundenverwaltung.py).
+Prüfumfang vom 27.12.2026 für [EG-AA-Kundenkonten](sicherheit.md#eg-aa-kundenkonten). Die Passwortregeln für persönliche FH-Identitäten bleiben beim Identitätsdienst. [Tests im lokalen und im FH-Modus](../backend/test_kundenverwaltung.py).
 
 | ASVS-ID | Prüfaspekt für EG-AA | Status | Nachweis oder nächster Prüfschritt |
 |---|---|---|---|
 | v5.0.0-6.1.1 | Schutz der Anmeldung und Umgang mit Fehlversuchen dokumentieren | Teil | Fünf Fehlversuche je Konto, 30 insgesamt pro Minute im Backend-Prozess. |
-| v5.0.0-6.2.1 | Mindestlänge für selbst gesetzte Passwörter | Teil | EG-AA prüft 15 bis 128 Zeichen bei der Änderung. |
-| v5.0.0-6.2.2 | Passwortänderung ermöglichen | Teil | Freiwilliger Wechsel über Passwort ändern. |
-| v5.0.0-6.2.3 | Aktuelles Passwort bei der Änderung prüfen | Teil | Prüfung des bisherigen Passworts und der Sitzung vor dem Wechsel. |
-| v5.0.0-6.2.4 | Häufig genutzte Passwörter abweisen | Offen | EG-AA hat noch keine Sperrliste häufiger Passwörter. |
+| v5.0.0-6.2.1 | Mindestlänge für selbst gesetzte Passwörter | Belegt | Backend verlangt 15 bis 128 Zeichen. Ein zu kurzes Passwort wird mit 400 abgelehnt. |
+| v5.0.0-6.2.2 | Passwortänderung ermöglichen | Belegt | Freiwilliger Wechsel im Test mit temporärer Tabelle. Das neue Passwort funktioniert, das alte wird abgelehnt. |
+| v5.0.0-6.2.3 | Aktuelles Passwort bei der Änderung prüfen | Belegt | Aktives Kundenkonto, bisheriges und bestätigtes neues Passwort erforderlich. Falsches bisheriges Passwort ergibt 401. |
+| v5.0.0-6.2.4 | Häufig genutzte Passwörter abweisen | Abweichung | Die Prüfung gegen mindestens 3.000 häufige, zur Passwortrichtlinie passende Passwörter fehlt. |
 | v5.0.0-6.2.5 | Zeichenwahl ohne erzwungene Zeichengruppen | Teil | Keine Zeichengruppen vorgeschrieben. Reine Leerzeichen sind ausgeschlossen. |
 | v5.0.0-6.2.6 | Passwortfeld beim Eingeben maskieren | Teil | Passwortfelder sind maskiert. Admins können das erzeugte Passwort im Dialog anzeigen. |
 | v5.0.0-6.2.7 | Einfügen und Passwortmanager unterstützen | Teil | Einfügen ist möglich. Autocomplete ist gesetzt. Passwortmanager separat testen. |
-| v5.0.0-6.2.8 | Passwort unverändert prüfen | Teil | scrypt verarbeitet die UTF-8-Bytes des vollständigen Passworts. |
-| v5.0.0-6.3.1 | Schutz gegen wiederholte fehlgeschlagene Anmeldungen durchsetzen | Teil | HTTP 429 nach fünf Fehlversuchen je Kundennummer. Prozesslokale Begrenzung getestet. |
+| v5.0.0-6.2.8 | Passwort unverändert prüfen | Belegt | Der Server prüft die vollständigen UTF-8-Bytes mit scrypt. Die Längengrenze weist überlange Eingaben zurück. Der Leerraumtest verändert das gespeicherte Passwort nicht. |
+| v5.0.0-6.3.1 | Schutz gegen wiederholte fehlgeschlagene Anmeldungen durchsetzen | Teil | Fünf Fehlversuche je Konto und 30 insgesamt pro Minute. 429 und Freigabe nach 60 Sekunden lokal belegt. Zähler gelten nur im laufenden Prozess. |
 | v5.0.0-6.3.2 | Standardkonten ausschließen | Teil | Keine vorkonfigurierten Kundenkonten. Admin legt jeden Zugang einzeln an. |
-| v5.0.0-6.4.1 | Initialpasswörter oder Aktivierungscodes absichern | Teil | Zufälliges Startpasswort einmalig im Dialog sichtbar. Kein automatischer Ablauf, Wechsel freiwillig. |
+| v5.0.0-6.4.1 | Initialpasswörter oder Aktivierungscodes absichern | Abweichung | Zufälliges Startpasswort einmalig im Dialog sichtbar. Es bleibt ohne automatische Befristung gültig und der Wechsel ist freiwillig. |
 | v5.0.0-6.4.2 | Auf Passworthinweise und Sicherheitsfragen verzichten | Teil | Keine Passworttipps oder Sicherheitsfragen. Zurücksetzen durch den Admin nach Identitätsprüfung. |
 | v5.0.0-7.2.1 | Sitzungs- und Benutzertokens vertrauenswürdig prüfen | Belegt | FastAPI prüft OIDC-Tokens und lokale Rollenzuordnung serverseitig. [Signierte Testtokens](../backend/test_oidc_api.py) · [Dashboard-Tests](../backend/test_dashboard.py) |
 | v5.0.0-7.2.2 | Dynamische Benutzersitzungen verwenden | Belegt | Server hält die Sitzung bis zum ID-Token-Ablauf oder maximal eine Stunde. [Portal](../backend/portal_oidc.py) |
 | v5.0.0-7.2.3 | Sitzungsreferenzen zufällig und je Sitzung eindeutig erzeugen | Teil | Zufällige Referenz pro Portal-Login. Im getrennten lokalen Demomodus teilt sich eine Rolle die beim Start erzeugte Referenz. Dieser Modus ist in FH aus. |
 | v5.0.0-7.2.4 | Bei erneuter Anmeldung Sitzung erneuern und frühere beenden | Teil | Callback entfernt die referenzierte Sitzung und erzeugt eine neue. Wiederanmeldung mit zwei Browserfenstern in FH prüfen. |
-| v5.0.0-7.4.1 | Abgelaufene oder beendete Sitzungen abweisen | Teil | Logout und abgelaufene Sitzungen werden im Code behandelt. [Lokale Tests](../backend/test_portal_oidc.py) prüfen die Wiederverwendung nach Logout. Browser-Rücknavigation in FH nachweisen. |
+| v5.0.0-7.4.1 | Abgelaufene oder beendete Sitzungen abweisen | Teil | Kundenzugriff mit abgelaufener Sitzung sowie nach Logout lokal abgewiesen. Browser-Rücknavigation in FH noch offen. |
 | v5.0.0-7.4.2 | Sitzungen für deaktivierte Konten beenden | Teil | EG-AA-Sperre beendet Kundensitzungen. Verhalten bei Sperre des FH-Kontos separat prüfen. |
+
+[Testprotokoll für Rollen und Sitzungen](m3-testprotokoll.md#rollen-und-sitzungen). V6 bewertet die EG-AA-Konten. Die Aussagen zur Passwortänderung stützen sich auf [Servervalidierung](../backend/kunden_lokal.py) und [PostgreSQL-Test](../backend/test_kundenverwaltung.py). Der FH-Host im TestClient wird lokal simuliert.
 
 ## V8 bis V10 · Rechte, Tokens und OAuth
 
@@ -83,12 +87,12 @@ Ergänzung vom 13.12.2026 für [EG-AA-Kundenkonten](sicherheit.md#eg-aa-kundenko
 |---|---|---|---|
 | v5.0.0-8.1.1 | Funktions- und Objektzugriffsregeln dokumentieren | Belegt | Rollen, Objektzuordnung und die Zugriffsvorgaben aller aktuellen HTTP-Routen sind dokumentiert. Das FH-Rollenmapping bleibt Teil der Integrationsprüfung. [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix) |
 | v5.0.0-8.2.1 | Funktionen nur explizit berechtigten Rollen freigeben | Teil | Lokale Tests decken geschützte Dashboard- und AIT-Funktionen ab. Vollständige Routenmatrix für FH prüfen. Den alten öffentlichen Qualitäts-Testpfad dabei ausdrücklich bewerten. [Dashboard-Tests](../backend/test_dashboard.py) |
-| v5.0.0-8.2.2 | Zugriff auf einzelne Datenobjekte autorisieren | Teil | Mitglied erhält die Qualität seines zugeordneten Zählpunkts. Fremde Punkte werden im Test abgewiesen. Zuordnung im FH-Betrieb und Ausgabe des eigenen IMC-Zugangs prüfen. [Benutzer-API](../backend/test_benutzer_api.py) |
+| v5.0.0-8.2.2 | Zugriff auf einzelne Datenobjekte autorisieren | Teil | Eigene Anlagen und getrennte Kundenkonten lokal geprüft. Fremde Zählpunkte werden abgewiesen. Reale FH-Mitgliedszuordnung und eigener IMC-Zugang bleiben offen. |
 | v5.0.0-8.3.1 | Berechtigungen serverseitig durchsetzen | Belegt | Rollen-, Objekt- und Dienstprüfungen liegen im Backend. Lokale Tests prüfen Ablehnungen vor dem Laden geschützter Daten. [Token-Tests](../backend/test_oidc_api.py) · [AIT-Tests](../backend/test_ait_tagessummen.py) |
 | v5.0.0-9.1.1 | Integrität selbstenthaltener Tokens prüfen | Belegt | Signatur eines gültigen lokalen RS256-Tokens wird akzeptiert. Eine Signatur mit fremdem Schlüssel wird abgelehnt. [Token-Tests](../backend/test_oidc_api.py) |
 | v5.0.0-9.1.2 | Nur fest zugelassene Tokenalgorithmen zulassen | Belegt | Header-Prüfung und Dekodierung erlauben im Backend ausschließlich RS256. [Authentifizierung](../backend/auth.py) |
 | v5.0.0-9.1.3 | Token-Schlüssel ausschließlich aus vertrauenswürdigen Quellen laden | Teil | Für Portal und AIT ist der FH-Issuer fest vorgegeben. AIT-Zugang mit echten Schlüsseln geprüft. Die separate Benutzer-Bearer-Konfiguration bleibt in FH offen. |
-| v5.0.0-9.2.1 | Zeitliche Gültigkeit von Tokens prüfen | Teil | AIT-Tests verwerfen abgelaufene und zukünftig gültige Tokens. Für weitere Tokenarten getrennt nachweisen. [AIT-Tests](../backend/test_ait_tagessummen.py) |
+| v5.0.0-9.2.1 | Zeitliche Gültigkeit von Tokens prüfen | Belegt | Abgelaufene und noch nicht gültige Tokens ergeben 401. Lokale Tests für [Portal](../backend/test_portal_oidc.py), [Benutzer-API](../backend/test_oidc_api.py) und [AIT](../backend/test_ait_tagessummen.py) prüfen jeweils `exp` und `nbf`. |
 | v5.0.0-10.4.1 | Registrierte Redirect-URIs exakt abgleichen | Delegiert | Registrierte URI und Vergleichsregel beim FH-Autorisierungsserver bestätigen. |
 | v5.0.0-10.4.2 | Autorisierungscode einmalig verwenden | Delegiert | Einmalgebrauch und Widerrufsverhalten bei OctoMesh bestätigen. |
 | v5.0.0-10.4.3 | Autorisierungscode kurz gültig halten | Delegiert | Für den Portal-Code-Flow die konfigurierte Gültigkeitsdauer bestätigen. |

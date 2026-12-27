@@ -162,6 +162,7 @@ def test_mitglied_aus_userinfo_sieht_nur_eigene_messreihen(umgebung):
     ({"tenant_id": "anderer-mandant"}, 403),
     ({"role": "UserManagement"}, 403),
     ({"exp": 1}, 401),
+    ({"nbf": 4102444800}, 401),
     ({"at_hash": "passt-nicht"}, 401),
 ])
 def test_unzulaessige_identitaet(umgebung, claims, status):

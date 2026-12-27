@@ -72,6 +72,7 @@ def oidc(monkeypatch, privater_schluessel, tmp_path):
 @pytest.mark.parametrize("aenderungen,status", [
     ({}, 200),
     ({"exp": 1}, 401),
+    ({"nbf": 4102444800}, 401),
     ({"aud": "eg-aa-web"}, 401),
     ({"iss": "https://anderer-aussteller.example.test"}, 401),
     ({"client_id": "dienst-client"}, 401),

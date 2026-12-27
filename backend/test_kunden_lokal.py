@@ -1,3 +1,4 @@
+from dataclasses import replace
 import datetime as dt
 from decimal import Decimal
 from unittest.mock import Mock
@@ -51,6 +52,40 @@ def test_kundensitzung_bleibt_auf_eigenes_konto_beschraenkt(client, monkeypatch)
     assert client.post("/auth/logout", headers=HEADERS).status_code == 303
     client.cookies.set("eg_aa_portal", cookie)
     assert client.get(TAG).status_code == 403
+
+
+@pytest.mark.parametrize("fall", ["abgelaufen", "anderer_mandant"])
+def test_ungueltige_kundensitzung_stoppt_vor_datenabruf(client, monkeypatch, fall):
+    assert client.post("/auth/kunde", json=LOGIN, headers=HEADERS).status_code == 200
+    key = client.cookies.get("eg_aa_portal")
+    sitzung = portal.sitzungen[key]
+    if fall == "abgelaufen":
+        portal.sitzungen[key] = replace(sitzung, ende=0)
+    else:
+        benutzer = replace(sitzung.benutzer, mandant="fremde-eg")
+        portal.sitzungen[key] = replace(sitzung, benutzer=benutzer)
+
+    token = Mock()
+    monkeypatch.setattr(kunden, "token", token)
+    for pfad in (TAG, "/dashboard/api/mein-zeitraum?datum=2026-12-10&zeitraum=jahr"):
+        assert client.get(pfad).status_code == 403
+    token.assert_not_called()
+    if fall == "abgelaufen":
+        assert key not in portal.sitzungen
+
+
+def test_prozesslimit_und_freigabe_nach_einer_minute(client, monkeypatch):
+    uhr = Mock()
+    monkeypatch.setattr(kunden, "time", uhr)
+    uhr.monotonic.return_value = 100
+    for nr in range(200, 230):
+        daten = {"nummer": str(nr), "passwort": "ungueltig"}
+        assert client.post("/auth/kunde", json=daten, headers=HEADERS).status_code == 401
+    uhr.monotonic.return_value = 159
+    assert client.post("/auth/kunde", json=LOGIN, headers=HEADERS).status_code == 429
+    uhr.monotonic.return_value = 160
+    uhr.time.return_value = portal.time.time()
+    assert client.post("/auth/kunde", json=LOGIN, headers=HEADERS).status_code == 200
 
 
 def test_login_abgesichert(client, monkeypatch):

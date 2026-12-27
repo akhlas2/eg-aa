@@ -2,23 +2,23 @@
 
 [Start](../README.md) · [Architektur](architektur.md) · [Prüfprotokoll](m3-testprotokoll.md) · [Cluster](fh-deployment.md)
 
-**13.12.2026 · Team AA** · Die [Kundenverwaltung und persönliche Energieansicht](fh-deployment.md#kundenkonto-in-fh-testen) laufen lokal und in FH. Der erste persönliche FH-Durchlauf vom Admin bis zum Kundenlogin steht aus. Der Dienstclient kann die historische EG-Bilanz abrufen. Bis zur integrierten M3-Demo fehlt die Kette vom echten AIT-Modell über den gemeinsamen IMC-Testmarkt bis zum nachweisbaren Trace. Die technische Bereitstellung einzelner Komponenten ist keine formale Abnahme.
+**27.12.2026 · Team AA** · [244 lokale Tests bestanden](m3-testprotokoll.md#rollen-und-sitzungen). [Dash0 für EG-AA bestätigt](m3-testprotokoll.md#dash0). Die Anwendung läuft weiter mit dem Logout-Fix aus `1b4d8b0`. Portal und technische API behalten ihre Adressen. Der persönliche FH-Durchlauf vom Admin bis zum Kundenlogin ist noch nicht vollständig protokolliert.
 
 ## Nachweisgrundlage
 
-Bisheriger Nachweis zum Quellstand [ce94e09](https://github.com/akhlas2/eg-aa/tree/ce94e09), automatisierte Tests, lesende Kubernetes- und SQL-Prüfungen und reale HTTPS-Aufrufe. Der [Prüfbericht](m3-testprotokoll.md#prüfung-am-12122026) trennt den aktuellen Stand von früheren Demonstrationen. Für die Aufgaben gilt der [geprüfte FH-Stand f33b111](https://github.com/fhgerald/vsct-lab-studierende/tree/f33b11128770e7d28fa824e86ffaa077a0591038) einschließlich Seiten 00–13 und [Laborbeispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/README.md). Hinzu kommen die bereitgestellten Teams-Aufträge vom 11.11. und 27.11. sowie der INFRA-Servicekatalog vom 26.11. Neuere Teams-Beschlüsse und formale Bewertungen sind hier nicht belegt.
+Historischer Nachweis zum Quellstand [ce94e09](https://github.com/akhlas2/eg-aa/tree/ce94e09), automatisierte Tests, lesende Kubernetes- und SQL-Prüfungen und reale HTTPS-Aufrufe. Der [Prüfbericht](m3-testprotokoll.md#prüfung-am-12122026) trennt den aktuellen Stand von früheren Demonstrationen. Für die Aufgaben gilt der [geprüfte FH-Stand f33b111](https://github.com/fhgerald/vsct-lab-studierende/tree/f33b11128770e7d28fa824e86ffaa077a0591038) einschließlich Seiten 00–13 und [Laborbeispiel](https://github.com/fhgerald/vsct-lab-studierende/blob/main/beispiele/tagessummen/README.md). Hinzu kommen die bereitgestellten Teams-Aufträge vom 11.11. und 27.11. sowie der INFRA-Servicekatalog vom 26.11. Neuere Teams-Beschlüsse und formale Bewertungen sind hier nicht belegt.
 
 ## Meilensteine
 
 | Auftrag | Stand und Nachweis | Was zur Abnahme fehlt |
 |---|---|---|
 | M0 · Labor 1–2, Kickoff 16.10. | **Dokumentiert und umgesetzt.** Mandant und Namespace vorhanden. [Fachmodell](architektur.md#fachmodell) umfasst Kunde, Anlage, Zählpunkt, Teilnahme und Tarif. [Klassifikation, DFD und Threat Model](sicherheit.md) berücksichtigen personenbezogene Lastgänge. | Rollenaufteilung und Freigabe mit dem Security-Board belegen. |
-| M1 · ca. 06.11. | **Teilweise nachgewiesen.** Eigene Anwendung, Limits, Probes, persönliche Anmeldung und [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix). Historische kind-Übungen siehe unten. | Anmeldung aller Personen, gemeinsame CI/CD-Vorlage und sichtbarer Dash0-Trace fehlen als Nachweis. Das Deployment ist manuell belegt. |
+| M1 · ca. 06.11. | **Teilweise nachgewiesen.** Eigene Anwendung, Limits, Probes, persönliche Anmeldung und [Zugriffsmatrix](schnittstellen.md#zugriffsmatrix). Historische kind-Übungen siehe unten. | Dash0 für den eigenen Dienst belegt. Anmeldung aller Personen und Nutzung der gemeinsamen Vorlage offen. Rollouts bleiben vorerst manuell. |
 | Labor 3 · Auftrag bis 27.11. | **Fachlich umgesetzt.** Simulierter OctoMesh-Mandant, GraphQL-Lesen, Visualisierung, Deckungsgrad, Überschussquote und [Applikationsdesign](architektur.md). Vier lokale CSV-Dateien enthielten je zwei Zeilen mit `rtId`. Das belegt lokale Zuordnungen. Frühere Abrechnungstests berücksichtigen die geänderten Stammdaten. | Stammdatenänderungen und Teilnahme der neuen Punkte mit Verlauf belegen. Eine aktuelle vollständige Stammdatenprüfung fehlt. |
 | M2 · Integration 1 am 20.11. | **EG-Seite live geprüft.** [HTTPS-Tagessummen](ait-tagessummen.md) mit einem Dienstclient je EG, D−2 und L1/L2. Zählpunktprüfung rollenbeschränkt im Portal. Es gibt keinen AIT-Einzelzugriff auf Zählpunkte. | Gemeinsamer Abrufvertrag und Freigabeprotokoll mit AIT. Bedarf eines aggregierten Tagesprofils klären. Die FH verlangt Pflichtrollen, die Ist-Lösung prüft die exakte Client-ID ohne Rollenclaim. Anerkennung mit Security-Board klären. |
 | Labor 4a · 27.11. | **Implementiert und getestet.** Tagesbilanz, Verteilungsabgleich und [Lückenanzeige](liefertage.md). Der 24.10.2026 ergibt 146,002 kWh Überschuss minus 622,267 kWh Fehlmenge, also −476,265 kWh netto. | Die Meldung zur offenen Lücke vom 06.12. und deren Behebung nachweisen. Nur die Lehrplattform startet die D+1-Verteilung. |
 | Labor 4b · ca. 04.12. | **Pausiert.** Kunde 1004 „Sonnenwerk“, Speicher und zwei `SELF_REPORTED`-Zählpunkte in OctoMesh geprüft. [Registrierung und 960 Messwerte lokal simuliert](betrieb.md#labor-4b--eigene-messwerte-melden). | Adapterhost unter Windows und WSL nicht auflösbar. `MeterReporter` fehlt im geprüften Token. Registrierung, Teilnahme, echte Meldung und D+1-Nachweis stehen aus. |
-| M3 · ca. 11.12. | **Teilweise erfüllt.** Grundabrechnung auf OctoMesh-Labordaten, L1/L2, Zugriffstests, lokale Prognose und lokale Position. Echtes Token eines anderen Clients im eigenen Mandanten abgewiesen. [Nachweise](m3-testprotokoll.md) | Reales Mitglied und fremder Mandant, AIT-Prognose mit Fehlerkennzahl, Position mit zweiter EG am Testmarkt, Dash0 und gemeinsame Live-Abnahme. |
+| M3 · ca. 11.12. | **Teilweise erfüllt.** Grundabrechnung auf OctoMesh-Labordaten, L1/L2, Zugriffstests, lokale Prognose und lokale Position. Echtes Token eines anderen Clients im eigenen Mandanten abgewiesen. [Nachweise](m3-testprotokoll.md) | Reales Mitglied und fremder Mandant, AIT-Prognose mit Fehlerkennzahl, Position mit zweiter EG am Testmarkt, gemeinsamer Trace und Live-Abnahme. |
 | M4 · ca. 22.01.2027 | **Lokal geprüft.** [Marktanteile](schnittstellen.md#marktgeschäfte-in-der-lokalen-abrechnung), Positions-Ist-Abweichung, [L3, Nachmeldung, Tag ohne Erzeugung](betrieb.md#m4-randfälle-lokal-prüfen), [Restore](betrieb.md#postgresql-wiederherstellung-prüfen) und [Ausfall](betrieb.md#postgresql-ausfall-prüfen). | Handel auf vorgegebenen Sommer- und Wintertagen, echte Abrechnung mit Geschäfts-IDs und Preisen, abgestimmte Betriebsnachweise und beauftragtes Fremdaudit mit Bericht. |
 | M5 · ca. 29.01.2027 | **Offen.** Bausteine für die Präsentation sind vorhanden. | Gesamtdemo, Security, Observability, Reflexion und Abschlusspräsentation. |
 
@@ -30,26 +30,18 @@ Die fünf EG-Punkte aus dem Teams-Auftrag vom 27.11. sind durch das [FH-Dashboar
 
 ## Nächste Schritte
 
-### P0 · Gemeinsamen Lauf vorbereiten, Integration 2 voraussichtlich 18.12.
+### Eigene Anwendung
 
-- [ ] **EG-AA** · Lokale Compose-Datenbank wieder starten, Importstand und Logs prüfen. Den Partnerlauf mit persönlichem Admin wiederholen. Die isolierte Testsuite validiert das lokale Bestandsvolume nicht.
-- [ ] **AIT und Security-Board** · Abruf mit `eg-aa-ait` aus dem Partnersystem bestätigen. Umfang, D−2, Umgang mit Lücken und Anerkennung der Dienstberechtigung protokollieren. Bei Bedarf für aggregierte Profile die Semantik für 92/96/100 Slots vereinbaren.
-- [ ] **AIT** · HTTPS-Ziel und Authentifizierung für die Gegenrichtung bestätigen. Auftrag, Modellversion, Datenstand und Fehlermaß (MAE oder MAPE von AIT) sichern. EG-AA prüft das Ergebnis und den Ist-Vergleich. [Prognosevertrag](schnittstellen.md#eg-aa-fragt-eine-prognose-an)
-- [ ] **IMC, zweite EG und Betreuung** · Plattformzuordnung, Vertragsversion, EG-UUID, Zugang, historischen Liefertag und Marktschluss festlegen. Der vorliegende Entwurf v0.3.1 belegt die finale Version 1.0 nicht.
-- [ ] **EG-AA** · Nach Vertragsbestätigung den derzeit auf lokale Tests begrenzten Positionsversand für den FH-Markt umsetzen. Eine eindeutige Position, Wiederholung, Ablehnung und Ergebnis gemeinsam protokollieren. Erst dann M3 als Ende-zu-Ende-Lauf bewerten.
-- [ ] **INFRA** · Zugang zu Dash0 vor dem gemeinsamen Lauf klären. Anfrage und Trace durch die beteiligten Dienste nachweisen. CI/CD-Vorlage sowie PostgreSQL-Netzgrenze mit INFRA prüfen.
+- [x] [Rollen und Zugriffsregeln](schnittstellen.md#zugriffsmatrix) mit dem Code und den lokalen Tests abgeglichen. Der Kundenlogin bleibt bestehen. Die Abweichung vom INFRA-Katalog ist dokumentiert.
+- [x] [Dash0-Grundintegration](m3-testprotokoll.md#dash0) mit einem erfolgreichen Fachaufruf nachgewiesen.
+- [ ] [ASVS-Matrix](asvs-level-1.md) für die offenen Kontrollen weiterführen. Den persönlichen FH-Durchlauf und die autorisierten Rollen- und Mandantentests getrennt belegen.
 
-### P1 · Parallel bis Integration 3, voraussichtlich 15.01.2027
+### Zurückgestellt oder extern abhängig
 
-- [ ] **EG-AA und Betreuung** · 06.12. mit Mandant, Register und Anker über den Kurskanal nachverfolgen. Nach Lieferung erneut importieren und gegen AIT prüfen. Adapterzugang für Labor 4b klären, Meldeschluss und D+1-Nachweis dokumentieren.
-- [ ] **Security-Board** · Freigegebenes Mitglied mit Zählpunktzuordnung und fremde Testidentität organisieren. Eigene und fremde Reihe, Adminzugriff, Logout und Logschutz testen. [ASVS-Matrix](asvs-level-1.md)
-- [ ] **EG-AA und IMC** · Abgeschlossene Geschäfte zur eigenen Position lesen, Kosten und Erlöse centgenau prüfen, Teilzuteilung und Differenz zum Ist ausweisen. Die neun automatisierten Marktszenarien liegen bei IMC, die Mitgliederzuordnung bei EG-AA.
-
-### P2 · M4 und M5 abschließen
-
-- [ ] Freigegebenen Restore- und Ausfallnachweis mit INFRA planen und dokumentieren. Keinen Störversuch am laufenden FH-Dienst durchführen.
-- [ ] Nach Zuweisung durch die Lehrenden das Audit innerhalb des vereinbarten Umfangs durchführen und den Bericht abgeben.
-- [ ] Historische Marktläufe, Sicherheitsentscheidungen, Trace, Abrechnung und offene Grenzen in der Abschlussdemo zeigen. Reflexion und Präsentation abschließen.
+- **M1** · Manuelle Rollouts beibehalten. Der Nachweis der gemeinsamen Vorlage bleibt offen. Die PostgreSQL-Netzwerkregel mit INFRA abstimmen.
+- **Labor** · Stammdatenhistorie, Lücke vom 06.12. und Labor 4b zurückgestellt.
+- **M2 bis M4** · AIT und IMC pausiert. Bei Wiederaufnahme Dienstberechtigung und Vertrag bestätigen, Prognose samt Fehlerkennzahl und Position mit zweiter EG nachweisen. Der Positionsversand ist auf lokale Tests begrenzt. Für den gemeinsamen Lauf fehlen der durchgängige Trace und die Übernahme echter Geschäfte in die Abrechnung.
+- **M4 und M5** · Lokale Restore- und Ausfallnachweise liegen vor. Weitere Übungen zurückgestellt. Fremdaudit erst nach Zuweisung. Gesamtdemo mit Security, Observability und Reflexion vorbereiten.
 
 [Aufgaben AIT](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/09-team-prognose.md) · [Aufgaben IMC](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/10-team-handelsplattform.md) · [Aufgaben INFRA](https://github.com/fhgerald/vsct-lab-studierende/blob/main/docs/07-team-infrastruktur.md)
 

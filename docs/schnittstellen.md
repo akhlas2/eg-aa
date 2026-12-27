@@ -21,6 +21,20 @@ Unter **Schemas** beschreiben `AITHistorie` und `AITTag` die freigegebenen Aggre
 
 ## Zugriffsmatrix
 
+### Rollen und Nachweise am 27.12.2026
+
+| Identität | Grenze der Berechtigung |
+|---|---|
+| OctoMesh-Admin · `EnergyCommunityManagement` | EG-Übersicht und Abrechnung. Die Kundenverwaltung verlangt die persönliche OIDC-Sitzung. |
+| OctoMesh-Mitglied · `EnergyCommunityReporting` | Nur serverseitig zugeordnete Zählpunkte. Ohne Zuordnung bleibt die Liste leer. |
+| EG-AA-Kunde · Passwort und PostgreSQL | Interne Rolle Mitglied mit eigenem Kundenkonto. Tag, Monat und Jahr verwenden die Zuordnung der Sitzung. Keine allgemeinen Messreihenrechte. |
+| Technischer EG-Dienst | Interner API-Key für die unten genannten Fachrouten. Keine persönliche Sitzung. |
+| AIT-Dienstclient | Ausschließlich freigegebene EG-Tagessummen. Die Anerkennung der Client-ID-Prüfung als Pflichtrolle ist offen. |
+
+[Lokale Rollen- und Mandantentests und Grenzen des FH-Nachweises](m3-testprotokoll.md#rollen-und-sitzungen). Das Team behält die separate Kundenanmeldung bei. Die Abweichung von Abschnitt 3 des INFRA-Servicekatalogs (OIDC ohne eigene Benutzerverwaltung) bleibt dokumentiert. Eine Freigabe durch das Security-Board ist nicht belegt.
+
+### HTTP-Routen
+
 Die [Ingress-Tabelle](fh-deployment.md#architektur-im-fh-cluster) zeigt, welche Routen von außen erreichbar sind. „Öffentlich“ bezeichnet hier die fehlende Anmeldepflicht innerhalb der Anwendung. Die Matrix umfasst die HTTP-Routen des EG-AA-Backends inklusive Swagger-Routen. **EG-Admin** und **Mitglied** bezeichnen serverseitig geprüfte Rollen. **Dashboard-Admin** umfasst zusätzlich die Adminansicht im lokalen Entwicklungsmodus, sofern keine Portal-Anmeldung eingerichtet ist.
 
 | Methode und Pfad | Erforderlicher Zugriff | Daten und Aktion |
