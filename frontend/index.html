@@ -558,6 +558,7 @@
           <button id="tab-abrechnung" type="button" role="tab" aria-selected="false" aria-controls="ansicht-abrechnung" tabindex="-1">Grundabrechnung</button>
           <button id="tab-konten" type="button" role="tab" aria-selected="false" aria-controls="ansicht-konten" tabindex="-1" hidden>Kundenverwaltung</button>
           <button id="tab-prognose" type="button" role="tab" aria-selected="false" aria-controls="ansicht-prognose" tabindex="-1">Prognose und Handel</button>
+          <button id="tab-referenz" type="button" role="tab" aria-selected="false" aria-controls="ansicht-referenz" tabindex="-1" hidden>Referenzhandel</button>
         </div>
       </nav>
     </div>
@@ -1012,9 +1013,10 @@
       <p class="hinweis">Die Grundabrechnung für D setzt die Verteilungswerte des Folgetags (D+1) voraus.</p>
       <p class="hinweis">Berücksichtigt werden Viertelstundenwerte mit Qualität L1 oder L2. Gedeckter Verbrauch = G.03. Verteilte Erzeugung = eingebrachte Erzeugung (G.01T) minus Überschuss (P.01T).</p>
       <div id="markt-test-auswahl" hidden>
-        <label for="markt-test">Marktabrechnung (lokaler Test)</label>
+        <label for="markt-test">Marktabrechnung (Vorschau)</label>
         <select id="markt-test">
-          <option value="">Ohne Testgeschäft</option>
+          <option value="">Ohne Marktgeschäft</option>
+          <option value="referenz" id="ref-option" hidden>Referenzhandel (Vorschau)</option>
           <option value="abschluss">Abgeschlossene IMC-Geschäfte</option>
           <option value="kauf">EG kauft Energie</option>
           <option value="verkauf">EG verkauft Energie</option>
@@ -1181,6 +1183,70 @@
         </div>
       </dialog>
     </section>
+    <section id="ansicht-referenz" role="tabpanel" aria-labelledby="tab-referenz" hidden>
+      <header class="seitenkopf">
+        <div><h1>Referenzhandel</h1><p class="hinweis">Simons Tagesmarkt · Echte Handelsplattform · Wiener Zeit</p></div>
+      </header>
+      <section class="bereich">
+        <div class="steuerung">
+          <div><label for="ref-tag">Liefertag</label>
+            <input type="date" id="ref-tag" required>
+          </div>
+          <button type="button" id="ref-heute">Heute</button>
+          <button type="button" id="ref-laden">Aktualisieren</button>
+        </div>
+        <p id="ref-status" class="statuszeile" role="status"></p>
+        <div id="ref-inhalt" hidden>
+          <div class="positionskopf"><h2>Tagesmarkt</h2><span class="positionsstatus" id="ref-markt"></span></div>
+          <p id="ref-frist"></p>
+          <dl class="kennzahlen prognose-vergleich">
+            <div class="kennzahl"><dt>Plattform kauft</dt><dd class="kennzahl-wert" id="ref-kauf"></dd></div>
+            <div class="kennzahl"><dt>Plattform verkauft</dt><dd class="kennzahl-wert" id="ref-verkauf"></dd></div>
+            <div class="kennzahl"><dt>Reserve der Plattform</dt><dd class="kennzahl-wert" id="ref-reserve"></dd></div>
+          </dl>
+          <section class="positionsbestaetigung">
+            <h2>Unsere Position</h2>
+            <p id="ref-herkunft"></p>
+            <div id="ref-details">
+              <dl class="positionsdaten">
+                <div><dt>Richtung</dt><dd id="ref-typ"></dd></div>
+                <div><dt>Gemeldete Menge</dt><dd id="ref-menge"></dd></div>
+                <div><dt>Positionsstatus</dt><dd id="ref-position"></dd></div>
+                <div><dt>Preisvorstellung</dt><dd id="ref-preis"></dd></div>
+              </dl>
+              <p class="positionskennung-titel">Positions-ID</p><code class="positionskennung" id="ref-id"></code>
+              <h3>Handelsergebnis</h3>
+              <p id="ref-bilanz"></p>
+              <ul id="ref-buchungen"></ul>
+              <p class="hinweis" id="ref-zuordnung"></p>
+            </div>
+          </section>
+          <p id="ref-sperre" class="hinweis"></p>
+          <form id="ref-form" hidden>
+            <h2 id="ref-titel"></h2>
+            <div class="steuerung">
+              <div><label for="ref-art">Richtung</label>
+                <select id="ref-art"><option value="OFFER">Angebot (Verkauf)</option><option value="DEMAND">Bedarf (Kauf)</option></select></div>
+              <div><label for="ref-kwh">Menge in kWh</label>
+                <input id="ref-kwh" type="number" required min="0.001" max="1000000" step="0.001"></div>
+              <div id="ref-wunschfeld"><label for="ref-wunsch">Optionaler Preis in €/kWh</label>
+                <input id="ref-wunsch" type="number" min="0" max="100" step="0.00001"></div>
+              <button type="submit">Vorschau</button>
+              <button type="button" id="ref-storno">Storno prüfen</button>
+            </div>
+            <p class="hinweis">Erst nach Bestätigung wird an Simon übermittelt. Ein leerer Preis entfernt die bisherige Preisvorstellung.</p>
+            <dialog id="ref-dialog" aria-labelledby="ref-frage">
+              <h2 id="ref-frage">An Simons Plattform übermitteln?</h2>
+              <p id="ref-text"></p>
+              <button type="button" id="ref-zurueck">Abbrechen</button>
+              <button type="button" id="ref-senden">Jetzt übermitteln</button>
+            </dialog>
+          </form>
+        </div>
+        <p id="ref-ergebnis" role="status"></p>
+      </section>
+    </section>
+
     <section id="ansicht-prognose" role="tabpanel" aria-labelledby="tab-prognose" hidden>
       <header class="seitenkopf">
         <div><h1>Prognose und Handel</h1><p class="hinweis">Von der Prognose für einen Liefertag zur passenden Position</p></div>
@@ -1391,7 +1457,7 @@
       const textfeld = deutscheDatumsfelder.get(feld);
       textfeld.value = deutschDatum(feld.value);
       textfeld.setCustomValidity("");
-      if (feld.id !== "prognose-datum") feld.max = wienerHeute();
+      if (!["prognose-datum", "ref-tag"].includes(feld.id)) feld.max = wienerHeute();
     }
 
     for (const feld of document.querySelectorAll('input[type="date"]')) {
@@ -1424,7 +1490,7 @@
       textfeld.addEventListener("input", () => {
         const iso = liesDeutschesDatum(textfeld.value);
         feld.value = iso || "";
-        if (feld.id !== "prognose-datum") feld.max = wienerHeute();
+        if (!["prognose-datum", "ref-tag"].includes(feld.id)) feld.max = wienerHeute();
         textfeld.setCustomValidity(iso === null ? "Bitte ein gültiges Datum als TT.MM.JJJJ eingeben."
           : feld.max && iso > feld.max ? "Dieser Liefertag liegt in der Zukunft." : "");
       });
@@ -1605,6 +1671,7 @@
         tab.tabIndex = ausgewaehlt ? 0 : -1;
         document.getElementById(tab.getAttribute("aria-controls")).hidden = !ausgewaehlt;
       }
+      if (aktiv.id === "tab-referenz") ladeReferenz();
       if (aktiv.id === "tab-konten") ladeKonten();
       if (aktiv.id === "tab-abrechnung") {
         document.getElementById("datumsleiste").prepend(datumSteuerung);
@@ -2766,6 +2833,160 @@
       ladeUebersicht();
       ladeTagesansichten(true);
     });
+    const refFeld = id => document.getElementById("ref-" + id);
+    const refZeit = zeit => new Date(zeit).toLocaleString("de-AT", {
+      timeZone: "Europe/Vienna", dateStyle: "medium", timeStyle: "medium"
+    });
+    const refPreis = wert => wert == null ? "–" : Number(wert).toLocaleString("de-AT", {
+      minimumFractionDigits: 2, maximumFractionDigits: 5
+    }) + " €/kWh";
+    let refAnfrage, refAuftrag, refPosition, refDatum, refSendet = false;
+    function refRichtung() {
+      const bedarf = refFeld("art").value === "DEMAND";
+      refFeld("wunschfeld").hidden = refFeld("wunsch").disabled = bedarf;
+    }
+    function refAbschluss({markt, position, abschluss, manueller_test}) {
+      const liste = refFeld("buchungen");
+      liste.replaceChildren();
+      refFeld("zuordnung").textContent = "";
+      if (!position) return;
+      if (!abschluss) {
+        refFeld("bilanz").textContent = markt.status === "FAILED" ? "Marktabrechnung fehlgeschlagen."
+          : ["CANCELLED","REJECTED"].includes(position.status) ? "Keine Abrechnung für diese Position."
+          : "Abrechnung ausstehend. Die gemeldete Menge ist noch keine Zuteilung.";
+        return;
+      }
+      const art = position.type === "OFFER" ? "Erlös" : "Kosten";
+      const grund = {FULLY_ALLOCATED:"Vollständig zugeteilt", PARTIALLY_ALLOCATED:"Teilweise zugeteilt",
+        NOT_ALLOCATED:"Keine Zuteilung", NOT_NEEDED:"Kein Bedarf", RESERVE_SHORTAGE:"Reserve nicht ausreichend"};
+      refFeld("bilanz").textContent = grund[abschluss.grund] + " · " + kwh(Number(abschluss.zugeteilt_kwh))
+        + " · " + art + " " + geldformat.format(abschluss.betrag_eur);
+      for (const t of abschluss.buchungen) {
+        const li = document.createElement("li");
+        li.textContent = (t.fromReserve ? "Reserve" : "Markt") + " · " + kwh(Number(t.quantityKwh))
+          + " × " + refPreis(t.priceEurPerKwh) + " = " + geldformat.format(t.amountEur);
+        liste.append(li);
+      }
+      refFeld("zuordnung").textContent = manueller_test || markt.deliveryDate === "2026-11-20"
+        ? "Testtag · von der Mitgliederabrechnung ausgeschlossen."
+        : "Mitgliederanteile unter Grundabrechnung → Marktabrechnung → Referenzhandel als Vorschau laden.";
+    }
+    function refFormular(datum, markt, position, test) {
+      refDatum = datum;
+      refPosition = position;
+      const grund = datum === "2026-11-20" || test ? "Dieser Testtag ist geschützt. Nur Anzeige."
+        : position?.status === "CANCELLED" ? "Endgültig storniert. Der Liefertag bleibt belegt."
+        : markt.status !== "OPEN" || Date.parse(markt.closesAt) <= Date.now() ? "Keine Einreichung mehr möglich."
+        : position && position.status !== "OPEN" ? "Diese Position kann nicht geändert werden." : "";
+      refFeld("sperre").textContent = grund;
+      refFeld("form").hidden = !!grund;
+      refFeld("titel").textContent = position ? "Position ändern" : "Neue Position";
+      refFeld("art").disabled = !!position;
+      refFeld("art").value = position?.type ?? "OFFER";
+      refFeld("kwh").value = position?.quantityKwh ?? "";
+      refFeld("wunsch").value = position?.priceExpectationEurPerKwh ?? "";
+      refFeld("storno").hidden = !position;
+      refRichtung();
+    }
+    refFeld("art").onchange = refRichtung;
+    function refVorschau(storno) {
+      if (refSendet || refFeld("form").hidden) return;
+      const art = refFeld("art").value;
+      const preis = art === "OFFER" && refFeld("wunsch").value !== "" ? refFeld("wunsch").value : null;
+      refAuftrag = {aktion: storno ? "storno" : refPosition ? "aendern" : "neu", vorher: refPosition};
+      if (!storno) Object.assign(refAuftrag, {type: art, quantityKwh: refFeld("kwh").value, priceExpectationEurPerKwh: preis});
+      refFeld("text").textContent = "EG-AA · " + deutschDatum(refDatum) + " · " + (storno
+        ? "Position über " + kwh(Number(refPosition.quantityKwh)) + " endgültig stornieren? Dieser Tag bleibt danach belegt."
+        : (refPosition ? "Änderung · " : "") + (art === "OFFER" ? "Angebot" : "Bedarf") + " über "
+          + refAuftrag.quantityKwh + " kWh" + (art === "OFFER" ? preis === null ? " ohne Preisvorstellung" : " zu " + refPreis(preis) : ""));
+      refFeld("senden").textContent = storno ? "Endgültig stornieren" : "Jetzt übermitteln";
+      refFeld("dialog").showModal();
+    }
+    refFeld("form").onsubmit = e => { e.preventDefault(); refVorschau(false); };
+    refFeld("storno").onclick = () => refVorschau(true);
+    refFeld("zurueck").onclick = () => refFeld("dialog").close();
+    refFeld("senden").onclick = async () => {
+      if (refSendet || !refFeld("dialog").open) return;
+      refFeld("dialog").close();
+      refSendet = refFeld("heute").disabled = refText.disabled = refFeld("tag").disabled = refFeld("laden").disabled = true;
+      refFeld("form").hidden = true;
+      refFeld("ergebnis").textContent = "Übermittlung läuft …";
+      let meldung;
+      try {
+        const antwort = await demoDaten("/dashboard/api/referenzhandel/position?datum=" + encodeURIComponent(refDatum), {
+          method: "POST", headers: {"Content-Type":"application/json","X-EG-AA-Action":"1"},
+          body: JSON.stringify({...refAuftrag, bestaetigt:true})
+        });
+        meldung = "Plattform bestätigt: " + antwort.status;
+      } catch (e) { meldung = e.message + " Bitte aktuellen Stand prüfen."; }
+      refSendet = refFeld("heute").disabled = refText.disabled = refFeld("tag").disabled = false;
+      await ladeReferenz();
+      refFeld("ergebnis").textContent = meldung;
+    };
+    async function ladeReferenz() {
+      if (refSendet) return;
+      refFeld("ergebnis").textContent = "";
+      refAnfrage?.abort();
+      const anfrage = refAnfrage = new AbortController();
+      refFeld("laden").disabled = true;
+      refFeld("inhalt").hidden = true;
+      refFeld("status").textContent = "Referenzmarkt wird abgefragt …";
+      try {
+        const datum = refFeld("tag").value;
+        if (!datum || !refText.checkValidity()) {
+          refFeld("status").textContent = "Bitte einen gültigen Liefertag wählen.";
+          return;
+        }
+        const daten = await demoDaten("/dashboard/api/referenzhandel?datum=" + encodeURIComponent(datum),
+          { signal: anfrage.signal });
+        if (anfrage !== refAnfrage) return;
+        const { markt, position } = daten;
+        refFormular(datum, markt, position, daten.manueller_test);
+        refAbschluss(daten);
+        refFeld("markt").textContent = markt.status;
+        refFeld("frist").textContent = "Annahmeschluss am " + refZeit(markt.closesAt)
+          + (markt.status === "OPEN" && Date.parse(markt.closesAt) <= Date.now() ? " · Frist abgelaufen" : "");
+        refFeld("kauf").textContent = refPreis(markt.prices?.buyPriceEurPerKwh);
+        refFeld("verkauf").textContent = refPreis(markt.prices?.sellPriceEurPerKwh);
+        refFeld("reserve").textContent = refPreis(markt.prices?.reservePriceEurPerKwh);
+        refFeld("details").hidden = !position;
+        refFeld("herkunft").textContent = !position ? "Für diesen Liefertag liegt keine eigene Position vor."
+          : daten.manueller_test ? "Manuelles Testangebot · unabhängig von Prognose und Ist-Bilanz" : "Auf der Referenzplattform gemeldet";
+        if (position) {
+          refFeld("typ").textContent = position.type === "OFFER" ? "Angebot" : "Bedarf";
+          refFeld("menge").textContent = kwh(Number(position.quantityKwh));
+          refFeld("position").textContent = position.status;
+          refFeld("preis").textContent = refPreis(position.priceExpectationEurPerKwh);
+          refFeld("id").textContent = position.id;
+        }
+        refFeld("status").textContent = "EG-AA · Aktiv · Abgerufen am " + refZeit(Date.now());
+        refFeld("inhalt").hidden = false;
+      } catch (fehler) {
+        if (anfrage === refAnfrage) refFeld("status").textContent = fehler.message;
+      } finally {
+        if (anfrage === refAnfrage) refFeld("laden").disabled = false;
+      }
+    }
+    const refText = deutscheDatumsfelder.get(refFeld("tag"));
+    setzeDatum(refFeld("tag"), wienerHeute());
+    refText.addEventListener("input", () => {
+      refAnfrage?.abort();
+      refAnfrage = null;
+      refFeld("inhalt").hidden = true;
+      refFeld("ergebnis").textContent = "";
+      refFeld("status").textContent = "Datum mit Enter bestätigen oder Kalender verwenden.";
+      refFeld("laden").disabled = false;
+    });
+    refText.addEventListener("keydown", e => {
+      if (e.key === "Enter") refText.blur();
+    });
+    refFeld("heute").onclick = () => {
+      setzeDatum(refFeld("tag"), wienerHeute());
+      ladeReferenz();
+    };
+    refFeld("tag").onchange = ladeReferenz;
+    refFeld("laden").onclick = ladeReferenz;
+
     const prognoseAnfragen = document.getElementById("prognose-anfragen");
     const prognoseAbrufen = document.getElementById("prognose-abrufen");
     const prognoseStatus = document.getElementById("prognose-status");
@@ -3102,11 +3323,12 @@
     }
 
     function zeigeMarktvorschau(markt) {
-      const imc = markt.modus === "imc" || markt.modus === "imc_test";
-      const quelle = markt.modus === "imc_test" ? "Lokaler IMC-Testmarkt" : "IMC";
+      const referenz = markt.modus === "referenz";
+      const imc = referenz || markt.modus === "imc" || markt.modus === "imc_test";
+      const quelle = referenz ? "Referenzhandel · Vorschau" : markt.modus === "imc_test" ? "Lokaler IMC-Testmarkt" : "IMC";
       const positionshinweis = document.getElementById("markt-vorschau-position");
       const positionsvergleich = document.getElementById("markt-positionsvergleich");
-      anzeigen("markt-vorschau-titel", imc ? "Marktanteile je Kunde · IMC" : "Marktanteile je Kunde · Simulation");
+      anzeigen("markt-vorschau-titel", referenz ? "Marktanteile je Kunde · Referenzhandel" : imc ? "Marktanteile je Kunde · IMC" : "Marktanteile je Kunde · Simulation");
       positionshinweis.hidden = !markt.positions_id;
       if (markt.positions_id) {
         positionshinweis.textContent = `Eigene Position ${markt.positions_id} · ${kwh(markt.positionsmenge_kwh)} eingereicht`;
@@ -3218,6 +3440,7 @@
       try {
         const parameter = new URLSearchParams({ datum });
         if (testseite === "abschluss") parameter.set("markt_abschluss", "true");
+        else if (testseite === "referenz") parameter.set("markt_referenz", "true");
         else if (testseite) parameter.set("markt_test", testseite);
         const antwort = await fetch(`/dashboard/api/grundabrechnung?${parameter}`, { cache: "no-store" });
         const daten = await antwort.json();
@@ -3807,8 +4030,15 @@
             ladeMitgliedsqualitaet();
             return;
           }
+          document.getElementById("tab-referenz").hidden =
+            !["http://localhost:8000", "https://eg-aa-portal.machasing.com"].includes(location.origin) || portal.rolle !== "admin";
+          refFeld("option").hidden = document.getElementById("tab-referenz").hidden;
           document.getElementById("tab-konten").hidden = !(portal.kundenlogin && portal.rolle === "admin");
-          document.getElementById("markt-test-auswahl").hidden = !portal.lokaler_testmarkt;
+          const referenzAktiv = !refFeld("option").hidden;
+          document.getElementById("markt-test-auswahl").hidden = !portal.lokaler_testmarkt && !referenzAktiv;
+          for (const option of marktTest.options) {
+            if (option.value && option.value !== "referenz") option.hidden = !portal.lokaler_testmarkt;
+          }
           zeigeAdminDashboard();
           return;
         }

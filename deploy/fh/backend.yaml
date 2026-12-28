@@ -21,8 +21,17 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
+      volumes:
+        - name: referenz-config
+          secret:
+            secretName: eg-aa-referenz
+            defaultMode: 0440
+        - name: referenz-journal
+          persistentVolumeClaim:
+            claimName: eg-aa-referenz-journal
       containers:
         - name: backend
           image: eg-aa-portal-backend
@@ -34,10 +43,18 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          volumeMounts:
+            - name: referenz-config
+              mountPath: /run/referenz
+              readOnly: true
+            - name: referenz-journal
+              mountPath: /daten
           envFrom:
             - configMapRef:
                 name: eg-aa-config
           env:
+            - name: EG_REFERENZHANDEL
+              value: "fh"
             - name: OTEL_SERVICE_NAME
               value: eg-aa-backend
             - name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
@@ -45,7 +62,7 @@ spec:
             - name: OTEL_PYTHON_STARLETTE_EXCLUDED_URLS
               value: '/callback(/|[?]|$),/auth/,/dashboard/api/kundenkonten'
             - name: OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS
-              value: 'authorization,cookie,set-cookie,location'
+              value: 'authorization,cookie,set-cookie,location,x-api-key'
             - name: OCTO_CLIENT_ID
               valueFrom:
                 secretKeyRef:

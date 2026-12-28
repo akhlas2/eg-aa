@@ -53,3 +53,21 @@ Die fünf EG-Punkte aus dem Teams-Auftrag vom 27.11. sind durch das [FH-Dashboar
 - **WSL-Netzwerk:** Der VPN-Zugriff funktionierte nach Umstellung auf Mirrored Networking. Ein anschließendes lokales kind-/TLS-Problem wurde durch einen Docker-Desktop-Neustart behoben. Bei einer Wiederholung zuerst prüfen, welche Verbindung tatsächlich ausfällt.
 
 Die ausführlichen Befehle und Prüfprotokolle sind im [technischen Journal in Git](https://github.com/akhlas2/eg-aa/blob/8e7c2cf9e9860562fb6265242fd91697e40e14fe/VSYS_Team_AA_Technische_Dokumentation.md) verfügbar. Der [frühere Dokumentationsstand](https://github.com/akhlas2/eg-aa/tree/8e7c2cf9e9860562fb6265242fd91697e40e14fe) enthält außerdem frühere Projektübersicht, Roadmap und Git-Anleitung.
+
+
+## Lokaler Referenzhandel · 28.12.2026
+
+Simons Referenzmarkt ist im lokalen Adminportal getrennt von der Partnersimulation verfügbar.
+Der 20.11.2026 ist schreibgeschützt und von der Mitgliederabrechnung ausgeschlossen.
+Der Kalender startet mit dem heutigen Wiener Datum. Für offene Tagesmärkte sind vor
+Annahmeschluss Einreichung, Änderung und endgültiges Storno nach Bestätigung möglich.
+Die Live-Abfrage per GET am 28.12. ergab für beide Novembertermine OPEN, am 20.11. ein
+Testangebot über 95 kWh, am 21.11. einen Bedarf über 120 kWh. Für den 28.12.2026
+wurde kein Markt gefunden.
+
+Bei SETTLED und PROCESSED lädt die Ansicht beim Aktualisieren Zuteilung und Buchungen.
+Geprüfte Ergebnisse bleiben in ~/.local/state/eg-aa/referenz.sqlite3 erhalten.
+Die Grundabrechnung bietet für abgeschlossene Positionen außerhalb des Testtags eine separate Mitgliedervorschau nach Messbasis.
+Keine automatische Übernahme in Kundenrechnungen. 280 lokale Tests bestanden.
+Schreibvorgänge und Abschluss mit simulierten Antworten geprüft. Echter Marktabschluss
+und FH-Rollout stehen aus.

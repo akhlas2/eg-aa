@@ -51,6 +51,7 @@ from tagessummen_db import (
 )
 from permissions import Benutzer, Rolle, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
 from partner import handelsposition, lade_imc_tagesabschluss, prognose, schliesse_lokalen_testmarkt, sende_testposition
+from referenzhandel import mitgliederabschluss, router as referenz_router
 from portal_oidc import CallbackOhneParameter, portal_benutzer, router as portal_router
 from viertelstunden_db import PilotabgleichFehlgeschlagen, lade_tagesprofil
 
@@ -110,6 +111,7 @@ app.include_router(ait_router)
 app.include_router(portal_router)
 app.include_router(kunden_router)
 app.include_router(verwaltung_router)
+app.include_router(referenz_router)
 
 QUERY = """
 query($a: OctoObjectId!, $from: DateTime, $to: DateTime) { streamData { transientStreamDataQuery {
@@ -799,6 +801,7 @@ def dashboard_grundabrechnung(
     markt_test: Marktseite | None = None,
     markt_basis: Literal["beispiel"] | None = None,
     markt_abschluss: bool = False,
+    markt_referenz: bool = False,
     benutzer: Benutzer | None = Depends(authentifiziere_benutzer),
 ):
     pruefe_dashboard_zugriff(request, benutzer)
@@ -806,7 +809,7 @@ def dashboard_grundabrechnung(
         raise HTTPException(422, "Kundenverlauf über POST /dashboard/api/grundabrechnung/kundenverlauf abrufen")
     if markt_test and not lokale_admin_testaktion(request, benutzer):
         raise HTTPException(404, "Marktvorschau nur in der lokalen Admin-Ansicht verfügbar")
-    if markt_abschluss and (markt_basis or markt_test):
+    if (markt_abschluss and markt_referenz) or ((markt_abschluss or markt_referenz) and (markt_basis or markt_test)):
         raise HTTPException(422, "Bitte eine Quelle für die Marktabrechnung wählen")
     if markt_basis:
         if markt_test is None:
@@ -818,10 +821,12 @@ def dashboard_grundabrechnung(
         raise HTTPException(status_code=422, detail="Liefertag außerhalb des darstellbaren Zeitraums")
     try:
         url = f"{ASSETS_URL}/tenants/{TENANT}/GraphQL"
-        if markt_abschluss:
-            abschluss = lade_imc_tagesabschluss(datum)
+        if markt_abschluss or markt_referenz:
+            abschluss = mitgliederabschluss(request, datum) if markt_referenz else lade_imc_tagesabschluss(datum)
             grundabrechnung = lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, imc_abschluss=abschluss)
-            if abschluss.position is not None:
+            if markt_referenz:
+                grundabrechnung["marktabrechnung"]["modus"] = "referenz"
+            elif abschluss.position is not None:
                 grundabrechnung["marktabrechnung"]["positionsvergleich"] = vergleiche_mit_ist(
                     datum, abschluss.position.netto_kwh,
                 )

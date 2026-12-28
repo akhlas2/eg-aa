@@ -137,3 +137,20 @@ Nach der Vorführung wurden zuerst der Demo-Ingress, danach das separate Deploym
 Beim damaligen Vorher-nachher-Vergleich blieben der gebundene 2-GiB-PVC sowie Inhalt und Prüfsummen von 26.630 Tagessummen-Zeilen für 738 Liefertage und 5.184 gespeicherten Viertelstunden-Zeilen gleich.
 
 Der interne Port-Forward lieferte HTTP 200 für `/dashboard` und `/readyz`. Die geschützte Dashboard-API und die Demo-Rollenroute antworteten ohne Zugang mit HTTP 404. Extern lieferte der reguläre Health-Check HTTP 200, die Dashboard-Pfade am Backend-Host lieferten HTTP 404.
+
+
+## Referenzhandel im FH-Portal
+
+Nur für EG-AA-Administratoren über die persönliche Portalsitzung. Der technische Host
+hat keinen Referenzzugriff. Der Schalter EG_REFERENZHANDEL=fh aktiviert den Secret-Mount
+eg-aa-referenz (Schlüssel config im dotenv-Format mit EG_REF_ID, EG_REF_KEY und
+EG_REF_TESTPOSITION). Keine Secret-Werte in Git. Das Backend nutzt ein eigenes
+ReadWriteOnce-Volume eg-aa-referenz-journal für /daten/referenz.sqlite3 und eine Replik.
+Beim Rollback das Volume erhalten. Lokale und FH-Journale sind getrennt. Beide lesen
+die Positionen derselben EG auf der Referenzplattform. Nach unklarer Übermittlung
+zuerst aktualisieren und nur in derselben Umgebung wiederholen.
+
+Im Portal unter Referenzhandel einen Liefertag wählen. Nur bei offenem Markt vor
+Annahmeschluss und nach Bestätigung wird geschrieben. Storno belegt den Tag endgültig.
+Der 20.11.2026 bleibt geschützt. Die Grundabrechnung bietet eine separate Vorschau
+für geprüfte Abschlüsse anderer Tage. Die Partnersimulation bleibt lokal.
