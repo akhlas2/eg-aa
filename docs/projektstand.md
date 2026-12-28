@@ -55,7 +55,7 @@ Die fünf EG-Punkte aus dem Teams-Auftrag vom 27.11. sind durch das [FH-Dashboar
 Die ausführlichen Befehle und Prüfprotokolle sind im [technischen Journal in Git](https://github.com/akhlas2/eg-aa/blob/8e7c2cf9e9860562fb6265242fd91697e40e14fe/VSYS_Team_AA_Technische_Dokumentation.md) verfügbar. Der [frühere Dokumentationsstand](https://github.com/akhlas2/eg-aa/tree/8e7c2cf9e9860562fb6265242fd91697e40e14fe) enthält außerdem frühere Projektübersicht, Roadmap und Git-Anleitung.
 
 
-## Lokaler Referenzhandel · 28.12.2026
+## Referenzhandel lokal und im FH-Portal · 28.12.2026
 
 Simons Referenzmarkt ist im lokalen Adminportal getrennt von der Partnersimulation verfügbar.
 Der 20.11.2026 ist schreibgeschützt und von der Mitgliederabrechnung ausgeschlossen.
@@ -68,6 +68,12 @@ wurde kein Markt gefunden.
 Bei SETTLED und PROCESSED lädt die Ansicht beim Aktualisieren Zuteilung und Buchungen.
 Geprüfte Ergebnisse bleiben in ~/.local/state/eg-aa/referenz.sqlite3 erhalten.
 Die Grundabrechnung bietet für abgeschlossene Positionen außerhalb des Testtags eine separate Mitgliedervorschau nach Messbasis.
-Keine automatische Übernahme in Kundenrechnungen. 280 lokale Tests bestanden.
-Schreibvorgänge und Abschluss mit simulierten Antworten geprüft. Echter Marktabschluss
-und FH-Rollout stehen aus.
+Keine automatische Übernahme in Kundenrechnungen. 281 lokale Tests bestanden.
+Schreibvorgänge und Abschluss mit simulierten Antworten geprüft. Echter Marktabschluss und persönlicher FH-Admin-Test stehen aus.
+
+FH-Rollout von ca21126 mit fh-referenz-20261228 erfolgreich. Alle drei Pods 1/1,
+keine Neustarts. PostgreSQL-PVC erhalten. Das separate FH-Journal ist beschreibbar.
+Portal liefert Kalender, Zugriff ohne Sitzung HTTP 403, Health HTTP 200.
+GET aus dem Backend-Pod bestätigt EG-Identität und beide Novemberpositionen.
+Dash0 meldete beim Python-Prüfprozess einen fehlenden optionalen httpx2-Instrumentor.
+Keine neuen Handelsaufträge beim Rollout. [Betrieb](fh-deployment.md#referenzhandel-im-fh-portal).
