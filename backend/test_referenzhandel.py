@@ -1,4 +1,7 @@
 from uuid import UUID
+import os
+from contextlib import nullcontext
+from pathlib import Path
 
 import httpx
 import pytest
@@ -26,7 +29,6 @@ def markt(umgebung, tmp_path, monkeypatch):
                         "intervalStart": None, "status": "OPEN", "type": "OFFER", "quantityKwh": 95}],
     }
     aufrufe = []
-    monkeypatch.setattr(ref, "JOURNAL", tmp_path / "test.sqlite3")
 
     def antwort(request):
         if request.method != "GET":
@@ -94,7 +96,20 @@ NEU = {"aktion": "neu", "bestaetigt": True, "type": "OFFER", "quantityKwh": "12.
 
 
 @pytest.fixture
-def handel(markt):
+def journal(monkeypatch):
+    if os.getenv("EG_M4_POSTGRES_TEST") != "1":
+        pytest.skip("Lokales PostgreSQL mit EG_M4_POSTGRES_TEST=1 aktivieren")
+    with ref.verbinde_tagessummen() as db:
+        db.execute("SET search_path TO pg_temp")
+        schema = (Path(__file__).parents[1] / "scripts/handelsjournal.sql").read_text()
+        db.execute(schema.replace("CREATE TABLE", "CREATE TEMP TABLE"))
+        db.commit()
+        monkeypatch.setattr(ref, "verbinde_tagessummen", lambda: nullcontext(db))
+        yield db
+
+
+@pytest.fixture
+def handel(markt, journal):
     client, anmelden, daten, _ = markt
     anmelden()
     daten["/markets/" + TAG] = dict(daten["/markets/2026-11-20"], deliveryDate=TAG,
@@ -140,8 +155,8 @@ def test_verwalten(handel):
     assert post(dict(storno, vorher=stand())).json()["status"] == "CANCELLED"
     assert post(NEU).status_code == 409
     assert [r.method for r in writes] == ["POST", "PUT", "DELETE"]
-    with ref.sqlite3.connect(ref.JOURNAL) as db:
-        assert db.execute("SELECT id,body FROM auftraege WHERE methode='POST' AND position IS NOT NULL").fetchone() == (
+    with ref.verbinde_tagessummen() as db:
+        assert db.execute("SELECT id,body FROM handelsauftraege WHERE methode='POST' AND position IS NOT NULL").fetchone() == (
             writes[0].headers["Idempotency-Key"], writes[0].content.decode())
 
 
@@ -203,8 +218,8 @@ def test_reserve_einmal_und_mitglieder(abgeschlossen, monkeypatch):
         r = client.get(LESEN)
         assert r.status_code == 200 and EG not in r.text
         assert float(r.json()["abschluss"]["betrag_eur"]) == 16.8
-    with ref.sqlite3.connect(ref.JOURNAL) as db:
-        assert db.execute("SELECT COUNT(*) FROM buchungen").fetchone() == (2,)
+    with ref.verbinde_tagessummen() as db:
+        assert db.execute("SELECT COUNT(*) FROM handelsbuchungen").fetchone() == (2,)
     monkeypatch.setattr(main, "token", lambda: "test")
     for name in ("TENANT", "CLIENT_ID", "CLIENT_SECRET"):
         monkeypatch.setattr(main, name, "eg-aa" if name == "TENANT" else "test")
@@ -248,7 +263,8 @@ def test_widerspruch_ohne_speicherung(abgeschlossen, fall):
     else:
         trades[1]["positionId"] = POS
     assert client.get(LESEN).status_code == 502
-    assert not ref.JOURNAL.exists()
+    with ref.verbinde_tagessummen() as db:
+        assert db.execute("SELECT count(*) FROM handelszuteilungen").fetchone() == (0,)
 
 
 def test_freier_liefertag(handel):
@@ -269,8 +285,8 @@ def test_freier_liefertag(handel):
     daten[pfad]["status"] = "OPEN"
     assert client.post(schreiben, headers=HEAD, json=NEU).status_code == 200
     assert client.get(lesen).json()["position"]["deliveryDate"] == tag
-    with ref.sqlite3.connect(ref.JOURNAL) as db:
-        assert db.execute("SELECT tag FROM auftraege").fetchone() == (tag,)
+    with ref.verbinde_tagessummen() as db:
+        assert db.execute("SELECT tag FROM handelsauftraege").fetchone() == (tag,)
 
 
 @pytest.mark.parametrize("umgebung", ["https://eg-aa-portal.machasing.com"], indirect=True)

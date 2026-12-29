@@ -282,3 +282,17 @@ docker run --rm -p 127.0.0.1:18080:8080 eg-aa:local
 ## Git und Zusammenarbeit
 
 Das WSL-Repository ist mit [akhlas2/eg-aa](https://github.com/akhlas2/eg-aa) verbunden. Vor einem Commit `git status --short --branch` und den Diff prüfen, die gewünschten Dateien gezielt vormerken und den Index mit `git diff --cached --check` und `git diff --cached` kontrollieren. Zum Veröffentlichen des geprüften Stands `git push origin main` verwenden. Bei fehlenden Schreibrechten das angemeldete GitHub-Konto und bei einem abweichenden Remote-Stand zuerst die Branch-Historie prüfen.
+
+
+### Handelsjournal in PostgreSQL
+
+Bei einer neuen lokalen Datenbank nach dem Start von PostgreSQL einmal im Projektordner ausführen.
+
+```bash
+docker compose -p eg-aa exec -T postgres psql -U eg_aa -d eg_aa -v ON_ERROR_STOP=1 -1 < scripts/handelsjournal.sql
+```
+
+Die Tabellen handelsauftraege, handelszuteilungen und handelsbuchungen liegen in eg_aa.
+Die Auftrags-ID entspricht beim POST dem Idempotency-Key. Das Journal enthält den
+ursprünglichen Anfragetext und die bestätigte Position. Bei unklarer Antwort zuerst
+den Plattformstand prüfen und nur in derselben Umgebung wiederholen.

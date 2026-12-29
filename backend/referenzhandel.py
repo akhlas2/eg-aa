@@ -6,8 +6,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
-import sqlite3
-from contextlib import closing
+import psycopg
+from tagessummen_db import verbinde_tagessummen
 from threading import Lock
 
 import httpx
@@ -116,8 +116,8 @@ def abgleich(request, datum, auftrag=None, *, mitglieder=False):
                     raise HTTPException(409, "Keine abgeschlossene Referenzposition für diesen Tag.")
                 return IMCTagesabschluss(status="abgeschlossen", lokal=False, position=pos,
                                          geschaefte=ergebnis["buchungen"])
-    except (sqlite3.Error, OSError):
-        raise HTTPException(503, "Abschluss konnte nicht lokal gespeichert werden.") from None
+    except (psycopg.Error, OSError):
+        raise HTTPException(503, "Handelsjournal nicht verfügbar. Vor erneutem Versuch Position prüfen.") from None
     except httpx.RequestError:
         raise HTTPException(502, "Referenzmarkt nicht erreichbar. Internet und FH-VPN prüfen.") from None
     except (ValueError, KeyError, TypeError):
@@ -129,7 +129,6 @@ def abgleich(request, datum, auftrag=None, *, mitglieder=False):
 
 
 TESTTAG = dt.date(2026, 11, 20)
-JOURNAL = Path("/daten/referenz.sqlite3") if FH else Path.home() / ".local/state/eg-aa/referenz.sqlite3"
 SPERRE = Lock()
 
 
@@ -160,10 +159,7 @@ def verwalten(request: Request, datum: dt.date, auftrag: Auftrag):
     if datum == TESTTAG:
         raise HTTPException(422, "Dieser Testtag ist schreibgeschützt.")
     with SPERRE:
-        try:
-            return abgleich(request, datum.isoformat(), auftrag)
-        except (sqlite3.Error, OSError):
-            raise HTTPException(503, "Journal nicht verfügbar. Vor erneutem Versuch Position prüfen.") from None
+        return abgleich(request, datum.isoformat(), auftrag)
 
 
 def senden(client, markt, eg, test, pos, a):
@@ -191,13 +187,10 @@ def senden(client, markt, eg, test, pos, a):
         if pos and (pos.quantityKwh, pos.priceExpectationEurPerKwh) == (a.quantityKwh, a.priceExpectationEurPerKwh):
             raise HTTPException(409, "Keine Änderung.")
     inhalt = json.dumps(body, separators=(",", ":")) if body else None
-    JOURNAL.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with closing(sqlite3.connect(JOURNAL)) as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS auftraege (
-            id TEXT PRIMARY KEY, eg TEXT, tag TEXT, methode TEXT, pfad TEXT,
-            body TEXT, status TEXT, position TEXT, zeit TEXT DEFAULT CURRENT_TIMESTAMP)""")
+    with verbinde_tagessummen() as db:
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (str(eg) + tag,))
         # Bei unklarer POST-Antwort nur dieselbe UUID und denselben Body erneut senden.
-        offen = db.execute("""SELECT id, body FROM auftraege WHERE eg=? AND tag=?
+        offen = db.execute("""SELECT id, body FROM handelsauftraege WHERE eg=%s AND tag=%s
             AND methode='POST' AND status='unklar'""", (str(eg), tag)).fetchone()
         headers = {}
         if offen and not pos:
@@ -206,7 +199,7 @@ def senden(client, markt, eg, test, pos, a):
                 raise HTTPException(409, "Einreichung unklar. Nur identischen Auftrag wiederholen.")
         else:
             nr = str(uuid4())
-            db.execute("INSERT INTO auftraege VALUES (?,?,?,?,?,?,'unklar',NULL,CURRENT_TIMESTAMP)",
+            db.execute("INSERT INTO handelsauftraege VALUES (%s,%s,%s,%s,%s,%s,'unklar',NULL,DEFAULT)",
                        (nr, str(eg), tag, methode, pfad, inhalt))
             db.commit()
         if not pos:
@@ -216,7 +209,7 @@ def senden(client, markt, eg, test, pos, a):
         try:
             r = client.request(methode, pfad, headers=headers, content=inhalt)
             if 400 <= r.status_code < 500 and r.status_code not in (408, 429):
-                db.execute("UPDATE auftraege SET status=? WHERE id=?", (str(r.status_code), nr))
+                db.execute("UPDATE handelsauftraege SET status=%s WHERE id=%s", (str(r.status_code), nr))
                 db.commit()
                 raise HTTPException(409, f"Plattform meldet HTTP {r.status_code}. Bitte Position und Eingaben prüfen.")
             if r.status_code != (200 if pos else 201):
@@ -230,7 +223,7 @@ def senden(client, markt, eg, test, pos, a):
                 raise ValueError
         except (httpx.RequestError, ValueError):
             raise HTTPException(502, "Ergebnis unklar. Zuerst aktualisieren und Position prüfen.") from None
-        db.execute("UPDATE auftraege SET status='ok', position=? WHERE id=?", (neu.model_dump_json(), nr))
+        db.execute("UPDATE handelsauftraege SET status='ok', position=%s WHERE id=%s", (neu.model_dump_json(), nr))
         db.commit()
         return {"status": neu.status}
 
@@ -271,22 +264,17 @@ def ergaenze_abschluss(client, markt, pos):
 
 def speichere_abschluss(z, trades):
     """Unveränderliche Abschlüsse. Auch eine Nullzuteilung wird gespeichert."""
-    JOURNAL.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with closing(sqlite3.connect(JOURNAL)) as db, db:
-        db.execute("""CREATE TABLE IF NOT EXISTS zuteilungen (
-            plattform TEXT, position TEXT, daten TEXT NOT NULL, PRIMARY KEY(plattform, position))""")
-        db.execute("""CREATE TABLE IF NOT EXISTS buchungen (
-            plattform TEXT, id TEXT, position TEXT, daten TEXT NOT NULL, PRIMARY KEY(plattform, id))""")
+    with verbinde_tagessummen() as db:
         pid = str(z.positionId)
-        db.execute("BEGIN IMMEDIATE")
-        alt = db.execute("SELECT daten FROM zuteilungen WHERE plattform=? AND position=?", (HOST, pid)).fetchone()
+        db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (HOST + pid,))
+        alt = db.execute("SELECT daten FROM handelszuteilungen WHERE plattform=%s AND position=%s", (HOST, pid)).fetchone()
         if alt:
-            zeilen = db.execute("SELECT daten FROM buchungen WHERE plattform=? AND position=?", (HOST, pid))
+            zeilen = db.execute("SELECT daten FROM handelsbuchungen WHERE plattform=%s AND position=%s", (HOST, pid))
             vorher = [Tagesgeschaeft.model_validate_json(row[0]) for row in zeilen]
             if (Zuteilung.model_validate_json(alt[0]) != z
                     or {t.id: t for t in vorher} != {t.id: t for t in trades}):
                 raise HTTPException(409, "Abschluss weicht von gespeicherten Buchungen ab. Bitte prüfen.")
             return
-        db.execute("INSERT INTO zuteilungen VALUES (?,?,?)", (HOST, pid, z.model_dump_json()))
-        db.executemany("INSERT INTO buchungen VALUES (?,?,?,?)",
+        db.execute("INSERT INTO handelszuteilungen VALUES (%s,%s,%s)", (HOST, pid, z.model_dump_json()))
+        db.cursor().executemany("INSERT INTO handelsbuchungen VALUES (%s,%s,%s,%s)",
                        [(HOST, str(t.id), pid, t.model_dump_json()) for t in trades])

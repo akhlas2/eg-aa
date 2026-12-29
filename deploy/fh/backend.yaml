@@ -49,6 +49,7 @@ spec:
               readOnly: true
             - name: referenz-journal
               mountPath: /daten
+              readOnly: true
           envFrom:
             - configMapRef:
                 name: eg-aa-config
