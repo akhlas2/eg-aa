@@ -86,8 +86,12 @@ stimmt nach dem Commit in allen neun Feldern überein. Beide PostgreSQL-Datenban
 und die lokale SQLite-Datei wurden gesichert. 281 Tests bestanden. Schreibprobe
 mit ROLLBACK in beiden Datenbanken erfolgreich.
 
-FH läuft weiter mit fh-referenz-20261228 und SQLite. Die drei PostgreSQL-Tabellen
-sind angelegt. GHCR verweigerte dem FH-Pull-Secret den Zugriff (403), Rollout
-zurückgenommen. Vor erneutem Rollout Lesezugang erneuern und /daten erneut auf
-zwischenzeitliche SQLite-Einträge prüfen. Der Stand in deploy/fh ist das Ziel.
-SQLite-Datei und PVC bis zur ausdrücklichen Bestätigung erhalten.
+Nach Erneuerung des GHCR-Lesezugangs wurden das Manifest und der Digest geprüft.
+Der FH-Rollout von fh-handel-pg-20261229 war erfolgreich. Alle drei Pods 1/1,
+0 Neustarts. Schreibtest aus dem neuen Backend in allen drei PostgreSQL-Tabellen
+mit ROLLBACK erfolgreich. Das FH-SQLite-Volume war leer und bleibt schreibgeschützt.
+Lokale SQLite-Datei und FH-PVC bis zur ausdrücklichen Bestätigung erhalten.
+
+Portal und Health HTTP 200, Referenzzugriff ohne Sitzung HTTP 403. GET aus FH
+bestätigt OPEN für 20.11. (95 kWh Angebot) und 21.11. (120 kWh Bedarf).
+Keine Handelsaufträge gesendet. Persönlicher Admin-Test und echter Marktabschluss offen.
