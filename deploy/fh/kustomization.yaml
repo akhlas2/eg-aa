@@ -3,7 +3,6 @@ kind: Kustomization
 namespace: grp-eg-aa
 resources:
   - backend.yaml
-  - referenz-journal.yaml
   - importer.yaml
   - postgres.yaml
 configMapGenerator:

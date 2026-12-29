@@ -66,7 +66,7 @@ Testangebot über 95 kWh, am 21.11. einen Bedarf über 120 kWh. Für den 28.12.2
 wurde kein Markt gefunden.
 
 Bei SETTLED und PROCESSED lädt die Ansicht beim Aktualisieren Zuteilung und Buchungen.
-Geprüfte Ergebnisse bleiben in ~/.local/state/eg-aa/referenz.sqlite3 erhalten.
+Geprüfte Ergebnisse werden seit dem 29.12. in PostgreSQL gespeichert.
 Die Grundabrechnung bietet für abgeschlossene Positionen außerhalb des Testtags eine separate Mitgliedervorschau nach Messbasis.
 Keine automatische Übernahme in Kundenrechnungen. 281 lokale Tests bestanden.
 Schreibvorgänge und Abschluss mit simulierten Antworten geprüft. Echter Marktabschluss und persönlicher FH-Admin-Test stehen aus.
@@ -89,8 +89,10 @@ mit ROLLBACK in beiden Datenbanken erfolgreich.
 Nach Erneuerung des GHCR-Lesezugangs wurden das Manifest und der Digest geprüft.
 Der FH-Rollout von fh-handel-pg-20261229 war erfolgreich. Alle drei Pods 1/1,
 0 Neustarts. Schreibtest aus dem neuen Backend in allen drei PostgreSQL-Tabellen
-mit ROLLBACK erfolgreich. Das FH-SQLite-Volume war leer und bleibt schreibgeschützt.
-Lokale SQLite-Datei und FH-PVC bis zur ausdrücklichen Bestätigung erhalten.
+mit ROLLBACK erfolgreich. Nach Bestätigung wurden beide lokalen SQLite-Kopien nach erneutem Feldvergleich entfernt.
+Die PostgreSQL-Sicherung enthält den übernommenen Auftrag. Das FH-Backend läuft ohne
+SQLite-Mount. Der leere Journal-PVC wurde gelöscht, der PostgreSQL-PVC blieb erhalten.
+Beide Dashboards antworteten nach der Bereinigung mit HTTP 200.
 
 Portal und Health HTTP 200, Referenzzugriff ohne Sitzung HTTP 403. GET aus FH
 bestätigt OPEN für 20.11. (95 kWh Angebot) und 21.11. (120 kWh Bedarf).

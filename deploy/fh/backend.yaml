@@ -29,9 +29,6 @@ spec:
           secret:
             secretName: eg-aa-referenz
             defaultMode: 0440
-        - name: referenz-journal
-          persistentVolumeClaim:
-            claimName: eg-aa-referenz-journal
       containers:
         - name: backend
           image: eg-aa-portal-backend
@@ -46,9 +43,6 @@ spec:
           volumeMounts:
             - name: referenz-config
               mountPath: /run/referenz
-              readOnly: true
-            - name: referenz-journal
-              mountPath: /daten
               readOnly: true
           envFrom:
             - configMapRef:

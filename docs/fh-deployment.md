@@ -147,10 +147,7 @@ eg-aa-referenz (Schlüssel config im dotenv-Format mit EG_REF_ID, EG_REF_KEY und
 EG_REF_TESTPOSITION). Keine Secret-Werte in Git. Das Backend speichert Aufträge, Zuteilungen und Buchungen in der bestehenden
 PostgreSQL-Datenbank eg_aa. Vor der ersten Inbetriebnahme scripts/handelsjournal.sql
 mit psql -v ON_ERROR_STOP=1 -1 in dieser Datenbank ausführen. Die Tabellen werden
-auch bei vollständigen pg_dump-Sicherungen erfasst. Das bisherige SQLite-Volume
-eg-aa-referenz-journal bleibt bis zur Freigabe schreibgeschützt eingebunden.
-Bei einem Rollback zuerst neue PostgreSQL-Aufträge abgleichen, da SQLite seit
-der Umstellung nicht mehr aktualisiert wird. Lokale und FH-Journale sind getrennt. Beide lesen
+auch bei vollständigen pg_dump-Sicherungen erfasst. Lokale und FH-Journale sind getrennt. Beide lesen
 die Positionen derselben EG auf der Referenzplattform. Nach unklarer Übermittlung
 zuerst aktualisieren und nur in derselben Umgebung wiederholen.
 
