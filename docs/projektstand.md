@@ -77,3 +77,17 @@ Portal liefert Kalender, Zugriff ohne Sitzung HTTP 403, Health HTTP 200.
 GET aus dem Backend-Pod bestätigt EG-Identität und beide Novemberpositionen.
 Dash0 meldete beim Python-Prüfprozess einen fehlenden optionalen httpx2-Instrumentor.
 Keine neuen Handelsaufträge beim Rollout. [Betrieb](fh-deployment.md#referenzhandel-im-fh-portal).
+
+
+## Handelsjournal · 29.12.2026
+
+Lokal ist d17290e mit PostgreSQL aktiv. Der einzige SQLite-Auftrag vom 21.11.
+stimmt nach dem Commit in allen neun Feldern überein. Beide PostgreSQL-Datenbanken
+und die lokale SQLite-Datei wurden gesichert. 281 Tests bestanden. Schreibprobe
+mit ROLLBACK in beiden Datenbanken erfolgreich.
+
+FH läuft weiter mit fh-referenz-20261228 und SQLite. Die drei PostgreSQL-Tabellen
+sind angelegt. GHCR verweigerte dem FH-Pull-Secret den Zugriff (403), Rollout
+zurückgenommen. Vor erneutem Rollout Lesezugang erneuern und /daten erneut auf
+zwischenzeitliche SQLite-Einträge prüfen. Der Stand in deploy/fh ist das Ziel.
+SQLite-Datei und PVC bis zur ausdrücklichen Bestätigung erhalten.
