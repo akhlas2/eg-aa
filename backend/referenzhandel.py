@@ -60,11 +60,6 @@ def lesen(client, pfad, **params):
     return antwort.content
 
 
-@router.get("/dashboard/api/referenzhandel")
-def referenzhandel(request: Request, datum: dt.date):
-    return abgleich(request, datum.isoformat())
-
-
 def mitgliederabschluss(request, datum):
     if datum == TESTTAG:
         raise HTTPException(422, "Dieser Testtag ist von der Mitgliederabrechnung ausgeschlossen.")
@@ -124,7 +119,8 @@ def abgleich(request, datum, auftrag=None, *, mitglieder=False):
         raise HTTPException(502, "Die Plattformantwort passt nicht zur EG oder zum Tagesmarkt.") from None
     if ergebnis:
         ergebnis["buchungen"] = [t.model_dump(exclude={"energyCommunityId"}) for t in ergebnis["buchungen"]]
-    return {"abschluss": ergebnis, "markt": markt, "position": pos.model_dump(exclude={"energyCommunityId"}) if pos else None,
+    return {"positionsnetto_kwh": pos.netto_kwh if pos and pos.status in ("OPEN", "CLOSED", "PROCESSED") else None,
+            "abschluss": ergebnis, "markt": markt, "position": pos.model_dump(exclude={"energyCommunityId"}) if pos else None,
             "manueller_test": bool(pos and pos.id == test)}
 
 

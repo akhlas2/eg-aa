@@ -1215,6 +1215,24 @@
                 <div><dt>Preisvorstellung</dt><dd id="ref-preis"></dd></div>
               </dl>
               <p class="positionskennung-titel">Positions-ID</p><code class="positionskennung" id="ref-id"></code>
+              <section id="ref-positionsvergleich" aria-labelledby="ref-vergleich-titel" hidden>
+                <h3 id="ref-vergleich-titel">Gemeldete Position und Ist</h3>
+                <p id="ref-vergleich-status" class="hinweis" role="status"></p>
+                <dl class="kennzahlen prognose-vergleich">
+                  <div class="kennzahl">
+                    <dt>Gemeldete Netto-Position</dt><dd class="kennzahl-wert" id="ref-positionsnetto">–</dd>
+                  </div>
+                  <div class="kennzahl">
+                    <dt>Ist-Nettoenergie</dt><dd class="kennzahl-wert" id="ref-ist">–</dd>
+                    <dd class="hinweis" id="ref-ist-position"></dd>
+                  </div>
+                  <div class="kennzahl">
+                    <dt>Absolute Abweichung</dt><dd class="kennzahl-wert" id="ref-abweichung">–</dd>
+                    <dd class="hinweis" id="ref-differenz"></dd>
+                  </div>
+                </dl>
+                <p class="hinweis">Angebot positiv, Bedarf negativ. Verglichen wird die Meldung mit der Tagesbilanz, unabhängig von der späteren Zuteilung.</p>
+              </section>
               <h3>Handelsergebnis</h3>
               <p id="ref-bilanz"></p>
               <ul id="ref-buchungen"></ul>
@@ -2943,6 +2961,11 @@
         const { markt, position } = daten;
         refFormular(datum, markt, position, daten.manueller_test);
         refAbschluss(daten);
+        refFeld("positionsvergleich").hidden = !daten.positionsvergleich;
+        if (daten.positionsvergleich) {
+          refFeld("positionsnetto").textContent = kwh(Number(daten.positionsnetto_kwh));
+          zeigeIstVergleich(daten.positionsvergleich, "ref", "Position");
+        }
         refFeld("markt").textContent = markt.status;
         refFeld("frist").textContent = "Annahmeschluss am " + refZeit(markt.closesAt)
           + (markt.status === "OPEN" && Date.parse(markt.closesAt) <= Date.now() ? " · Frist abgelaufen" : "");

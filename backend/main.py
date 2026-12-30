@@ -51,7 +51,7 @@ from tagessummen_db import (
 )
 from permissions import Benutzer, Rolle, darf_gesamtuebersicht_sehen, darf_zaehlpunkt_sehen
 from partner import handelsposition, lade_imc_tagesabschluss, prognose, schliesse_lokalen_testmarkt, sende_testposition
-from referenzhandel import mitgliederabschluss, router as referenz_router
+from referenzhandel import abgleich as referenz_abgleich, mitgliederabschluss, router as referenz_router
 from portal_oidc import CallbackOhneParameter, portal_benutzer, router as portal_router
 from viertelstunden_db import PilotabgleichFehlgeschlagen, lade_tagesprofil
 
@@ -663,6 +663,15 @@ def vergleiche_mit_ist(datum: dt.date, referenz_kwh: Decimal) -> dict:
         return {"status": "abruf_fehler"}
 
 
+@app.get("/dashboard/api/referenzhandel", include_in_schema=False)
+def dashboard_referenzhandel(request: Request, datum: dt.date):
+    daten = referenz_abgleich(request, datum.isoformat())
+    netto = daten["positionsnetto_kwh"]
+    if netto is not None:
+        daten["positionsvergleich"] = vergleiche_mit_ist(datum, netto)
+    return daten
+
+
 @app.post(
     "/dashboard/api/testmarkt",
     tags=["EG-AA · Prognose und Handel"],
@@ -826,7 +835,7 @@ def dashboard_grundabrechnung(
             grundabrechnung = lade_grundabrechnung(datum, url, token(), ARCHIVE_ID, imc_abschluss=abschluss)
             if markt_referenz:
                 grundabrechnung["marktabrechnung"]["modus"] = "referenz"
-            elif abschluss.position is not None:
+            if abschluss.position is not None:
                 grundabrechnung["marktabrechnung"]["positionsvergleich"] = vergleiche_mit_ist(
                     datum, abschluss.position.netto_kwh,
                 )

@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+import main
 import referenzhandel as ref
 from test_portal_oidc import schluessel, umgebung
 
@@ -17,6 +18,7 @@ EG, POS = str(UUID(int=1)), str(UUID(int=2))
 
 @pytest.fixture
 def markt(umgebung, tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "lade_ist_vergleich", lambda *args: {"status": "nicht_importiert"})
     cfg = tmp_path / "test.env"
     cfg.write_text(f"EG_REF_KEY=nur-test\nEG_REF_ID={EG}\nEG_REF_TESTPOSITION={POS}\n")
     monkeypatch.setattr(ref, "DATEI", cfg)
@@ -211,7 +213,6 @@ def abgeschlossen(handel):
 
 
 def test_reserve_einmal_und_mitglieder(abgeschlossen, monkeypatch):
-    import main
     from marktabrechnung import ordne_imc_abschluss_zu
     client, pos, z, trades = abgeschlossen
     for _ in range(2):
@@ -231,6 +232,7 @@ def test_reserve_einmal_und_mitglieder(abgeschlossen, monkeypatch):
     assert client.get(pfad+"20").status_code == 422
     markt = client.get(pfad+"21").json()["marktabrechnung"]
     assert markt["modus"] == "referenz"
+    assert markt["positionsvergleich"]["status"] == "nicht_importiert"
     assert [float(a["betrag_eur"]) for a in markt["anteile"]] == [5.6, 11.2]
     trades[0]["id"] = str(UUID(int=10))
     assert client.get(LESEN).status_code == 409
@@ -303,3 +305,21 @@ def test_fh_handel(handel, monkeypatch):
     assert len(writes) == 1
     client.cookies.clear()
     assert client.get(LESEN).status_code == 403
+
+
+@pytest.mark.parametrize("art,menge,netto", [("OFFER", 95, 95), ("DEMAND", 120, -120)])
+def test_offene_position_gegen_ist(markt, monkeypatch, art, menge, netto):
+    client, anmelden, daten, _ = markt
+    anmelden()
+    daten["/positions"][0].update(type=art, quantityKwh=menge)
+    def vergleich(tenant, datum, wert):
+        assert tenant == "eg-aa" and datum.isoformat() == "2026-11-20" and wert == netto
+        return {"status": "vollstaendig", "differenz_kwh": -150 - netto}
+    monkeypatch.setattr(main, "lade_ist_vergleich", vergleich)
+    r = client.get(PFAD).json()
+    assert r["positionsnetto_kwh"] == netto
+    assert r["positionsvergleich"]["differenz_kwh"] == -150 - netto
+    daten["/positions"][0]["status"] = "CANCELLED"
+    assert "positionsvergleich" not in client.get(PFAD).json()
+    daten["/positions"] = []
+    assert "positionsvergleich" not in client.get(PFAD).json()

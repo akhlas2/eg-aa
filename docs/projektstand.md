@@ -97,3 +97,17 @@ Beide Dashboards antworteten nach der Bereinigung mit HTTP 200.
 Portal und Health HTTP 200, Referenzzugriff ohne Sitzung HTTP 403. GET aus FH
 bestätigt OPEN für 20.11. (95 kWh Angebot) und 21.11. (120 kWh Bedarf).
 Keine Handelsaufträge gesendet. Persönlicher Admin-Test und echter Marktabschluss offen.
+
+## Referenzhandel · Positions-Ist-Vergleich · 30.12.2026
+
+FH-Backend fh-positionsvergleich-20261230 ausgerollt. 49 gezielte Tests bestanden.
+Portal liefert die neue Ansicht. Im FH-Pod wurden die gemeldeten Positionen per GET
+mit der vollständigen PostgreSQL-Tagesbilanz verglichen (Ist minus Meldung, kWh).
+
+| Liefertag | Meldung | Ist | Differenz |
+|---|---:|---:|---:|
+| 20.11.2026 | +95 | −600,791 | −695,791 |
+| 21.11.2026 | −120 | −604,110 | −484,110 |
+
+Ein Marktabschluss ist für diesen Vergleich nicht erforderlich. Keine Änderungen
+an den Positionen. Persönlicher Sichttest im Portal offen. Projekt danach pausiert.

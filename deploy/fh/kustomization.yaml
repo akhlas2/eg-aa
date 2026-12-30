@@ -17,8 +17,8 @@ configMapGenerator:
 images:
   - name: eg-aa-portal-backend
     newName: ghcr.io/akhlas2/eg-aa
-    newTag: fh-handel-pg-20261229
-    digest: sha256:7b4a6b816d5610734824c2dc50ae2ec10811a7a29315f927978c85e1a245f497
+    newTag: fh-positionsvergleich-20261230
+    digest: sha256:0c5ba54bb3c3266640c417b6b3fb276a23f61b6a65a4eca54cc70d7fbb080fde
   - name: eg-aa-backend
     newName: ghcr.io/akhlas2/eg-aa
     newTag: fh-liefertage-e343014fab
